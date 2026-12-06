@@ -5,35 +5,13 @@ on:
     branches: [main]
   workflow_dispatch:
 
-concurrency:
-  group: deploy-godaddy
-  cancel-in-progress: false
+# Deployment is handled by Plesk Git integration (pull model).
+# Plesk pulls from this repo automatically via webhook on every push.
+# No FTP upload needed - GoDaddy blocks FTP from GitHub Actions IPs.
 
 jobs:
-  deploy:
+  notify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
     steps:
-      - name: Get the files
-        uses: actions/checkout@v4
-
-      - name: Upload files to GoDaddy via FTPS
-        env:
-          FTP_SERVER: ${{ secrets.FTP_SERVER }}
-          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
-          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
-        run: |
-          SERVER="$(printf '%s' "$FTP_SERVER" | tr -d '[:space:]')"
-          SERVER="${SERVER#ftp://}"; SERVER="${SERVER#ftps://}"; SERVER="${SERVER%/}"
-          USERNAME="$(printf '%s' "$FTP_USERNAME" | tr -d '[:space:]')"
-          PASSWORD="$(printf '%s' "$FTP_PASSWORD" | tr -d '\r\n')"
-          upload() {
-            curl --ssl-reqd --insecure --ftp-pasv \
-              -u "$USERNAME:$PASSWORD" \
-              -T "$1" \
-              "ftp://$SERVER/$1" \
-              --connect-timeout 30 --max-time 120 -v
-          }
-          upload jay.html
-          upload albums.php
-          upload upload.php
+      - name: Deployment via Plesk Git
+        run: echo "Push received. Plesk will pull the latest files via webhook."
