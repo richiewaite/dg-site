@@ -1338,10 +1338,8 @@ async function saveStandingsEmbeds() {
 function renderSports() {
   const grid = document.getElementById('sports-grid');
   const sportEmails = {Baseball:'baseball@dwarfgiraffe.com',Basketball:'basketball@dwarfgiraffe.com','Girls Volleyball':'volleyball@dwarfgiraffe.com'};
-  const sportStandings = {Baseball:'https://www.sportsengine.com/dg-baseball-standings',Basketball:'https://www.sportsengine.com/dg-basketball-standings','Girls Volleyball':'https://www.sportsengine.com/dg-volleyball-standings'};
   grid.innerHTML = sports.map(s => {
     const email = sportEmails[s.name] || '';
-    const standings = sportStandings[s.name] || '';
     return `
     <article class="sport-card">
       <div class="sport-photo"><img src="${s.img}" alt="${s.name}" loading="lazy"><span class="sport-season">${s.season}</span></div>
@@ -1349,7 +1347,7 @@ function renderSports() {
         <div class="sport-name">${s.name}</div>
         <div class="sport-blurb">${s.blurb}</div>
         ${email ? `<a href="mailto:${email}" style="display:inline-block;font-size:.78rem;color:var(--primary);font-weight:600;margin:.35rem 0 .6rem">✉ ${email}</a>` : ''}
-        ${standings ? `<a href="${standings}" target="_blank" rel="noopener" style="display:inline-block;font-size:.78rem;color:var(--primary);font-weight:600;margin:.1rem 0 .6rem">📊 View Standings ↗</a>` : ''}
+        <a href="javascript:void(0)" onclick="navigate('standings')" style="display:inline-block;font-size:.78rem;color:var(--primary);font-weight:600;margin:.1rem 0 .6rem">📊 View Standings</a>
         ${s.groups.map(g => `
           <div class="div-group">
             ${g.label ? `<div class="div-group-label">${g.label}</div>` : ''}
