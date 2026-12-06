@@ -167,7 +167,7 @@ a.sport-badge:hover{opacity:.85;transform:translateY(-1px)}
 
 /* ---- SPONSORS ---- */
 .sponsors-section{background:var(--card)}
-.sponsors-intro{color:var(--muted);max-width:640px;margin-top:1rem;line-height:1.75}
+.sponsors-intro{color:var(--muted);max-width:none;margin-top:1rem;line-height:1.75}
 .sponsors-grid{display:grid;gap:.6rem;margin-top:2.5rem}
 @media(min-width:580px){.sponsors-grid{grid-template-columns:repeat(2,1fr)}}
 @media(min-width:900px){.sponsors-grid{grid-template-columns:repeat(4,1fr)}}
@@ -816,43 +816,8 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
   </div>
 
   <section class="section">
-    <div class="wrap">
-      <div style="display:grid;gap:1.25rem;max-width:640px">
-
-        <a href="https://www.sportsengine.com/dg-baseball-standings" target="_blank" rel="noopener"
-           style="display:flex;align-items:center;gap:1.25rem;padding:1.25rem 1.5rem;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);text-decoration:none;transition:box-shadow .15s;color:inherit"
-           onmouseover="this.style.boxShadow='0 4px 16px rgba(0,0,0,.12)'" onmouseout="this.style.boxShadow=''">
-          <span style="font-size:2rem">⚾</span>
-          <div style="flex:1">
-            <div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.05rem;text-transform:uppercase;letter-spacing:.04em">Baseball</div>
-            <div style="font-size:.82rem;color:var(--muted);margin-top:.2rem">Spring · Summer · Fall seasons</div>
-          </div>
-          <span style="font-size:.85rem;font-weight:600;color:var(--primary)">View ↗</span>
-        </a>
-
-        <a href="https://www.sportsengine.com/dg-basketball-standings" target="_blank" rel="noopener"
-           style="display:flex;align-items:center;gap:1.25rem;padding:1.25rem 1.5rem;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);text-decoration:none;transition:box-shadow .15s;color:inherit"
-           onmouseover="this.style.boxShadow='0 4px 16px rgba(0,0,0,.12)'" onmouseout="this.style.boxShadow=''">
-          <span style="font-size:2rem">🏀</span>
-          <div style="flex:1">
-            <div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.05rem;text-transform:uppercase;letter-spacing:.04em">Basketball</div>
-            <div style="font-size:.82rem;color:var(--muted);margin-top:.2rem">Fall/Winter · Spring seasons</div>
-          </div>
-          <span style="font-size:.85rem;font-weight:600;color:var(--primary)">View ↗</span>
-        </a>
-
-        <a href="https://www.sportsengine.com/dg-volleyball-standings" target="_blank" rel="noopener"
-           style="display:flex;align-items:center;gap:1.25rem;padding:1.25rem 1.5rem;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);text-decoration:none;transition:box-shadow .15s;color:inherit"
-           onmouseover="this.style.boxShadow='0 4px 16px rgba(0,0,0,.12)'" onmouseout="this.style.boxShadow=''">
-          <span style="font-size:2rem">🏐</span>
-          <div style="flex:1">
-            <div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.05rem;text-transform:uppercase;letter-spacing:.04em">Girls Volleyball</div>
-            <div style="font-size:.82rem;color:var(--muted);margin-top:.2rem">Fall · Winter · Spring seasons</div>
-          </div>
-          <span style="font-size:.85rem;font-weight:600;color:var(--primary)">View ↗</span>
-        </a>
-
-      </div>
+    <div class="wrap" id="standings-content">
+      <!-- populated by loadStandingsPage() -->
     </div>
   </section>
 
@@ -971,6 +936,7 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
         <button class="admin-tab" onclick="showAdminTab('export',this)">Export</button>
         <button class="admin-tab" onclick="showAdminTab('promos-adm',this)">Flyers</button>
         <button class="admin-tab" onclick="showAdminTab('prices-adm',this)">Prices</button>
+        <button class="admin-tab" onclick="showAdminTab('standings-adm',this)">Standings</button>
       </div>
 
       <!-- Events -->
@@ -1057,6 +1023,26 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
         <p style="font-size:.82rem;color:var(--muted);margin-bottom:1.25rem">Edit a fee and press Enter or click Save. Changes apply immediately to the sports section.</p>
         <div id="prices-editor"></div>
         <button class="btn-add" onclick="savePrices()" style="margin-top:1.5rem">Save All Fees</button>
+      </div>
+
+      <!-- Standings embed codes -->
+      <div id="admin-standings-adm" class="admin-panel">
+        <h3 style="font-weight:700;margin-bottom:.5rem">SportsEngine Embed Codes</h3>
+        <p style="font-size:.82rem;color:var(--muted);margin-bottom:1.5rem">Paste the iframe embed code from SportsEngine HQ for each sport. Leave blank to show a "Coming soon" placeholder. Changes go live immediately on the Standings page.</p>
+        <div class="form-group">
+          <label>⚾ Baseball</label>
+          <textarea id="se-baseball" rows="4" placeholder='&lt;iframe src="https://www.sportsengine.com/season/XXXXX/embed" ...&gt;&lt;/iframe&gt;' style="width:100%;font-family:monospace;font-size:.8rem"></textarea>
+        </div>
+        <div class="form-group">
+          <label>🏀 Basketball</label>
+          <textarea id="se-basketball" rows="4" placeholder='&lt;iframe src="https://www.sportsengine.com/season/XXXXX/embed" ...&gt;&lt;/iframe&gt;' style="width:100%;font-family:monospace;font-size:.8rem"></textarea>
+        </div>
+        <div class="form-group">
+          <label>🏐 Girls Volleyball</label>
+          <textarea id="se-volleyball" rows="4" placeholder='&lt;iframe src="https://www.sportsengine.com/season/XXXXX/embed" ...&gt;&lt;/iframe&gt;' style="width:100%;font-family:monospace;font-size:.8rem"></textarea>
+        </div>
+        <button class="btn-add" onclick="saveStandingsEmbeds()">Save Embed Codes</button>
+        <span id="standings-save-msg" style="margin-left:1rem;font-size:.82rem;color:green;display:none">Saved!</span>
       </div>
 
       <!-- Export -->
@@ -1240,6 +1226,7 @@ function navigate(page) {closeMobileNav();
   currentPage = page;
   window.scrollTo(0,0);
   location.hash = page === 'home' ? '' : page;
+  if (page === 'standings') loadStandingsPage();
 }
 
 window.addEventListener('hashchange', () => {
@@ -1259,6 +1246,7 @@ function showAdminTab(id, btn) {
   document.querySelectorAll('.admin-tab').forEach(b => b.classList.remove('active'));
   document.getElementById('admin-' + id).classList.add('active');
   btn.classList.add('active');
+  if (id === 'standings-adm') loadStandingsAdmin();
 }
 
 // --- ADMIN AUTH ---
@@ -1278,6 +1266,56 @@ function doLogout() {
   document.getElementById('admin-pw').value = '';
 }
 document.getElementById('admin-pw').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+
+// --- STANDINGS EMBEDS ---
+async function loadStandingsPage() {
+  const el = document.getElementById('standings-content');
+  if (!el) return;
+  let cfg = {};
+  try { const r = await fetch('standings.json?_=' + Date.now()); if (r.ok) cfg = await r.json(); } catch(e) {}
+  const sports = [
+    {key:'baseball', icon:'⚾', label:'Baseball', seasons:'Spring · Summer · Fall'},
+    {key:'basketball', icon:'🏀', label:'Basketball', seasons:'Fall/Winter · Spring'},
+    {key:'volleyball', icon:'🏐', label:'Girls Volleyball', seasons:'Fall · Winter · Spring'}
+  ];
+  el.innerHTML = sports.map(s => {
+    const code = (cfg[s.key] || '').trim();
+    return `<div style="margin-bottom:2.5rem">
+      <h2 style="font-family:'Space Grotesk',sans-serif;font-size:1.15rem;text-transform:uppercase;letter-spacing:.06em;margin-bottom:1rem">${s.icon} ${s.label}</h2>
+      ${code
+        ? `<div style="border-radius:var(--radius);overflow:hidden;border:1px solid var(--border)">${code}</div>`
+        : `<div style="padding:2rem;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);color:var(--muted);font-size:.9rem">Standings coming soon — check back once the season kicks off.</div>`
+      }
+    </div>`;
+  }).join('');
+}
+
+async function loadStandingsAdmin() {
+  let cfg = {};
+  try { const r = await fetch('standings.json?_=' + Date.now()); if (r.ok) cfg = await r.json(); } catch(e) {}
+  ['baseball','basketball','volleyball'].forEach(k => {
+    const el = document.getElementById('se-' + k);
+    if (el) el.value = cfg[k] || '';
+  });
+}
+
+async function saveStandingsEmbeds() {
+  const cfg = {
+    baseball: document.getElementById('se-baseball').value.trim(),
+    basketball: document.getElementById('se-basketball').value.trim(),
+    volleyball: document.getElementById('se-volleyball').value.trim()
+  };
+  const pw = document.getElementById('admin-pw').value;
+  try {
+    const r = await fetch('save-standings.php', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({password: pw, data: cfg})});
+    const j = await r.json();
+    if (j.ok) {
+      const msg = document.getElementById('standings-save-msg');
+      msg.style.display = 'inline';
+      setTimeout(() => msg.style.display = 'none', 2500);
+    } else { alert(j.error || 'Save failed'); }
+  } catch(e) { alert('Could not reach server'); }
+}
 
 // --- RENDER ---
 
