@@ -485,7 +485,8 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
         <span class="logo-name">Dwarf-Giraffe</span>
       </a>
       <nav class="main-nav">
-        <a href="javascript:void(0)" onclick="navigate('home')">Sports</a>
+        <a href="javascript:void(0)" onclick="navigate('home')">Home</a>
+        <a href="javascript:void(0)" onclick="goSports()">Sports</a>
         <a href="javascript:void(0)" onclick="navigate('standings')">Standings</a>
         <a href="javascript:void(0)" onclick="navigate('events')">Events</a>
         <a href="javascript:void(0)" onclick="navigate('photos')">Photos</a>
@@ -574,7 +575,8 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
         <span class="logo-name">Dwarf-Giraffe</span>
       </a>
       <nav class="main-nav">
-        <a href="javascript:void(0)" onclick="navigate('home')">Sports</a>
+        <a href="javascript:void(0)" onclick="navigate('home')">Home</a>
+        <a href="javascript:void(0)" onclick="goSports()">Sports</a>
         <a href="javascript:void(0)" onclick="navigate('standings')">Standings</a>
         <a href="javascript:void(0)" onclick="navigate('events')">Events</a>
         <a href="javascript:void(0)" onclick="navigate('photos')">Photos</a>
@@ -617,7 +619,8 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
         <span class="logo-name">Dwarf-Giraffe</span>
       </a>
       <nav class="main-nav">
-        <a href="javascript:void(0)" onclick="navigate('home')">Sports</a>
+        <a href="javascript:void(0)" onclick="navigate('home')">Home</a>
+        <a href="javascript:void(0)" onclick="goSports()">Sports</a>
         <a href="javascript:void(0)" onclick="navigate('standings')">Standings</a>
         <a href="javascript:void(0)" onclick="navigate('events')">Events</a>
         <a href="javascript:void(0)" onclick="navigate('photos')">Photos</a>
@@ -679,7 +682,8 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
         <span class="logo-name">Dwarf-Giraffe</span>
       </a>
       <nav class="main-nav">
-        <a href="javascript:void(0)" onclick="navigate('home')">Sports</a>
+        <a href="javascript:void(0)" onclick="navigate('home')">Home</a>
+        <a href="javascript:void(0)" onclick="goSports()">Sports</a>
         <a href="javascript:void(0)" onclick="navigate('standings')">Standings</a>
         <a href="javascript:void(0)" onclick="navigate('events')">Events</a>
         <a href="javascript:void(0)" onclick="navigate('photos')">Photos</a>
@@ -721,7 +725,8 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
         <span class="logo-name">Dwarf-Giraffe</span>
       </a>
       <nav class="main-nav">
-        <a href="javascript:void(0)" onclick="navigate('home')">Sports</a>
+        <a href="javascript:void(0)" onclick="navigate('home')">Home</a>
+        <a href="javascript:void(0)" onclick="goSports()">Sports</a>
         <a href="javascript:void(0)" onclick="navigate('standings')">Standings</a>
         <a href="javascript:void(0)" onclick="navigate('events')">Events</a>
         <a href="javascript:void(0)" onclick="navigate('photos')">Photos</a>
@@ -797,7 +802,8 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
         <span class="logo-name">Dwarf-Giraffe</span>
       </a>
       <nav class="main-nav">
-        <a href="javascript:void(0)" onclick="navigate('home')">Sports</a>
+        <a href="javascript:void(0)" onclick="navigate('home')">Home</a>
+        <a href="javascript:void(0)" onclick="goSports()">Sports</a>
         <a href="javascript:void(0)" onclick="navigate('standings')">Standings</a>
         <a href="javascript:void(0)" onclick="navigate('events')">Events</a>
         <a href="javascript:void(0)" onclick="navigate('photos')">Photos</a>
@@ -840,7 +846,8 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
         <span class="logo-name">Dwarf-Giraffe</span>
       </a>
       <nav class="main-nav">
-        <a href="javascript:void(0)" onclick="navigate('home')">Sports</a>
+        <a href="javascript:void(0)" onclick="navigate('home')">Home</a>
+        <a href="javascript:void(0)" onclick="goSports()">Sports</a>
         <a href="javascript:void(0)" onclick="navigate('standings')">Standings</a>
         <a href="javascript:void(0)" onclick="navigate('events')">Events</a>
         <a href="javascript:void(0)" onclick="navigate('photos')">Photos</a>
@@ -1867,6 +1874,7 @@ function toggleMobileNav(btn){
   var nav=btn.closest('header').querySelector('.main-nav');
   if(nav){nav.classList.toggle('open');document.body.style.overflow=nav.classList.contains('open')?'hidden':'';}
 }
+function goSports(){navigate('home');setTimeout(()=>{const e=document.getElementById('sports');if(e)e.scrollIntoView({behavior:'smooth'});},80);}
 function closeMobileNav(){
   document.querySelectorAll('.main-nav.open').forEach(function(n){n.classList.remove('open');});
   document.body.style.overflow='';
