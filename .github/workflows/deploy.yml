@@ -2,27 +2,50 @@ name: Deploy to GoDaddy
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-godaddy
+  cancel-in-progress: false
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - name: Get the files
+        uses: actions/checkout@v4
 
-      - name: Deploy via FTP
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftps
-          port: 21
-          local-dir: ./
-          server-dir: /dg/
-          exclude: |
-            **/.git*
-            **/.git*/**
-            **/node_modules/**
-            .github/**
+      - name: Install lftp
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+
+      - name: Upload files to GoDaddy
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          LFTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        # ssl-force: login travels encrypted
+        # ssl-protect-data false: GoDaddy drops encrypted data transfers
+        # verify-certificate false: GoDaddy cert names its own server, not the IP
+        # FTP account home dir is set to public_html/dg, so ./ = the dg folder
+        run: |
+          SERVER="$(printf '%s' "$FTP_SERVER" | tr -d '[:space:]')"
+          SERVER="${SERVER#ftp://}"; SERVER="${SERVER#ftps://}"; SERVER="${SERVER%/}"
+          USERNAME="$(printf '%s' "$FTP_USERNAME" | tr -d '[:space:]')"
+          LFTP_PASSWORD="$(printf '%s' "$LFTP_PASSWORD" | tr -d '\r\n')"
+          export LFTP_PASSWORD
+          lftp --env-password -u "$USERNAME" "$SERVER" -e "
+            set ftp:ssl-force true;
+            set ftp:ssl-protect-data false;
+            set ssl:verify-certificate false;
+            set ftp:passive-mode true;
+            set net:timeout 30;
+            set net:max-retries 3;
+            set net:reconnect-interval-base 5;
+            mirror --reverse --verbose --no-perms --parallel=1 \
+              --exclude-glob .DS_Store \
+              --exclude-glob .git \
+              --exclude-glob .github \
+              ./ ./ ;
+            bye"
