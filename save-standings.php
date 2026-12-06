@@ -12,11 +12,11 @@ if (!$body || ($body['password'] ?? '') !== $ADMIN_PASSWORD) {
 }
 
 $data = $body['data'] ?? [];
-$clean = [
-    'baseball'   => substr(strip_tags($data['baseball']   ?? '', '<iframe>'), 0, 2000),
-    'basketball' => substr(strip_tags($data['basketball'] ?? '', '<iframe>'), 0, 2000),
-    'volleyball' => substr(strip_tags($data['volleyball'] ?? '', '<iframe>'), 0, 2000),
-];
+$keys = ['baseball', 'basketball_minors', 'basketball_majors', 'basketball_highschool', 'volleyball'];
+$clean = [];
+foreach ($keys as $k) {
+    $clean[$k] = substr(strip_tags($data[$k] ?? '', '<iframe>'), 0, 2000);
+}
 
 file_put_contents($FILE, json_encode($clean, JSON_PRETTY_PRINT));
 echo json_encode(['ok' => true]);

@@ -1047,15 +1047,24 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
         <p style="font-size:.82rem;color:var(--muted);margin-bottom:1.5rem">Paste the iframe embed code from SportsEngine HQ for each sport. Leave blank to show a "Coming soon" placeholder. Changes go live immediately on the Standings page.</p>
         <div class="form-group">
           <label>⚾ Baseball</label>
-          <textarea id="se-baseball" rows="4" placeholder='&lt;iframe src="https://www.sportsengine.com/season/XXXXX/embed" ...&gt;&lt;/iframe&gt;' style="width:100%;font-family:monospace;font-size:.8rem"></textarea>
+          <textarea id="se-baseball" rows="3" placeholder='&lt;iframe src="https://www.sportsengine.com/season/XXXXX/embed" ...&gt;&lt;/iframe&gt;' style="width:100%;font-family:monospace;font-size:.8rem"></textarea>
+        </div>
+        <p style="font-weight:700;font-size:.88rem;margin:.75rem 0 .4rem">🏀 Basketball</p>
+        <div class="form-group">
+          <label style="font-weight:400;color:var(--muted)">Minors</label>
+          <textarea id="se-basketball_minors" rows="3" placeholder='&lt;iframe src="https://www.sportsengine.com/season/XXXXX/embed" ...&gt;&lt;/iframe&gt;' style="width:100%;font-family:monospace;font-size:.8rem"></textarea>
         </div>
         <div class="form-group">
-          <label>🏀 Basketball</label>
-          <textarea id="se-basketball" rows="4" placeholder='&lt;iframe src="https://www.sportsengine.com/season/XXXXX/embed" ...&gt;&lt;/iframe&gt;' style="width:100%;font-family:monospace;font-size:.8rem"></textarea>
+          <label style="font-weight:400;color:var(--muted)">Majors</label>
+          <textarea id="se-basketball_majors" rows="3" placeholder='&lt;iframe src="https://www.sportsengine.com/season/XXXXX/embed" ...&gt;&lt;/iframe&gt;' style="width:100%;font-family:monospace;font-size:.8rem"></textarea>
+        </div>
+        <div class="form-group">
+          <label style="font-weight:400;color:var(--muted)">High School</label>
+          <textarea id="se-basketball_highschool" rows="3" placeholder='&lt;iframe src="https://www.sportsengine.com/season/XXXXX/embed" ...&gt;&lt;/iframe&gt;' style="width:100%;font-family:monospace;font-size:.8rem"></textarea>
         </div>
         <div class="form-group">
           <label>🏐 Girls Volleyball</label>
-          <textarea id="se-volleyball" rows="4" placeholder='&lt;iframe src="https://www.sportsengine.com/season/XXXXX/embed" ...&gt;&lt;/iframe&gt;' style="width:100%;font-family:monospace;font-size:.8rem"></textarea>
+          <textarea id="se-volleyball" rows="3" placeholder='&lt;iframe src="https://www.sportsengine.com/season/XXXXX/embed" ...&gt;&lt;/iframe&gt;' style="width:100%;font-family:monospace;font-size:.8rem"></textarea>
         </div>
         <button class="btn-add" onclick="saveStandingsEmbeds()">Save Embed Codes</button>
         <span id="standings-save-msg" style="margin-left:1rem;font-size:.82rem;color:green;display:none">Saved!</span>
@@ -1289,27 +1298,32 @@ async function loadStandingsPage() {
   if (!el) return;
   let cfg = {};
   try { const r = await fetch('standings.json?_=' + Date.now()); if (r.ok) cfg = await r.json(); } catch(e) {}
-  const sports = [
-    {key:'baseball', icon:'⚾', label:'Baseball', seasons:'Spring · Summer · Fall'},
-    {key:'basketball', icon:'🏀', label:'Basketball', seasons:'Fall/Winter · Spring'},
-    {key:'volleyball', icon:'🏐', label:'Girls Volleyball', seasons:'Fall · Winter · Spring'}
-  ];
-  el.innerHTML = sports.map(s => {
-    const code = (cfg[s.key] || '').trim();
-    return `<div style="margin-bottom:2.5rem">
-      <h2 style="font-family:'Space Grotesk',sans-serif;font-size:1.15rem;text-transform:uppercase;letter-spacing:.06em;margin-bottom:1rem">${s.icon} ${s.label}</h2>
-      ${code
-        ? `<div style="border-radius:var(--radius);overflow:hidden;border:1px solid var(--border)">${code}</div>`
-        : `<div style="padding:2rem;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);color:var(--muted);font-size:.9rem">Standings coming soon — check back once the season kicks off.</div>`
-      }
-    </div>`;
-  }).join('');
+  const placeholder = `<div style="padding:2rem;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);color:var(--muted);font-size:.9rem">Standings coming soon — check back once the season kicks off.</div>`;
+  const embed = code => code ? `<div style="border-radius:var(--radius);overflow:hidden;border:1px solid var(--border)">${code}</div>` : placeholder;
+  const divLabel = name => `<h3 style="font-family:'Space Grotesk',sans-serif;font-size:.95rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:1.25rem 0 .6rem">${name}</h3>`;
+
+  el.innerHTML = `
+    <div style="margin-bottom:2.5rem">
+      <h2 style="font-family:'Space Grotesk',sans-serif;font-size:1.15rem;text-transform:uppercase;letter-spacing:.06em;margin-bottom:1rem">⚾ Baseball</h2>
+      ${embed((cfg.baseball||'').trim())}
+    </div>
+    <div style="margin-bottom:2.5rem">
+      <h2 style="font-family:'Space Grotesk',sans-serif;font-size:1.15rem;text-transform:uppercase;letter-spacing:.06em;margin-bottom:.25rem">🏀 Basketball</h2>
+      ${divLabel('Minors')}${embed((cfg.basketball_minors||'').trim())}
+      ${divLabel('Majors')}${embed((cfg.basketball_majors||'').trim())}
+      ${divLabel('High School')}${embed((cfg.basketball_highschool||'').trim())}
+    </div>
+    <div style="margin-bottom:2.5rem">
+      <h2 style="font-family:'Space Grotesk',sans-serif;font-size:1.15rem;text-transform:uppercase;letter-spacing:.06em;margin-bottom:1rem">🏐 Girls Volleyball</h2>
+      ${embed((cfg.volleyball||'').trim())}
+    </div>
+  `;
 }
 
 async function loadStandingsAdmin() {
   let cfg = {};
   try { const r = await fetch('standings.json?_=' + Date.now()); if (r.ok) cfg = await r.json(); } catch(e) {}
-  ['baseball','basketball','volleyball'].forEach(k => {
+  ['baseball','basketball_minors','basketball_majors','basketball_highschool','volleyball'].forEach(k => {
     const el = document.getElementById('se-' + k);
     if (el) el.value = cfg[k] || '';
   });
@@ -1318,7 +1332,9 @@ async function loadStandingsAdmin() {
 async function saveStandingsEmbeds() {
   const cfg = {
     baseball: document.getElementById('se-baseball').value.trim(),
-    basketball: document.getElementById('se-basketball').value.trim(),
+    basketball_minors: document.getElementById('se-basketball_minors').value.trim(),
+    basketball_majors: document.getElementById('se-basketball_majors').value.trim(),
+    basketball_highschool: document.getElementById('se-basketball_highschool').value.trim(),
     volleyball: document.getElementById('se-volleyball').value.trim()
   };
   const pw = document.getElementById('admin-pw').value;
