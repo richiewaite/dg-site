@@ -1044,7 +1044,11 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
       <!-- Standings embed codes -->
       <div id="admin-standings-adm" class="admin-panel">
         <h3 style="font-weight:700;margin-bottom:.5rem">SportsEngine Embed Codes</h3>
-        <p style="font-size:.82rem;color:var(--muted);margin-bottom:1.5rem">Paste the iframe embed code from SportsEngine HQ for each sport. Leave blank to show a "Coming soon" placeholder. Changes go live immediately on the Standings page.</p>
+        <p style="font-size:.82rem;color:var(--muted);margin-bottom:1rem">Paste the iframe embed code from SportsEngine HQ for each sport. Leave blank to show a "Coming soon" placeholder.</p>
+        <div style="margin-bottom:1.5rem">
+          <p style="font-size:.82rem;font-weight:600;margin-bottom:.5rem">Display Order</p>
+          <div id="standings-order" style="display:flex;flex-direction:column;gap:.35rem;max-width:280px"></div>
+        </div>
         <div class="form-group">
           <label>⚾ Baseball</label>
           <textarea id="se-baseball" rows="3" placeholder='&lt;iframe src="https://www.sportsengine.com/season/XXXXX/embed" ...&gt;&lt;/iframe&gt;' style="width:100%;font-family:monospace;font-size:.8rem"></textarea>
@@ -1301,28 +1305,42 @@ async function loadStandingsPage() {
   const placeholder = `<div style="padding:2rem;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);color:var(--muted);font-size:.9rem">Standings coming soon — check back once the season kicks off.</div>`;
   const embed = code => code ? `<div style="border-radius:var(--radius);overflow:hidden;border:1px solid var(--border)">${code}</div>` : placeholder;
   const divLabel = name => `<h3 style="font-family:'Space Grotesk',sans-serif;font-size:.95rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:1.25rem 0 .6rem">${name}</h3>`;
+  const h2 = label => `<h2 style="font-family:'Space Grotesk',sans-serif;font-size:1.15rem;text-transform:uppercase;letter-spacing:.06em;margin-bottom:1rem">${label}</h2>`;
+  const sections = {
+    baseball: `<div style="margin-bottom:2.5rem">${h2('⚾ Baseball')}${embed((cfg.baseball||'').trim())}</div>`,
+    basketball: `<div style="margin-bottom:2.5rem">${h2('🏀 Basketball')}${divLabel('Minors')}${embed((cfg.basketball_minors||'').trim())}${divLabel('Majors')}${embed((cfg.basketball_majors||'').trim())}${divLabel('High School')}${embed((cfg.basketball_highschool||'').trim())}</div>`,
+    volleyball: `<div style="margin-bottom:2.5rem">${h2('🏐 Girls Volleyball')}${embed((cfg.volleyball||'').trim())}</div>`
+  };
+  const order = (cfg.order && cfg.order.length===3) ? cfg.order : ['basketball','volleyball','baseball'];
+  el.innerHTML = order.map(k => sections[k]||'').join('');
+}
 
-  el.innerHTML = `
-    <div style="margin-bottom:2.5rem">
-      <h2 style="font-family:'Space Grotesk',sans-serif;font-size:1.15rem;text-transform:uppercase;letter-spacing:.06em;margin-bottom:1rem">⚾ Baseball</h2>
-      ${embed((cfg.baseball||'').trim())}
-    </div>
-    <div style="margin-bottom:2.5rem">
-      <h2 style="font-family:'Space Grotesk',sans-serif;font-size:1.15rem;text-transform:uppercase;letter-spacing:.06em;margin-bottom:.25rem">🏀 Basketball</h2>
-      ${divLabel('Minors')}${embed((cfg.basketball_minors||'').trim())}
-      ${divLabel('Majors')}${embed((cfg.basketball_majors||'').trim())}
-      ${divLabel('High School')}${embed((cfg.basketball_highschool||'').trim())}
-    </div>
-    <div style="margin-bottom:2.5rem">
-      <h2 style="font-family:'Space Grotesk',sans-serif;font-size:1.15rem;text-transform:uppercase;letter-spacing:.06em;margin-bottom:1rem">🏐 Girls Volleyball</h2>
-      ${embed((cfg.volleyball||'').trim())}
-    </div>
-  `;
+const SE_SPORT_LABELS = {baseball:'⚾ Baseball', basketball:'🏀 Basketball', volleyball:'🏐 Girls Volleyball'};
+let standingsOrder = ['basketball','volleyball','baseball'];
+
+function renderStandingsOrder() {
+  const el = document.getElementById('standings-order');
+  if (!el) return;
+  el.innerHTML = standingsOrder.map((k, i) => `
+    <div style="display:flex;align-items:center;gap:.5rem;background:var(--card);border:1px solid var(--border);border-radius:.4rem;padding:.4rem .75rem;font-size:.85rem;font-weight:600">
+      <span style="flex:1">${SE_SPORT_LABELS[k]}</span>
+      <button onclick="moveStandingsSport(${i},-1)" ${i===0?'disabled':''} style="background:none;border:none;cursor:pointer;font-size:1rem;padding:0 .25rem;opacity:${i===0?'.3':'1'}">▲</button>
+      <button onclick="moveStandingsSport(${i},1)" ${i===standingsOrder.length-1?'disabled':''} style="background:none;border:none;cursor:pointer;font-size:1rem;padding:0 .25rem;opacity:${i===standingsOrder.length-1?'.3':'1'}">▼</button>
+    </div>`).join('');
+}
+
+function moveStandingsSport(i, dir) {
+  const j = i + dir;
+  if (j < 0 || j >= standingsOrder.length) return;
+  [standingsOrder[i], standingsOrder[j]] = [standingsOrder[j], standingsOrder[i]];
+  renderStandingsOrder();
 }
 
 async function loadStandingsAdmin() {
   let cfg = {};
   try { const r = await fetch('standings.json?_=' + Date.now()); if (r.ok) cfg = await r.json(); } catch(e) {}
+  if (cfg.order && cfg.order.length === 3) standingsOrder = cfg.order;
+  renderStandingsOrder();
   ['baseball','basketball_minors','basketball_majors','basketball_highschool','volleyball'].forEach(k => {
     const el = document.getElementById('se-' + k);
     if (el) el.value = cfg[k] || '';
@@ -1331,6 +1349,7 @@ async function loadStandingsAdmin() {
 
 async function saveStandingsEmbeds() {
   const cfg = {
+    order: standingsOrder,
     baseball: document.getElementById('se-baseball').value.trim(),
     basketball_minors: document.getElementById('se-basketball_minors').value.trim(),
     basketball_majors: document.getElementById('se-basketball_majors').value.trim(),

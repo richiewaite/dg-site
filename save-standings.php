@@ -18,5 +18,10 @@ foreach ($keys as $k) {
     $clean[$k] = substr(strip_tags($data[$k] ?? '', '<iframe>'), 0, 2000);
 }
 
+$allowed_order = ['baseball', 'basketball', 'volleyball'];
+$order = array_values(array_filter($data['order'] ?? [], fn($v) => in_array($v, $allowed_order)));
+if (count($order) !== 3) $order = $allowed_order;
+$clean['order'] = $order;
+
 file_put_contents($FILE, json_encode($clean, JSON_PRETTY_PRINT));
 echo json_encode(['ok' => true]);

@@ -1,4 +1,5 @@
 {
+  "order": ["basketball", "volleyball", "baseball"],
   "baseball": "",
   "basketball_minors": "",
   "basketball_majors": "",
