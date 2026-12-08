@@ -354,9 +354,9 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
         <div class="hero-org-name">Dwarf-Giraffe<br><span>Athletic League</span><br><small style="font-size:.7rem;font-weight:600;letter-spacing:.12em;color:rgba(255,255,255,.55);text-transform:uppercase">Whitestone, NY · Since 1955</small></div>
       </div>
       <div class="sport-badges">
-        <a class="sport-badge sbb" href="javascript:void(0)" onclick="navigate('standings')" title="Baseball Standings" style="text-decoration:none;cursor:pointer"><span class="sport-badge-icon">⚾</span> Baseball <span style="font-size:.7em;opacity:.75">View Standings</span></a>
-        <a class="sport-badge sbk" href="javascript:void(0)" onclick="navigate('standings')" title="Basketball Standings" style="text-decoration:none;cursor:pointer"><span class="sport-badge-icon">🏀</span> Basketball <span style="font-size:.7em;opacity:.75">View Standings</span></a>
-        <a class="sport-badge svb" href="javascript:void(0)" onclick="navigate('standings')" title="Girls Volleyball Standings" style="text-decoration:none;cursor:pointer"><span class="sport-badge-icon">🏐</span> Girls Volleyball <span style="font-size:.7em;opacity:.75">View Standings</span></a>
+        <a class="sport-badge sbb" href="javascript:void(0)" onclick="navigateStandings('baseball')" title="Baseball Standings" style="text-decoration:none;cursor:pointer"><span class="sport-badge-icon">⚾</span> Baseball <span style="font-size:.7em;opacity:.75">View Standings</span></a>
+        <a class="sport-badge sbk" href="javascript:void(0)" onclick="navigateStandings('basketball')" title="Basketball Standings" style="text-decoration:none;cursor:pointer"><span class="sport-badge-icon">🏀</span> Basketball <span style="font-size:.7em;opacity:.75">View Standings</span></a>
+        <a class="sport-badge svb" href="javascript:void(0)" onclick="navigateStandings('volleyball')" title="Girls Volleyball Standings" style="text-decoration:none;cursor:pointer"><span class="sport-badge-icon">🏐</span> Girls Volleyball <span style="font-size:.7em;opacity:.75">View Standings</span></a>
       </div>
       <h1 class="font-display">Play hard.<br>Play together.<br><span class="accent">Play local.</span></h1>
       <p class="hero-sub">Baseball, basketball and girls volleyball for every age and skill level — run by neighbors, for neighbors.</p>
@@ -1050,18 +1050,18 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
           <div id="standings-order" style="display:flex;flex-direction:column;gap:.35rem;max-width:280px"></div>
         </div>
         <div class="form-group">
-          <label>⚾ Baseball</label>
-          <textarea id="se-baseball" rows="3" placeholder='&lt;script type="text/javascript" src="https://season-microsites.ui.sportsengine.com/assets/external.js?path=/seasons/XXXXX"&gt;&lt;/script&gt;' style="width:100%;font-family:monospace;font-size:.8rem"></textarea>
+          <label>⚾ Baseball — SportsEngine season URL</label>
+          <input type="url" id="se-baseball" placeholder="https://season-microsites.ui.sportsengine.com/seasons/XXXXX" style="width:100%;font-family:monospace;font-size:.8rem;padding:.5rem;border:1px solid var(--border);border-radius:.4rem;background:var(--bg);color:var(--fg);box-sizing:border-box">
         </div>
         <div class="form-group">
-          <label>🏀 Basketball</label>
-          <textarea id="se-basketball" rows="3" placeholder='&lt;script type="text/javascript" src="https://season-microsites.ui.sportsengine.com/assets/external.js?path=/seasons/XXXXX"&gt;&lt;/script&gt;' style="width:100%;font-family:monospace;font-size:.8rem"></textarea>
+          <label>🏀 Basketball — SportsEngine season URL</label>
+          <input type="url" id="se-basketball" placeholder="https://season-microsites.ui.sportsengine.com/seasons/XXXXX" style="width:100%;font-family:monospace;font-size:.8rem;padding:.5rem;border:1px solid var(--border);border-radius:.4rem;background:var(--bg);color:var(--fg);box-sizing:border-box">
         </div>
         <div class="form-group">
-          <label>🏐 Girls Volleyball</label>
-          <textarea id="se-volleyball" rows="3" placeholder='&lt;script type="text/javascript" src="https://season-microsites.ui.sportsengine.com/assets/external.js?path=/seasons/XXXXX"&gt;&lt;/script&gt;' style="width:100%;font-family:monospace;font-size:.8rem"></textarea>
+          <label>🏐 Girls Volleyball — SportsEngine season URL</label>
+          <input type="url" id="se-volleyball" placeholder="https://season-microsites.ui.sportsengine.com/seasons/XXXXX" style="width:100%;font-family:monospace;font-size:.8rem;padding:.5rem;border:1px solid var(--border);border-radius:.4rem;background:var(--bg);color:var(--fg);box-sizing:border-box">
         </div>
-        <button class="btn-add" onclick="saveStandingsEmbeds()">Save Embed Codes</button>
+        <button class="btn-add" onclick="saveStandingsEmbeds()">Save Season Links</button>
         <span id="standings-save-msg" style="margin-left:1rem;font-size:.82rem;color:green;display:none">Saved!</span>
       </div>
 
@@ -1290,21 +1290,17 @@ document.getElementById('admin-pw').addEventListener('keydown', e => { if(e.key=
 // --- STANDINGS EMBEDS ---
 let _standingsCfg = {};
 let _standingsIframes = {};
-let _standingsMsgAdded = false;
+let _pendingStandingsSport = null;
 
-function _standingsMsgHandler(e) {
-  Object.values(_standingsIframes).forEach(iframe => {
-    if (e.source === iframe.contentWindow && e.data && e.data.seHeight) {
-      iframe.style.height = (e.data.seHeight + 24) + 'px';
-    }
-  });
+function navigateStandings(sport) {
+  _pendingStandingsSport = sport;
+  navigate('standings');
 }
 
 async function loadStandingsPage() {
   const el = document.getElementById('standings-content');
   if (!el) return;
   _standingsIframes = {};
-  if (!_standingsMsgAdded) { window.addEventListener('message', _standingsMsgHandler); _standingsMsgAdded = true; }
   let cfg = {};
   try { const r = await fetch('standings.json?_=' + Date.now()); if (r.ok) cfg = await r.json(); } catch(e) {}
   _standingsCfg = cfg;
@@ -1315,7 +1311,9 @@ async function loadStandingsPage() {
       ${order.map(k=>`<button id="stab-${k}" onclick="switchStandingsSport('${k}')" style="padding:.6rem 1.4rem;border:2px solid var(--border);border-radius:.4rem;background:transparent;cursor:pointer;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:.88rem;color:var(--muted);transition:all .15s">${labels[k]||k}</button>`).join('')}
     </div>
     <div id="standings-sport-content"></div>`;
-  switchStandingsSport(order[0]);
+  const startSport = _pendingStandingsSport || order[0];
+  _pendingStandingsSport = null;
+  switchStandingsSport(startSport);
 }
 
 function switchStandingsSport(sport) {
@@ -1331,21 +1329,18 @@ function switchStandingsSport(sport) {
     tab.style.borderColor = k===sport ? 'var(--primary)' : 'var(--border)';
   });
   content.innerHTML = '';
-  const code = (cfg[sport]||'').trim();
-  if (!code) {
+  const url = (cfg[sport]||'').trim();
+  if (!url) {
     content.innerHTML = '<div style="padding:2rem;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);color:var(--muted);font-size:.9rem">Standings coming soon — check back once the season kicks off.</div>';
     return;
   }
   if (_standingsIframes[sport]) { content.appendChild(_standingsIframes[sport]); return; }
   const iframe = document.createElement('iframe');
-  iframe.style.cssText = 'width:100%;border:none;min-height:300px;display:block;transition:height .3s';
-  iframe.scrolling = 'no';
+  iframe.src = url;
+  iframe.style.cssText = 'width:100%;height:calc(100vh - 185px);min-height:500px;border:none;display:block;border-radius:var(--radius)';
+  iframe.setAttribute('allowfullscreen', '');
   content.appendChild(iframe);
   _standingsIframes[sport] = iframe;
-  const doc = iframe.contentDocument || iframe.contentWindow.document;
-  doc.open();
-  doc.write('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;padding:0;zoom:.85}</style><script>(function(){function h(){window.parent.postMessage({seHeight:Math.max(document.body.scrollHeight,document.documentElement.scrollHeight)},"*");}[200,600,1200,2500].forEach(function(d){setTimeout(h,d);});if(typeof ResizeObserver!=="undefined"){new ResizeObserver(h).observe(document.body);}})();<\/script></head><body>' + code + '</body></html>');
-  doc.close();
 }
 
 const SE_SPORT_LABELS = {baseball:'⚾ Baseball', basketball:'🏀 Basketball', volleyball:'🏐 Girls Volleyball'};
@@ -1413,7 +1408,7 @@ function renderSports() {
         <div class="sport-name">${s.name}</div>
         <div class="sport-blurb">${s.blurb}</div>
         ${email ? `<a href="mailto:${email}" style="display:inline-block;font-size:.78rem;color:var(--primary);font-weight:600;margin:.35rem 0 .6rem">✉ ${email}</a>` : ''}
-        <a href="javascript:void(0)" onclick="navigate('standings')" style="display:inline-block;font-size:.78rem;color:var(--primary);font-weight:600;margin:.1rem 0 .6rem">📊 View Standings</a>
+        <a href="javascript:void(0)" onclick="navigateStandings('${s.name==='Girls Volleyball'?'volleyball':s.name.toLowerCase()}')" style="display:inline-block;font-size:.78rem;color:var(--primary);font-weight:600;margin:.1rem 0 .6rem">📊 View Standings</a>
         ${s.groups.map(g => `
           <div class="div-group">
             ${g.label ? `<div class="div-group-label">${g.label}</div>` : ''}

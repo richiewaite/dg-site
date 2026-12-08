@@ -15,7 +15,12 @@ $data = $body['data'] ?? [];
 $keys = ['baseball', 'basketball', 'volleyball'];
 $clean = [];
 foreach ($keys as $k) {
-    $clean[$k] = substr(strip_tags($data[$k] ?? '', '<iframe><script>'), 0, 2000);
+    $val = trim($data[$k] ?? '');
+    // Accept empty or valid https URLs only
+    if ($val !== '' && (!filter_var($val, FILTER_VALIDATE_URL) || stripos($val, 'https://') !== 0)) {
+        $val = '';
+    }
+    $clean[$k] = substr($val, 0, 500);
 }
 
 $allowed_order = ['baseball', 'basketball', 'volleyball'];
