@@ -1315,16 +1315,23 @@ async function loadStandingsPage() {
   const order = (cfg.order && cfg.order.length===3) ? cfg.order : ['basketball','volleyball','baseball'];
   el.innerHTML = order.map(k => sections[k]||'').join('');
   // Script embeds need a real document context — write into a sandboxed iframe
+  // The iframe auto-sizes to SportsEngine's rendered height via postMessage
   Object.entries(scriptEmbeds).forEach(([id, code]) => {
     const slot = document.getElementById(id);
     if (!slot) return;
     const iframe = document.createElement('iframe');
-    iframe.style.cssText = 'width:100%;border:none;min-height:360px;display:block';
+    iframe.style.cssText = 'width:100%;border:none;min-height:300px;display:block;transition:height .2s';
     iframe.scrolling = 'no';
+    const msgHandler = e => {
+      if (e.source === iframe.contentWindow && e.data && e.data.seHeight) {
+        iframe.style.height = (e.data.seHeight + 24) + 'px';
+      }
+    };
+    window.addEventListener('message', msgHandler);
     slot.appendChild(iframe);
     const doc = iframe.contentDocument || iframe.contentWindow.document;
     doc.open();
-    doc.write('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;padding:0;font-size:82%}</style></head><body>' + code + '</body></html>');
+    doc.write('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;padding:0;font-size:82%}</style><script>(function(){function h(){window.parent.postMessage({seHeight:Math.max(document.body.scrollHeight,document.documentElement.scrollHeight)},"*");}[200,600,1200,2500].forEach(function(d){setTimeout(h,d);});if(typeof ResizeObserver!=="undefined"){new ResizeObserver(h).observe(document.body);}})();<\/script></head><body>' + code + '</body></html>');
     doc.close();
   });
 }
