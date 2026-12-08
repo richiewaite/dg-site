@@ -1319,7 +1319,7 @@ async function loadStandingsPage() {
     const slot = document.getElementById(id);
     if (!slot) return;
     const iframe = document.createElement('iframe');
-    iframe.style.cssText = 'width:100%;border:none;min-height:600px;display:block';
+    iframe.style.cssText = 'width:100%;border:none;min-height:420px;display:block';
     iframe.scrolling = 'no';
     slot.appendChild(iframe);
     const doc = iframe.contentDocument || iframe.contentWindow.document;
