@@ -15,7 +15,7 @@ $data = $body['data'] ?? [];
 $keys = ['baseball', 'basketball_minors', 'basketball_majors', 'basketball_highschool', 'volleyball'];
 $clean = [];
 foreach ($keys as $k) {
-    $clean[$k] = substr(strip_tags($data[$k] ?? '', '<iframe>'), 0, 2000);
+    $clean[$k] = substr(strip_tags($data[$k] ?? '', '<iframe><script>'), 0, 2000);
 }
 
 $allowed_order = ['baseball', 'basketball', 'volleyball'];

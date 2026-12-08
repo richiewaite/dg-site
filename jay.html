@@ -1051,24 +1051,24 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
         </div>
         <div class="form-group">
           <label>⚾ Baseball</label>
-          <textarea id="se-baseball" rows="3" placeholder='&lt;iframe src="https://www.sportsengine.com/season/XXXXX/embed" ...&gt;&lt;/iframe&gt;' style="width:100%;font-family:monospace;font-size:.8rem"></textarea>
+          <textarea id="se-baseball" rows="3" placeholder='&lt;script type="text/javascript" src="https://season-microsites.ui.sportsengine.com/assets/external.js?path=/seasons/XXXXX"&gt;&lt;/script&gt;' style="width:100%;font-family:monospace;font-size:.8rem"></textarea>
         </div>
         <p style="font-weight:700;font-size:.88rem;margin:.75rem 0 .4rem">🏀 Basketball</p>
         <div class="form-group">
           <label style="font-weight:400;color:var(--muted)">Minors</label>
-          <textarea id="se-basketball_minors" rows="3" placeholder='&lt;iframe src="https://www.sportsengine.com/season/XXXXX/embed" ...&gt;&lt;/iframe&gt;' style="width:100%;font-family:monospace;font-size:.8rem"></textarea>
+          <textarea id="se-basketball_minors" rows="3" placeholder='&lt;script type="text/javascript" src="https://season-microsites.ui.sportsengine.com/assets/external.js?path=/seasons/XXXXX"&gt;&lt;/script&gt;' style="width:100%;font-family:monospace;font-size:.8rem"></textarea>
         </div>
         <div class="form-group">
           <label style="font-weight:400;color:var(--muted)">Majors</label>
-          <textarea id="se-basketball_majors" rows="3" placeholder='&lt;iframe src="https://www.sportsengine.com/season/XXXXX/embed" ...&gt;&lt;/iframe&gt;' style="width:100%;font-family:monospace;font-size:.8rem"></textarea>
+          <textarea id="se-basketball_majors" rows="3" placeholder='&lt;script type="text/javascript" src="https://season-microsites.ui.sportsengine.com/assets/external.js?path=/seasons/XXXXX"&gt;&lt;/script&gt;' style="width:100%;font-family:monospace;font-size:.8rem"></textarea>
         </div>
         <div class="form-group">
           <label style="font-weight:400;color:var(--muted)">High School</label>
-          <textarea id="se-basketball_highschool" rows="3" placeholder='&lt;iframe src="https://www.sportsengine.com/season/XXXXX/embed" ...&gt;&lt;/iframe&gt;' style="width:100%;font-family:monospace;font-size:.8rem"></textarea>
+          <textarea id="se-basketball_highschool" rows="3" placeholder='&lt;script type="text/javascript" src="https://season-microsites.ui.sportsengine.com/assets/external.js?path=/seasons/XXXXX"&gt;&lt;/script&gt;' style="width:100%;font-family:monospace;font-size:.8rem"></textarea>
         </div>
         <div class="form-group">
           <label>🏐 Girls Volleyball</label>
-          <textarea id="se-volleyball" rows="3" placeholder='&lt;iframe src="https://www.sportsengine.com/season/XXXXX/embed" ...&gt;&lt;/iframe&gt;' style="width:100%;font-family:monospace;font-size:.8rem"></textarea>
+          <textarea id="se-volleyball" rows="3" placeholder='&lt;script type="text/javascript" src="https://season-microsites.ui.sportsengine.com/assets/external.js?path=/seasons/XXXXX"&gt;&lt;/script&gt;' style="width:100%;font-family:monospace;font-size:.8rem"></textarea>
         </div>
         <button class="btn-add" onclick="saveStandingsEmbeds()">Save Embed Codes</button>
         <span id="standings-save-msg" style="margin-left:1rem;font-size:.82rem;color:green;display:none">Saved!</span>
@@ -1303,7 +1303,17 @@ async function loadStandingsPage() {
   let cfg = {};
   try { const r = await fetch('standings.json?_=' + Date.now()); if (r.ok) cfg = await r.json(); } catch(e) {}
   const placeholder = `<div style="padding:2rem;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);color:var(--muted);font-size:.9rem">Standings coming soon — check back once the season kicks off.</div>`;
-  const embed = code => code ? `<div style="border-radius:var(--radius);overflow:hidden;border:1px solid var(--border)">${code}</div>` : placeholder;
+  const scriptEmbeds = {};
+  let slotIdx = 0;
+  const embed = code => {
+    if (!code) return placeholder;
+    if (/<script/i.test(code)) {
+      const id = 'se-slot-' + (slotIdx++);
+      scriptEmbeds[id] = code;
+      return `<div id="${id}" style="border-radius:var(--radius);overflow:hidden;border:1px solid var(--border)"></div>`;
+    }
+    return `<div style="border-radius:var(--radius);overflow:hidden;border:1px solid var(--border)">${code}</div>`;
+  };
   const divLabel = name => `<h3 style="font-family:'Space Grotesk',sans-serif;font-size:.95rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:1.25rem 0 .6rem">${name}</h3>`;
   const h2 = label => `<h2 style="font-family:'Space Grotesk',sans-serif;font-size:1.15rem;text-transform:uppercase;letter-spacing:.06em;margin-bottom:1rem">${label}</h2>`;
   const sections = {
@@ -1313,6 +1323,20 @@ async function loadStandingsPage() {
   };
   const order = (cfg.order && cfg.order.length===3) ? cfg.order : ['basketball','volleyball','baseball'];
   el.innerHTML = order.map(k => sections[k]||'').join('');
+  // Script tags don't execute via innerHTML — inject them programmatically
+  Object.entries(scriptEmbeds).forEach(([id, code]) => {
+    const slot = document.getElementById(id);
+    if (!slot) return;
+    const tmp = document.createElement('div');
+    tmp.innerHTML = code;
+    tmp.querySelectorAll('script').forEach(old => {
+      const s = document.createElement('script');
+      if (old.src) s.src = old.src;
+      if (old.type) s.type = old.type;
+      s.textContent = old.textContent;
+      slot.appendChild(s);
+    });
+  });
 }
 
 const SE_SPORT_LABELS = {baseball:'⚾ Baseball', basketball:'🏀 Basketball', volleyball:'🏐 Girls Volleyball'};
