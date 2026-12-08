@@ -1251,7 +1251,7 @@ function navigate(page) {closeMobileNav();
 
 window.addEventListener('hashchange', () => {
   const h = location.hash.replace('#','');
-  if(PAGES.includes(h)) navigate(h);
+  if(PAGES.includes(h) && h !== currentPage) navigate(h);
 });
 
 // --- TABS ---
@@ -1335,12 +1335,17 @@ function switchStandingsSport(sport) {
     return;
   }
   if (_standingsIframes[sport]) { content.appendChild(_standingsIframes[sport]); return; }
+  const scale = 0.82;
+  const pct = (100 / scale).toFixed(1) + '%';
+  const wrapper = document.createElement('div');
+  wrapper.style.cssText = 'width:100%;height:calc(100vh - 185px);min-height:460px;overflow:hidden;border-radius:var(--radius)';
   const iframe = document.createElement('iframe');
   iframe.src = url;
-  iframe.style.cssText = 'width:100%;height:calc(100vh - 185px);min-height:500px;border:none;display:block;border-radius:var(--radius)';
+  iframe.style.cssText = `width:${pct};height:${pct};transform:scale(${scale});transform-origin:top left;border:none;display:block`;
   iframe.setAttribute('allowfullscreen', '');
-  content.appendChild(iframe);
-  _standingsIframes[sport] = iframe;
+  wrapper.appendChild(iframe);
+  content.appendChild(wrapper);
+  _standingsIframes[sport] = wrapper;
 }
 
 const SE_SPORT_LABELS = {baseball:'⚾ Baseball', basketball:'🏀 Basketball', volleyball:'🏐 Girls Volleyball'};
