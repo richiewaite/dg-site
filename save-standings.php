@@ -12,7 +12,7 @@ if (!$body || ($body['password'] ?? '') !== $ADMIN_PASSWORD) {
 }
 
 $data = $body['data'] ?? [];
-$keys = ['baseball', 'basketball_minors', 'basketball_majors', 'basketball_highschool', 'volleyball'];
+$keys = ['baseball', 'basketball', 'volleyball'];
 $clean = [];
 foreach ($keys as $k) {
     $clean[$k] = substr(strip_tags($data[$k] ?? '', '<iframe><script>'), 0, 2000);
