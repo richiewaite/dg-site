@@ -1323,19 +1323,18 @@ async function loadStandingsPage() {
   };
   const order = (cfg.order && cfg.order.length===3) ? cfg.order : ['basketball','volleyball','baseball'];
   el.innerHTML = order.map(k => sections[k]||'').join('');
-  // Script tags don't execute via innerHTML — inject them programmatically
+  // Script embeds need a real document context — write into a sandboxed iframe
   Object.entries(scriptEmbeds).forEach(([id, code]) => {
     const slot = document.getElementById(id);
     if (!slot) return;
-    const tmp = document.createElement('div');
-    tmp.innerHTML = code;
-    tmp.querySelectorAll('script').forEach(old => {
-      const s = document.createElement('script');
-      if (old.src) s.src = old.src;
-      if (old.type) s.type = old.type;
-      s.textContent = old.textContent;
-      slot.appendChild(s);
-    });
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'width:100%;border:none;min-height:600px;display:block';
+    iframe.scrolling = 'no';
+    slot.appendChild(iframe);
+    const doc = iframe.contentDocument || iframe.contentWindow.document;
+    doc.open();
+    doc.write('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;padding:0}</style></head><body>' + code + '</body></html>');
+    doc.close();
   });
 }
 
