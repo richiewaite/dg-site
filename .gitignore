@@ -1,2 +1,8 @@
 standings.json
 se-test/
+
+# Admin password + server-written sport tile photos (not in git)
+dg-config.php
+sport-photos/
+sport-photos.json
+sport-photos.json.tmp

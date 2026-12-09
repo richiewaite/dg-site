@@ -946,6 +946,7 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
       <div class="admin-tabs">
         <button class="admin-tab active" onclick="showAdminTab('events',this)">Events</button>
         <button class="admin-tab" onclick="showAdminTab('photos',this)">Photos</button>
+        <button class="admin-tab" onclick="showAdminTab('tiles-adm',this)">Sport Tiles</button>
         <button class="admin-tab" onclick="showAdminTab('board',this)">Board</button>
         <button class="admin-tab" onclick="showAdminTab('sponsors-adm',this)">Sponsors</button>
         <button class="admin-tab" onclick="showAdminTab('announcements',this)">Announcements</button>
@@ -985,6 +986,13 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
           <p style="font-size:.78rem;color:var(--muted);margin:.5rem 0 0">Creates folder: <code>photos/baseball/spring-2027/game-1/</code></p>
         </div>
         <div id="admin-photo-list"></div>
+      </div>
+
+      <!-- Sport tile photos -->
+      <div id="admin-tiles-adm" class="admin-panel">
+        <h3 style="font-weight:700;margin-bottom:.5rem">Sport Tile Photos</h3>
+        <p style="font-size:.82rem;color:var(--muted);margin-bottom:1rem">Upload a new photo for each sport card on the home page. Photos are automatically cropped to the tile's 4:3 frame (centered) and resized to 1200×900. JPG, PNG, GIF or WebP, up to 15 MB.</p>
+        <div class="admin-list" id="admin-tile-list"></div>
       </div>
 
       <!-- Board -->
@@ -1267,17 +1275,30 @@ function showAdminTab(id, btn) {
   document.getElementById('admin-' + id).classList.add('active');
   btn.classList.add('active');
   if (id === 'standings-adm') loadStandingsAdmin();
+  if (id === 'tiles-adm') renderAdminTiles();
 }
 
 // --- ADMIN AUTH ---
-function doLogin() {
+async function doLogin() {
   const pw = document.getElementById('admin-pw').value;
-  if(pw === 'DG-admin-2024') {
+  const err = document.getElementById('login-err');
+  err.textContent = 'Incorrect password.';
+  let ok = false;
+  try {
+    const form = new FormData();
+    form.append('pw', pw);
+    const r = await fetch('admin-login.php', {method:'POST', body: form});
+    const j = await r.json().catch(() => ({}));
+    ok = !!j.ok;
+    if (!ok && j.error && r.status !== 401) err.textContent = j.error;
+  } catch(e) { err.textContent = 'Could not reach server.'; }
+  if(ok) {
+    err.style.display = 'none';
     document.getElementById('admin-login').style.display = 'none';
     document.getElementById('admin-panel').style.display = 'block';
     renderAdminLists();
   } else {
-    document.getElementById('login-err').style.display = 'block';
+    err.style.display = 'block';
   }
 }
 function doLogout() {
@@ -1397,6 +1418,75 @@ async function saveStandingsEmbeds() {
       setTimeout(() => msg.style.display = 'none', 2500);
     } else { alert('Save failed: ' + (j.error || 'unknown error')); }
   } catch(e) { alert('Could not reach server'); }
+}
+
+// --- SPORT TILE PHOTOS ---
+const TILE_KEYS = {Baseball:'baseball', Basketball:'basketball', 'Girls Volleyball':'volleyball'};
+sports.forEach(s => { s.origImg = s.img; });
+
+async function loadSportPhotos() {
+  let map = {};
+  try { const r = await fetch('sport-photos.json?_=' + Date.now()); if (r.ok) map = await r.json(); } catch(e) {}
+  sports.forEach(s => {
+    const p = map[TILE_KEYS[s.name]];
+    s.img = (typeof p === 'string' && /^sport-photos\/[a-z]+-[0-9a-f]+\.jpg$/.test(p)) ? p : s.origImg;
+  });
+  renderSports();
+  if (document.getElementById('admin-tile-list')) renderAdminTiles();
+}
+
+function renderAdminTiles() {
+  const el = document.getElementById('admin-tile-list');
+  if (!el) return;
+  el.innerHTML = sports.filter(s => TILE_KEYS[s.name]).map(s => {
+    const k = TILE_KEYS[s.name];
+    const custom = s.img !== s.origImg;
+    return `
+    <div class="admin-item" style="flex-wrap:wrap;gap:.75rem">
+      <img src="${s.img}" alt="" style="width:160px;aspect-ratio:4/3;object-fit:cover;border-radius:.4rem;border:1px solid var(--border)">
+      <div class="admin-item-info" style="min-width:180px">
+        <div class="admin-item-title">${s.name}</div>
+        <div class="admin-item-sub">${custom ? 'Custom photo' : 'Original photo'}</div>
+        <div style="display:flex;gap:.5rem;align-items:center;margin-top:.5rem;flex-wrap:wrap">
+          <input type="file" id="tile-file-${k}" accept="image/jpeg,image/png,image/gif,image/webp" style="font-size:.78rem">
+          <button class="btn-add" style="margin:0" onclick="uploadSportPhoto('${k}')">Upload</button>
+          ${custom ? `<button class="btn-add" style="margin:0;background:var(--muted)" onclick="resetSportPhoto('${k}')">Use original</button>` : ''}
+          <span id="tile-msg-${k}" style="font-size:.78rem;color:var(--muted)"></span>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function sportPhotoRequest(k, form) {
+  const msg = document.getElementById('tile-msg-' + k);
+  form.append('pw', document.getElementById('admin-pw').value);
+  form.append('sport', k);
+  if (msg) msg.textContent = 'Working…';
+  try {
+    const r = await fetch('sport-photo.php', {method:'POST', body: form});
+    const j = await r.json().catch(() => ({}));
+    if (!j.ok) { if (msg) msg.textContent = ''; alert('Failed: ' + (j.error || ('HTTP ' + r.status))); return; }
+    await loadSportPhotos();
+  } catch(e) { if (msg) msg.textContent = ''; alert('Could not reach server'); }
+}
+
+function uploadSportPhoto(k) {
+  const input = document.getElementById('tile-file-' + k);
+  const file = input && input.files[0];
+  if (!file) { alert('Choose a photo first'); return; }
+  if (file.size > 15 * 1024 * 1024) { alert('That file is over 15 MB'); return; }
+  const form = new FormData();
+  form.append('action', 'upload');
+  form.append('photo', file);
+  sportPhotoRequest(k, form);
+}
+
+function resetSportPhoto(k) {
+  if (!confirm('Go back to the original photo for this sport?')) return;
+  const form = new FormData();
+  form.append('action', 'reset');
+  sportPhotoRequest(k, form);
 }
 
 // --- RENDER ---
@@ -1660,7 +1750,7 @@ async function addPhotoAlbum() {
   if(btn) btn.disabled=true;
   const albumPath=`${sport}/${season}/${game}`;
   const form=new FormData();
-  form.append('pw','DG-admin-2024');
+  form.append('pw',document.getElementById('admin-pw').value);
   form.append('album',albumPath);
   try {
     const r=await fetch('upload.php',{method:'POST',body:form});
@@ -1689,7 +1779,7 @@ async function uploadPhotosToAlbum(id, files, inputEl) {
   for(const file of Array.from(files)) {
     if(statusEl) statusEl.textContent=`Uploading ${done+1} of ${total}…`;
     const form=new FormData();
-    form.append('pw','DG-admin-2024');
+    form.append('pw',document.getElementById('admin-pw').value);
     form.append('album',p.dir);
     form.append('photo',file);
     try {
@@ -1926,6 +2016,7 @@ function savePrices() {
 
 // --- INIT ---
 renderSports();
+loadSportPhotos();
 renderSponsors();
 renderEvents();
 renderBoard();
