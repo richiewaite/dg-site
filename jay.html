@@ -1519,8 +1519,8 @@ function renderSports() {
 
 function renderSponsors() {
   const chips = DGData.sponsors.map(s => {
-    if (s.url) return `<a href="${s.url}" target="_blank" rel="noopener noreferrer" class="sponsor-chip">${s.name} ↗</a>`;
-    return `<div class="sponsor-chip">${s.name}</div>`;
+    if (/^https?:\/\//i.test(s.url || '')) return `<a href="${escHtml(s.url)}" target="_blank" rel="noopener noreferrer" class="sponsor-chip">${escHtml(s.name)} ↗</a>`;
+    return `<div class="sponsor-chip">${escHtml(s.name)}</div>`;
   }).join('');
   const hg = document.getElementById('home-sponsors-grid');
   const pg = document.getElementById('sponsors-page-grid');
@@ -1624,8 +1624,8 @@ function renderEvents() {
     <div class="event-item">
       <div class="event-dot"></div>
       <div class="event-info">
-        <div class="event-name">${e.name}</div>
-        <div class="event-date">${e.date}${e.description ? ' — ' + e.description : ''}</div>
+        <div class="event-name">${escHtml(e.name)}</div>
+        <div class="event-date">${escHtml(e.date)}${e.description ? ' — ' + escHtml(e.description) : ''}</div>
       </div>
     </div>`).join('');
 }
@@ -1634,8 +1634,8 @@ function renderBoard() {
   const grid = document.getElementById('board-grid');
   grid.innerHTML = DGData.board.map(m => `
     <div class="board-card">
-      <div class="board-name">${m.name}</div>
-      <div class="board-role">${m.role}</div>
+      <div class="board-name">${escHtml(m.name)}</div>
+      <div class="board-role">${escHtml(m.role)}</div>
     </div>`).join('');
 }
 
@@ -1646,7 +1646,7 @@ function renderAdminLists() {
 function renderAdminEvents() {
   document.getElementById('admin-event-list').innerHTML = DGData.events.map(e => `
     <div class="admin-item">
-      <div class="admin-item-info"><div class="admin-item-title">${e.name}</div><div class="admin-item-sub">${e.date}</div></div>
+      <div class="admin-item-info"><div class="admin-item-title">${escHtml(e.name)}</div><div class="admin-item-sub">${escHtml(e.date)}</div></div>
       <button class="btn-del" onclick="delEvent(${e.id})">Delete</button>
     </div>`).join('');
 }
@@ -1682,10 +1682,10 @@ function renderAdminBoard() {
   document.getElementById('admin-board-list').innerHTML = DGData.board.map(m => `
     <div class="admin-item" style="flex-wrap:wrap;gap:.5rem">
       <div class="admin-item-info" style="flex:1;min-width:140px">
-        <input value="${m.name}" placeholder="Name" id="bm-edit-name-${m.id}"
+        <input value="${escHtml(m.name)}" placeholder="Name" id="bm-edit-name-${m.id}"
           style="font-size:.85rem;font-weight:700;padding:.3rem .5rem;border:1px solid var(--border);border-radius:.4rem;background:var(--bg);color:var(--fg);width:100%;box-sizing:border-box;margin-bottom:.25rem"
           onchange="updateBoard(${m.id},'name',this.value)">
-        <input value="${m.role}" placeholder="Role" id="bm-edit-role-${m.id}"
+        <input value="${escHtml(m.role)}" placeholder="Role" id="bm-edit-role-${m.id}"
           style="font-size:.78rem;padding:.25rem .5rem;border:1px solid var(--border);border-radius:.4rem;background:var(--bg);color:var(--muted);width:100%;box-sizing:border-box"
           onchange="updateBoard(${m.id},'role',this.value)">
       </div>
@@ -1694,19 +1694,19 @@ function renderAdminBoard() {
 }
 function updateBoard(id, field, val) {
   const m = DGData.board.find(x=>x.id===id);
-  if(m) { m[field]=val; renderBoard(); }
+  if(m) { m[field]=val.trim(); saveContent('board'); }
 }
 function renderAdminSponsors() {
   document.getElementById('admin-sponsor-list').innerHTML = DGData.sponsors.map((s,i) => `
     <div class="admin-item" style="flex-wrap:wrap;gap:.5rem">
       <div class="admin-item-info" style="min-width:140px">
-        <div class="admin-item-title">${s.name}</div>
-        <div class="admin-item-sub">${s.url || '<em>No link</em>'}</div>
+        <div class="admin-item-title">${escHtml(s.name)}</div>
+        <div class="admin-item-sub">${s.url ? escHtml(s.url) : '<em>No link</em>'}</div>
       </div>
       <div style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap">
-        <input value="${s.url||''}" placeholder="https://..." id="sp-url-${i}"
+        <input value="${escHtml(s.url||'')}" placeholder="https://..." id="sp-url-${i}"
           style="font-size:.78rem;padding:.3rem .5rem;border:1px solid var(--border);border-radius:.4rem;background:var(--bg);color:var(--fg);width:200px"
-          onchange="DGData.sponsors[${i}].url=this.value;renderSponsors()">
+          onchange="DGData.sponsors[${i}].url=this.value.trim();saveContent('sponsors')">
         <button class="btn-del" onclick="delSponsor(${i})">Delete</button>
       </div>
     </div>`).join('');
@@ -1758,9 +1758,9 @@ function addEvent() {
   const id=Date.now();
   DGData.events.push({id,name:n,date:d,description:desc});
   ['ev-name','ev-date','ev-desc'].forEach(x=>document.getElementById(x).value='');
-  renderAdminEvents(); renderEvents();
+  saveContent('events');
 }
-function delEvent(id) { DGData.events=DGData.events.filter(e=>e.id!==id); renderAdminEvents(); renderEvents(); }
+function delEvent(id) { if(!confirm('Delete this event?')) return; DGData.events=DGData.events.filter(e=>e.id!==id); saveContent('events'); }
 
 async function addPhotoAlbum() {
   const sport=document.getElementById('ph-sport').value.trim();
@@ -1870,9 +1870,9 @@ function addBoard() {
   if(!n) return;
   DGData.board.push({id:Date.now(),name:n,role:r});
   ['bm-name','bm-role'].forEach(x=>document.getElementById(x).value='');
-  renderAdminBoard(); renderBoard();
+  saveContent('board');
 }
-function delBoard(id) { DGData.board=DGData.board.filter(m=>m.id!==id); renderAdminBoard(); renderBoard(); }
+function delBoard(id) { if(!confirm('Remove this board member?')) return; DGData.board=DGData.board.filter(m=>m.id!==id); saveContent('board'); }
 
 function addSponsor() {
   const n=document.getElementById('sp-name').value.trim();
@@ -1881,9 +1881,62 @@ function addSponsor() {
   DGData.sponsors.push({name:n,url:u});
   document.getElementById('sp-name').value='';
   document.getElementById('sp-url').value='';
-  renderAdminSponsors(); renderSponsors();
+  saveContent('sponsors');
 }
-function delSponsor(i) { DGData.sponsors.splice(i,1); renderAdminSponsors(); renderSponsors(); }
+function delSponsor(i) { if(!confirm('Remove this sponsor?')) return; DGData.sponsors.splice(i,1); saveContent('sponsors'); }
+
+// --- SERVER-SAVED CONTENT (events, board, sponsors, fees) ---
+function feeKey(s, g, d) { return [s.name, g.label || '', d.name].join('|'); }
+function applyFees(map) {
+  sports.forEach(s => s.groups.forEach(g => g.divisions.forEach(d => {
+    const k = feeKey(s, g, d);
+    if (Object.prototype.hasOwnProperty.call(map, k)) d.fee = map[k] || undefined;
+  })));
+}
+function collectFees() {
+  const map = {};
+  sports.forEach(s => s.groups.forEach(g => g.divisions.forEach(d => { map[feeKey(s, g, d)] = d.fee || ''; })));
+  return map;
+}
+function rerenderContent(key) {
+  if (key === 'events')   { renderEvents(); if (document.getElementById('admin-event-list')) renderAdminEvents(); }
+  if (key === 'board')    { renderBoard(); renderAdminBoard(); }
+  if (key === 'sponsors') { renderSponsors(); renderAdminSponsors(); }
+  if (key === 'fees')     { renderSports(); renderPricesEditor(); }
+}
+async function loadContent() {
+  let c = {};
+  try { const r = await fetch('content.php?_=' + Date.now()); if (r.ok) c = await r.json(); } catch(e) {}
+  if (!c || typeof c !== 'object') return;
+  ['events','board','sponsors'].forEach(k => { if (Array.isArray(c[k])) DGData[k] = c[k]; });
+  if (c.fees && typeof c.fees === 'object') applyFees(c.fees);
+  renderEvents(); renderBoard(); renderSponsors(); renderSports();
+}
+function showSaved(text, ok) {
+  let t = document.getElementById('save-toast');
+  if (!t) {
+    t = document.createElement('div'); t.id = 'save-toast';
+    t.style.cssText = 'position:fixed;bottom:1.25rem;right:1.25rem;z-index:999;padding:.6rem 1rem;border-radius:.5rem;font-size:.85rem;font-weight:600;box-shadow:0 4px 16px rgba(0,0,0,.2)';
+    document.body.appendChild(t);
+  }
+  t.textContent = text; t.style.background = ok ? '#166534' : '#b91c1c'; t.style.color = '#fff'; t.style.display = 'block';
+  clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', ok ? 1800 : 5000);
+}
+async function saveContent(key) {
+  const data = key === 'fees' ? collectFees() : DGData[key];
+  const form = new FormData();
+  form.append('key', key);
+  form.append('data', JSON.stringify(data));
+  try {
+    const j = await adminPost('content.php', form);
+    if (key === 'fees') applyFees(j.data); else DGData[key] = j.data;
+    showSaved('Saved ✓', true);
+  } catch(e) {
+    showSaved('Not saved: ' + e.message, false);
+    await loadContent(); // put the page back in step with the server
+  }
+  rerenderContent(key);
+}
 
 async function addAnnouncement() {
   const title = document.getElementById('an-title').value.trim();
@@ -2056,14 +2109,14 @@ function savePrices() {
     const si = +inp.dataset.sport, gi = +inp.dataset.group, di = +inp.dataset.div;
     sports[si].groups[gi].divisions[di].fee = inp.value.trim() || undefined;
   });
-  renderSports();
-  alert('Fees saved and sport cards updated!');
+  saveContent('fees');
 }
 
 
 // --- INIT ---
 renderSports();
 loadSportPhotos();
+loadContent();
 loadAnnouncements();
 renderPromosPage();
 renderSponsors();
