@@ -1,17 +1,12 @@
 <?php
 header('Content-Type: application/json');
 
-define('ADMIN_PW', 'DG-admin-2024');
+require __DIR__ . '/admin-auth.php';
 define('MAX_SIZE', 10 * 1024 * 1024);
 define('ALLOWED_MIME', ['image/jpeg','image/png','image/gif','image/webp']);
 define('ALLOWED_EXT', ['jpg','jpeg','png','gif','webp']);
 
-$pw = $_POST['pw'] ?? '';
-if ($pw !== ADMIN_PW) {
-    http_response_code(401);
-    echo json_encode(['error' => 'Unauthorized']);
-    exit;
-}
+dg_require_admin($_POST['pw'] ?? '');
 
 $albumInput = trim($_POST['album'] ?? '');
 $rawSegments = explode('/', $albumInput);

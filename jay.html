@@ -1279,14 +1279,26 @@ function showAdminTab(id, btn) {
 }
 
 // --- ADMIN AUTH ---
-function doLogin() {
+async function doLogin() {
   const pw = document.getElementById('admin-pw').value;
-  if(pw === 'DG-admin-2024') {
+  const err = document.getElementById('login-err');
+  err.textContent = 'Incorrect password.';
+  let ok = false;
+  try {
+    const form = new FormData();
+    form.append('pw', pw);
+    const r = await fetch('admin-login.php', {method:'POST', body: form});
+    const j = await r.json().catch(() => ({}));
+    ok = !!j.ok;
+    if (!ok && j.error && r.status !== 401) err.textContent = j.error;
+  } catch(e) { err.textContent = 'Could not reach server.'; }
+  if(ok) {
+    err.style.display = 'none';
     document.getElementById('admin-login').style.display = 'none';
     document.getElementById('admin-panel').style.display = 'block';
     renderAdminLists();
   } else {
-    document.getElementById('login-err').style.display = 'block';
+    err.style.display = 'block';
   }
 }
 function doLogout() {
@@ -1738,7 +1750,7 @@ async function addPhotoAlbum() {
   if(btn) btn.disabled=true;
   const albumPath=`${sport}/${season}/${game}`;
   const form=new FormData();
-  form.append('pw','DG-admin-2024');
+  form.append('pw',document.getElementById('admin-pw').value);
   form.append('album',albumPath);
   try {
     const r=await fetch('upload.php',{method:'POST',body:form});
@@ -1767,7 +1779,7 @@ async function uploadPhotosToAlbum(id, files, inputEl) {
   for(const file of Array.from(files)) {
     if(statusEl) statusEl.textContent=`Uploading ${done+1} of ${total}…`;
     const form=new FormData();
-    form.append('pw','DG-admin-2024');
+    form.append('pw',document.getElementById('admin-pw').value);
     form.append('album',p.dir);
     form.append('photo',file);
     try {
