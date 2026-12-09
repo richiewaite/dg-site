@@ -5,10 +5,9 @@
 // center-cropped to match the tile frame. Overrides are listed in sport-photos.json.
 header('Content-Type: application/json');
 require __DIR__ . '/admin-auth.php';
+require __DIR__ . '/image-utils.php';
 
 const SPORTS      = ['baseball', 'basketball', 'volleyball'];
-const MAX_BYTES   = 15 * 1024 * 1024;   // upload size limit
-const MAX_PIXELS  = 40000000;           // ~40 MP decode limit (memory)
 const OUT_W       = 1200;
 const OUT_H       = 900;                // 4:3, same as .sport-photo frame
 const PHOTO_DIR   = __DIR__ . '/sport-photos';
@@ -58,41 +57,7 @@ if ($action === 'reset') {
 }
 if ($action !== 'upload') fail('Unknown action');
 
-if (!function_exists('imagecreatetruecolor')) fail('The PHP GD extension is not enabled on the server', 500);
-
-$f = $_FILES['photo'] ?? null;
-if (!$f || !is_array($f) || !isset($f['error']) || is_array($f['error'])) fail('No photo uploaded');
-if ($f['error'] === UPLOAD_ERR_INI_SIZE || $f['error'] === UPLOAD_ERR_FORM_SIZE) fail('File too large');
-if ($f['error'] !== UPLOAD_ERR_OK) fail('Upload error ' . (int)$f['error']);
-if (!is_uploaded_file($f['tmp_name'])) fail('Invalid upload');
-if ($f['size'] <= 0 || $f['size'] > MAX_BYTES) fail('File too large (max 15 MB)');
-
-// Trust the file's real content, not its name or the browser's MIME type.
-$info = @getimagesize($f['tmp_name']);
-if (!$info) fail('That file is not a valid image');
-[$w, $h, $type] = $info;
-$allowed = [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_GIF, IMAGETYPE_WEBP];
-if (!in_array($type, $allowed, true)) fail('Use a JPG, PNG, GIF or WebP image');
-if ($w < 200 || $h < 150) fail('Image is too small (min 200×150)');
-if ($w * $h > MAX_PIXELS) fail('Image resolution is too large (max ~40 megapixels)');
-
-@ini_set('memory_limit', '384M');
-switch ($type) {
-    case IMAGETYPE_JPEG: $src = @imagecreatefromjpeg($f['tmp_name']); break;
-    case IMAGETYPE_PNG:  $src = @imagecreatefrompng($f['tmp_name']); break;
-    case IMAGETYPE_GIF:  $src = @imagecreatefromgif($f['tmp_name']); break;
-    case IMAGETYPE_WEBP: $src = function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($f['tmp_name']) : false; break;
-    default: $src = false;
-}
-if (!$src) fail('Could not read that image');
-
-// Phone photos: apply EXIF rotation so the picture isn't sideways.
-if ($type === IMAGETYPE_JPEG && function_exists('exif_read_data')) {
-    $exif = @exif_read_data($f['tmp_name']);
-    $o = (int)($exif['Orientation'] ?? 1);
-    $rot = [3 => 180, 6 => -90, 8 => 90][$o] ?? 0;
-    if ($rot) { $r = imagerotate($src, $rot, 0); if ($r) { imagedestroy($src); $src = $r; } }
-}
+$src = dg_load_uploaded_image('photo', 200, 150);
 $w = imagesx($src);
 $h = imagesy($src);
 
@@ -103,15 +68,9 @@ else                   { $cw = $w; $ch = (int)round($w / $target); $cx = 0; $cy 
 $ow = min(OUT_W, $cw);
 $oh = (int)round($ow / $target);
 
-$dst = imagecreatetruecolor($ow, $oh);
-imagefill($dst, 0, 0, imagecolorallocate($dst, 255, 255, 255)); // flatten transparency onto white
-imagecopyresampled($dst, $src, 0, 0, $cx, $cy, $ow, $oh, $cw, $ch);
+$dst = dg_resample($src, $cx, $cy, $cw, $ch, $ow, $oh);
 imagedestroy($src);
-imageinterlace($dst, true);
-
-if (!is_dir(PHOTO_DIR) && !mkdir(PHOTO_DIR, 0755, true)) fail('Could not create sport-photos folder', 500);
-$name = $sport . '-' . bin2hex(random_bytes(6)) . '.jpg';
-if (!imagejpeg($dst, PHOTO_DIR . '/' . $name, 85)) fail('Could not save image', 500);
+$name = dg_save_jpeg($dst, PHOTO_DIR, $sport);
 imagedestroy($dst);
 
 remove_old($index, $sport);

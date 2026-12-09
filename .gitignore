@@ -6,3 +6,8 @@ dg-config.php
 sport-photos/
 sport-photos.json
 sport-photos.json.tmp
+announcements.json
+announcements.json.tmp
+flyers.json
+flyers.json.tmp
+flyers/
