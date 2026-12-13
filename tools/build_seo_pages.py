@@ -22,6 +22,7 @@ BB_REG = "https://dwarfgiraffeathleticleague.sportngin.com/register/form/0799964
 VB_REG = "https://dwarfgiraffeathleticleague.sportngin.com/register/form/043108694"
 AREAS = ["Whitestone", "Beechhurst", "Malba", "College Point", "Bayside", "Flushing", "Queens, NY"]
 SPORT_EMAIL = {"basketball": "basketball@dwarfgiraffe.com", "baseball": "baseball@dwarfgiraffe.com", "girls-volleyball": "volleyball@dwarfgiraffe.com"}
+EXTRA_PAGES = []  # standalone pages (sponsors, board, events, about) get added here
 SPORTS = [("basketball", "Basketball", "🏀"), ("baseball", "Baseball", "⚾"), ("girls-volleyball", "Girls Volleyball", "🏐")]
 
 
@@ -696,3 +697,11 @@ if __name__ == "__main__":
         build_sport_page(p, css)
         print(p["slug"], len(p["title"]), len(p["desc"]))
     print("home", len(HOME_TITLE), len(HOME_DESC))
+    # robots.txt + sitemap.xml
+    urls = [SITE + "/"] + [f"{SITE}/{p['slug']}.html" for p in PAGES] + [f"{SITE}/{x}.html" for x in EXTRA_PAGES]
+    open(os.path.join(ROOT, "sitemap.xml"), "w").write(
+        '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        + "".join(f"  <url><loc>{u}</loc></url>\n" for u in urls) + "</urlset>\n")
+    open(os.path.join(ROOT, "robots.txt"), "w").write(
+        "User-agent: *\nAllow: /\nDisallow: /*.php$\n\n"
+        f"Sitemap: {SITE}/sitemap.xml\n")
