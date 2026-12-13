@@ -78,15 +78,29 @@ def build_newpage():
     if not s.lstrip().lower().startswith("<!doctype"):
         s = '<!DOCTYPE html>\n<html lang="en">\n' + s
 
-    # Sport cards (rendered by JS): add a crawl-friendly "Full details" link per sport.
-    old = '<div class="sport-name">${s.name}</div>'
-    assert old in s
-    s = s.replace(old, old + "\n        ${SPORT_PAGES[s.name] ? `<a href=\"${SPORT_PAGES[s.name]}\" "
-                  "style=\"display:inline-block;font-size:.82rem;font-weight:700;color:var(--primary);margin:.15rem 0 .4rem\">"
-                  "Full ${s.name.toLowerCase()} details →</a>` : ''}", 1)
-    s = s.replace("function renderSports() {",
-                  "const SPORT_PAGES = {'Basketball':'basketball.html','Baseball':'baseball.html','Girls Volleyball':'girls-volleyball.html'};\n"
-                  "function renderSports() {", 1)
+    # Sport cards (rendered by JS): keep photo, name, blurb and Register. Divisions, prices, schedules,
+    # standings link and email now live on each sport page, so the card gets a big details button instead.
+    i = s.index("function renderSports() {")
+    j = s.index("\n}\n", i) + 3
+    card_fn = r"""const SPORT_PAGES = {'Basketball':'basketball.html','Baseball':'baseball.html','Girls Volleyball':'girls-volleyball.html'};
+function renderSports() {
+  const grid = document.getElementById('sports-grid');
+  grid.innerHTML = sports.map(s => {
+    const page = SPORT_PAGES[s.name] || '#sports';
+    return `
+    <article class="sport-card">
+      <div class="sport-photo"><img src="${s.img}" alt="${s.name}" loading="lazy"><span class="sport-season">${s.season}</span></div>
+      <div class="sport-body">
+        <div class="sport-name">${s.name}</div>
+        <div class="sport-blurb">${s.blurb}</div>
+        <a href="${page}" style="display:block;margin-top:1rem;background:var(--brand);color:var(--ink);text-align:center;text-decoration:none;font-weight:800;font-size:1.05rem;padding:.9rem 1.25rem;border-radius:9999px;box-shadow:0 4px 0 var(--primary)">Full ${s.name.toLowerCase()} details &rarr;</a>
+        <button onclick="openRegModal()" style="margin-top:.9rem;background:var(--primary);color:#fff;border:none;font-weight:700;font-size:.9rem;padding:.7rem 1.25rem;border-radius:9999px;cursor:pointer;width:100%;transition:opacity .15s" onmouseover="this.style.opacity='.85'" onmouseout="this.style.opacity='1'">Register &rarr;</button>
+      </div>
+    </article>`;
+  }).join('');
+}
+"""
+    s = s[:i] + card_fn + s[j:]
 
     # Plain HTML links under the sports grid, so search engines see them without running JS.
     links = " · ".join(f'<a href="{slug}.html" style="color:var(--primary);font-weight:700">{icon} Youth {name.lower()} in Whitestone</a>'
@@ -245,7 +259,7 @@ PAGES.append(dict(
 <span class="kick">Youth basketball · Whitestone, Queens</span>
 <h1>Youth Basketball in Whitestone, Queens</h1>
 <p class="lead">Boys and girls basketball for kids ages 4–17, played in-house at our own gym on 15th Road. Run by the Dwarf-Giraffe Athletic League, a Whitestone tradition since 1955.</p>
-<p><a class="cta" href="{BB_REG}">Register for basketball</a><a class="cta alt" href="#divisions">Divisions &amp; fees</a></p>
+<p><a class="cta" href="{BB_REG}">Register for basketball</a><a class="cta alt" href="#divisions">Divisions &amp; fees</a><a class="cta alt" href="{HOME}#standings">Schedule &amp; standings</a></p>
 <img class="hero-img" src="img/sports/youth-basketball-whitestone-queens.webp" alt="Kids playing youth basketball in the Dwarf-Giraffe gym in Whitestone, Queens" width="800" height="600">
 <h2>Basketball at Dwarf-Giraffe</h2>
 <p>DG has been the home of youth basketball in Whitestone for decades. In 1966 the league bought the old Rialto Theater on 15th Road and turned it into the gym we still play in today, so every game is on our own court. Families come from Whitestone, Beechhurst, Malba, College Point, Bayside and Flushing.</p>
@@ -293,7 +307,7 @@ PAGES.append(dict(
 <span class="kick">Youth baseball · Whitestone, Queens</span>
 <h1>Youth Baseball in Whitestone, Queens</h1>
 <p class="lead">Baseball and T-Ball for kids ages 4–12, from T-Ball to Majors. Spring, summer and fall seasons. Fundamentals first, fun always.</p>
-<p><a class="cta" href="#register">How to register</a><a class="cta alt" href="#divisions">Divisions &amp; fees</a></p>
+<p><a class="cta" href="#register">How to register</a><a class="cta alt" href="#divisions">Divisions &amp; fees</a><a class="cta alt" href="{HOME}#standings">Schedule &amp; standings</a></p>
 <img class="hero-img" src="img/sports/youth-baseball-whitestone-queens.webp" alt="Youth baseball players with the Dwarf-Giraffe Athletic League in Whitestone, Queens" width="800" height="600">
 <h2>Baseball at Dwarf-Giraffe</h2>
 <p>Dwarf-Giraffe started in 1955 when a group of young men who played softball together set up a club for Whitestone kids. Baseball has been at the heart of the league ever since. Today we offer baseball in the spring, summer and fall for kids from Whitestone and nearby neighborhoods like Beechhurst, Malba, College Point, Bayside and Flushing.</p>
@@ -337,7 +351,7 @@ PAGES.append(dict(
 <span class="kick">Girls volleyball · Whitestone, Queens</span>
 <h1>Girls Volleyball in Whitestone, Queens</h1>
 <p class="lead">Girls volleyball for ages 11–18 with Minors, Majors and High School divisions. Every game is on a Sunday in the DG gym, and the 2027 season starts January 10.</p>
-<p><a class="cta" href="{VB_REG}">Register for girls volleyball</a><a class="cta alt" href="#divisions">Divisions &amp; times</a></p>
+<p><a class="cta" href="{VB_REG}">Register for girls volleyball</a><a class="cta alt" href="#divisions">Divisions &amp; times</a><a class="cta alt" href="{HOME}#standings">Schedule &amp; standings</a></p>
 <img class="hero-img" src="img/sports/girls-volleyball-whitestone-queens.webp" alt="Dwarf-Giraffe girls volleyball team with trophies in the DG gym, Whitestone, Queens" width="516" height="387">
 <h2>Girls Volleyball at Dwarf-Giraffe</h2>
 <p>Dwarf-Giraffe has run youth sports in Whitestone, Queens for over 70 years. Girls joined the league in the 1990s, and girls volleyball gives middle school and high school girls a place to learn the game, build skills and confidence, and play with friends from the neighborhood.</p>

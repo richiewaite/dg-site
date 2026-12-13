@@ -1510,35 +1510,16 @@ function resetSportPhoto(k) {
 const SPORT_PAGES = {'Basketball':'basketball.html','Baseball':'baseball.html','Girls Volleyball':'girls-volleyball.html'};
 function renderSports() {
   const grid = document.getElementById('sports-grid');
-  const sportEmails = {Baseball:'baseball@dwarfgiraffe.com',Basketball:'basketball@dwarfgiraffe.com','Girls Volleyball':'volleyball@dwarfgiraffe.com'};
   grid.innerHTML = sports.map(s => {
-    const email = sportEmails[s.name] || '';
+    const page = SPORT_PAGES[s.name] || '#sports';
     return `
     <article class="sport-card">
       <div class="sport-photo"><img src="${s.img}" alt="${s.name}" loading="lazy"><span class="sport-season">${s.season}</span></div>
       <div class="sport-body">
         <div class="sport-name">${s.name}</div>
-        ${SPORT_PAGES[s.name] ? `<a href="${SPORT_PAGES[s.name]}" style="display:inline-block;font-size:.82rem;font-weight:700;color:var(--primary);margin:.15rem 0 .4rem">Full ${s.name.toLowerCase()} details →</a>` : ''}
         <div class="sport-blurb">${s.blurb}</div>
-        ${email ? `<a href="mailto:${email}" style="display:inline-block;font-size:.78rem;color:var(--primary);font-weight:600;margin:.35rem 0 .6rem">✉ ${email}</a>` : ''}
-        <a href="javascript:void(0)" onclick="navigateStandings('${s.name==='Girls Volleyball'?'volleyball':s.name.toLowerCase()}')" style="display:inline-block;font-size:.78rem;color:var(--primary);font-weight:600;margin:.1rem 0 .6rem">📅 Schedule &amp; Standings</a>
-        ${s.groups.map(g => `
-          <div class="div-group">
-            ${g.label ? `<div class="div-group-label">${g.label}</div>` : ''}
-            <div class="div-list">
-              ${g.divisions.map(d => `
-                <div class="div-row">
-                  <div>
-                    <span class="div-name">${d.name}</span> <span class="div-ages">· ${d.ages}</span>
-                    ${d.born ? `<div class="div-born">${d.born}</div>` : ''}
-                    ${d.schedule ? `<div class="div-born">${d.schedule}</div>` : ''}
-                  </div>
-                  ${d.fee ? `<span class="div-fee">${d.fee}</span>` : ''}
-                </div>`).join('')}
-            </div>
-          </div>`).join('')}
-        <div class="sport-note">Ages as of 12/31/2026.</div>
-        <button onclick="openRegModal()" style="margin-top:1rem;background:var(--primary);color:#fff;border:none;font-weight:700;font-size:.82rem;padding:.6rem 1.25rem;border-radius:9999px;cursor:pointer;width:100%;transition:opacity .15s" onmouseover="this.style.opacity='.85'" onmouseout="this.style.opacity='1'">Register →</button>
+        <a href="${page}" style="display:block;margin-top:1rem;background:var(--brand);color:var(--ink);text-align:center;text-decoration:none;font-weight:800;font-size:1.05rem;padding:.9rem 1.25rem;border-radius:9999px;box-shadow:0 4px 0 var(--primary)">Full ${s.name.toLowerCase()} details &rarr;</a>
+        <button onclick="openRegModal()" style="margin-top:.9rem;background:var(--primary);color:#fff;border:none;font-weight:700;font-size:.9rem;padding:.7rem 1.25rem;border-radius:9999px;cursor:pointer;width:100%;transition:opacity .15s" onmouseover="this.style.opacity='.85'" onmouseout="this.style.opacity='1'">Register &rarr;</button>
       </div>
     </article>`;
   }).join('');
