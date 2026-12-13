@@ -103,6 +103,14 @@ function renderSports() {
 """
     s = s[:i] + card_fn + s[j:]
 
+    # Registration pop-up: jay.html only has a hardcoded "Register for Girls Volleyball" button.
+    # Winter basketball registration is open too, so offer one button per open sport.
+    vb = re.search(r'<a href="' + re.escape(VB_REG) + r'"[^>]*>Register for Girls Volleyball →</a>', s)
+    assert vb
+    bb = vb.group(0).replace(VB_REG, BB_REG).replace("Girls Volleyball", "Basketball")
+    soon = ('<p style="color:var(--muted);font-size:.8rem;margin:-.1rem 0 .9rem">Baseball registration opens in January/February.</p>')
+    s = s.replace(vb.group(0), bb + "\n    " + vb.group(0).replace("margin-bottom:.75rem", "margin-bottom:.5rem") + "\n    " + soon, 1)
+
     # Plain HTML links under the sports grid, so search engines see them without running JS.
     links = " · ".join(f'<a href="{slug}.html" style="color:var(--primary);font-weight:700">{icon} Youth {name.lower()} in Whitestone</a>'
                        if name != "Girls Volleyball" else
