@@ -703,5 +703,5 @@ if __name__ == "__main__":
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         + "".join(f"  <url><loc>{u}</loc></url>\n" for u in urls) + "</urlset>\n")
     open(os.path.join(ROOT, "robots.txt"), "w").write(
-        "User-agent: *\nAllow: /\nDisallow: /*.php$\n\n"
+        "User-agent: *\nAllow: /\nDisallow: /*.php$\nDisallow: /jay.html\nDisallow: /jay-yellow.html\n\n"
         f"Sitemap: {SITE}/sitemap.xml\n")
