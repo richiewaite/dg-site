@@ -1016,6 +1016,7 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
         <div class="form-group"><label>Details (optional)</label><textarea id="an-body" rows="3" maxlength="600" placeholder="Short message..."></textarea></div>
         <div class="form-row">
           <div class="form-group"><label>Link (optional)</label><input id="an-link" type="url" placeholder="https://..."></div>
+          <div class="form-group"><label>Link label (optional)</label><input id="an-link-label" maxlength="60" placeholder="e.g. Vote Here, Register Now"></div>
           <div class="form-group"><label>Show until (optional)</label><input id="an-expires" type="date"></div>
         </div>
         <button class="btn-add" onclick="addAnnouncement()">+ Post Announcement</button>
@@ -1947,10 +1948,11 @@ async function addAnnouncement() {
   form.append('title', title);
   form.append('body', document.getElementById('an-body').value.trim());
   form.append('link', document.getElementById('an-link').value.trim());
+  form.append('linkLabel', document.getElementById('an-link-label').value.trim());
   form.append('expires', document.getElementById('an-expires').value);
   try {
     const j = await adminPost('announcements.php', form);
-    ['an-title','an-body','an-link','an-expires'].forEach(x => document.getElementById(x).value = '');
+    ['an-title','an-body','an-link','an-link-label','an-expires'].forEach(x => document.getElementById(x).value = '');
     renderAdminAnn(j.items);
     loadAnnouncements();
   } catch(e) { alert('Could not post: ' + e.message); }
@@ -1976,7 +1978,7 @@ async function loadAnnouncements() {
     <div class="hero-ann-item">
       <div class="hero-ann-title">${escHtml(a.title)}</div>
       ${a.body ? `<div class="hero-ann-body">${escHtml(a.body)}</div>` : ''}
-      ${/^https:\/\//i.test(a.link || '') ? `<a class="hero-ann-link" href="${escHtml(a.link)}" target="_blank" rel="noopener">Vote Here →</a>` : ''}
+      ${/^https:\/\//i.test(a.link || '') ? `<a class="hero-ann-link" href="${escHtml(a.link)}" target="_blank" rel="noopener">${escHtml(a.linkLabel || 'Vote Here')} →</a>` : ''}
     </div>`).join('');
 }
 
