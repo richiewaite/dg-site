@@ -9,6 +9,7 @@
                       point back to newpage.html.
 jay.html is read, never written.
 """
+import re
 import base64, hashlib, html, json, os, re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -49,7 +50,7 @@ IMAGE_FILES = {
 
 HOME_TITLE = "Youth Sports in Whitestone, Queens | Dwarf Giraffe League"
 HOME_DESC = ("Youth baseball, basketball and girls volleyball in Whitestone, Queens since 1955. "
-             "Kids ages 4–18 from Whitestone, Bayside, Flushing and College Point. Register today!")
+             "Ages 4–18 from Whitestone, Bayside, Flushing and College Point. Register now!")
 
 HOME_SCHEMA = {
     "@context": "https://schema.org",
@@ -258,6 +259,19 @@ window.addEventListener('hashchange', () => {
         f'<a href="{slug}.html" style="color:inherit">{name}</a>' for slug, name, _ in SPORTS) + "</span>")
     s = s.replace('<span>149-50 15th Road, Whitestone, NY 11357 · 718-746-1539 · dgsportsinfo@gmail.com</span>',
                   '<span>149-50 15th Road, Whitestone, NY 11357 · 718-746-1539 · dgsportsinfo@gmail.com</span>\n      ' + foot_links)
+    # Remove ties to the old WordPress site; add favicon + twitter card
+    s = s.replace("https://dwarfgiraffe.com/wp-content/uploads/2016/05/slide-01.jpg", "img/hero-bg.webp")
+    s = s.replace('const IMG = "https://dwarfgiraffe.com/wp-content/uploads/2016";\n', "")
+    s = s.replace('<link rel="canonical" href="https://dwarfgiraffe.com/">',
+        '<link rel="canonical" href="https://dwarfgiraffe.com/">\n<link rel="icon" type="image/png" href="favicon.png">\n<link rel="apple-touch-icon" href="apple-touch-icon.png">\n'
+        '<meta name="twitter:card" content="summary">\n<meta name="twitter:title" content="Dwarf Giraffe Athletic League | Whitestone, Queens">\n'
+        '<meta name="twitter:description" content="Youth baseball, basketball and girls volleyball in Whitestone, Queens since 1955.">\n'
+        '<meta name="twitter:image" content="https://dwarfgiraffe.com/img/dg-logo.png">')
+    # Only the home hero keeps an <h1>; other SPA views use <h2> (same look)
+    head, sep, tail = s.partition("</h1>")
+    tail = re.sub(r"<h1( class=\"font-display\"[^>]*)>(.*?)</h1>", r"<h2\1>\2</h2>", tail, flags=re.S)
+    s = head + sep + tail
+    s = s.replace(".inner-hero h1{", ".inner-hero h1,.inner-hero h2.font-display{", 1)
     # House style: no hyphen in the league name; stat card uses DG navy
     s = s.replace("Dwarf-Giraffe", "Dwarf Giraffe")
     s = s.replace(".stat-card{background:var(--ink);", ".stat-card{background:#001958;")
