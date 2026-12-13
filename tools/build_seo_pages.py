@@ -242,7 +242,7 @@ window.addEventListener('hashchange', () => {
         s = old_re.sub(lambda m: f'<a class="{m.group(1)}" href="{page}" title="{label} details and registration"', s, count=1)
     assert s.count("Schedule &amp; Standings</span></a>") >= 3
     s = s.replace('<span style="font-size:.7em;opacity:.75">Schedule &amp; Standings</span></a>',
-                  '<span style="font-size:.7em;opacity:.75">Details</span></a>')
+                  '<span style="font-size:.7em;opacity:.75">Learn More</span></a>')
 
     # Plain HTML links under the sports grid, so search engines see them without running JS.
     links = " · ".join(f'<a href="{slug}.html" style="color:var(--primary);font-weight:700">{icon} Youth {name.lower()} in Whitestone</a>'
