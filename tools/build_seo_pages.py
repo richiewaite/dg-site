@@ -81,6 +81,9 @@ async function loadRegPopup() {
 loadRegPopup();
 """
 
+BACKUP_BOX = '        <h3 style="font-weight:700;margin-bottom:1rem">Export Data</h3>\n        <div class="export-box" style="border:2px solid var(--brand)">\n          <h3>Download everything (backup)</h3><p>One click: all events, board, sponsors, fees, announcements, flyers, status boxes and uploaded pictures in a single zip file. Do this once a month and before big changes.</p>\n          <button class="btn-export" onclick="downloadBackup()">Download backup (.zip)</button>\n        </div>'
+BACKUP_JS = "\nasync function downloadBackup() {\n  const form = new FormData(); form.append('pw', document.getElementById('admin-pw').value);\n  try {\n    const r = await fetch('backup.php', {method:'POST', body: form});\n    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || ('HTTP ' + r.status)); }\n    const blob = await r.blob(), a = document.createElement('a');\n    a.href = URL.createObjectURL(blob);\n    a.download = 'dg-backup-' + new Date().toISOString().slice(0, 10) + '.zip';\n    a.click();\n    showSaved('Backup downloaded ✓', true);\n  } catch (e) { showSaved('Backup failed: ' + e.message, false); }\n}\n"
+
 HOME_SCHEMA = {
     "@context": "https://schema.org",
     "@type": ["SportsOrganization", "SportsActivityLocation"],
@@ -302,6 +305,8 @@ window.addEventListener('hashchange', () => {
         '<meta name="twitter:card" content="summary">\n<meta name="twitter:title" content="Dwarf Giraffe Athletic League | Whitestone, Queens">\n'
         '<meta name="twitter:description" content="Youth baseball, basketball and girls volleyball in Whitestone, Queens since 1955.">\n'
         '<meta name="twitter:image" content="https://dwarfgiraffe.com/img/dg-logo.png">')
+    s = s.replace('        <h3 style="font-weight:700;margin-bottom:1rem">Export Data</h3>', BACKUP_BOX, 1)
+    s = s.replace("// --- REGISTRATION POP-UP", BACKUP_JS + "// --- REGISTRATION POP-UP", 1)
     # Only the home hero keeps an <h1>; other SPA views use <h2> (same look)
     head, sep, tail = s.partition("</h1>")
     tail = re.sub(r"<h1( class=\"font-display\"[^>]*)>(.*?)</h1>", r"<h2\1>\2</h2>", tail, flags=re.S)

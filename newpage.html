@@ -1105,6 +1105,10 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
       <!-- Export -->
       <div id="admin-export" class="admin-panel">
         <h3 style="font-weight:700;margin-bottom:1rem">Export Data</h3>
+        <div class="export-box" style="border:2px solid var(--brand)">
+          <h3>Download everything (backup)</h3><p>One click: all events, board, sponsors, fees, announcements, flyers, status boxes and uploaded pictures in a single zip file. Do this once a month and before big changes.</p>
+          <button class="btn-export" onclick="downloadBackup()">Download backup (.zip)</button>
+        </div>
         <div class="export-box">
           <h3>Events</h3><p>Download all events as JSON.</p>
           <button class="btn-export" onclick="exportData('events')">Export Events</button>
@@ -2054,6 +2058,19 @@ function exportData(key) {
 }
 
 
+
+async function downloadBackup() {
+  const form = new FormData(); form.append('pw', document.getElementById('admin-pw').value);
+  try {
+    const r = await fetch('backup.php', {method:'POST', body: form});
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || ('HTTP ' + r.status)); }
+    const blob = await r.blob(), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'dg-backup-' + new Date().toISOString().slice(0, 10) + '.zip';
+    a.click();
+    showSaved('Backup downloaded ✓', true);
+  } catch (e) { showSaved('Backup failed: ' + e.message, false); }
+}
 // --- REGISTRATION POP-UP (driven by Admin > Sport Pages) ---
 const REG_POPUP_SPORTS = [
   {slug:'girls-volleyball', name:'Girls Volleyball', icon:'🏐', reg:'open', url:'https://dwarfgiraffeathleticleague.sportngin.com/register/form/043108694', msg:''},
