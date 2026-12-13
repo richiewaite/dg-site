@@ -162,6 +162,12 @@ PAGE_CSS = """
 .sp .others{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem}
 .sp .others a{display:block;border:1px solid var(--border);border-radius:var(--radius,14px);padding:1rem;font-weight:700;text-decoration:none;background:var(--card)}
 .sp-table-wrap{overflow-x:auto}
+.sp .contact{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:1rem;margin:.75rem 0 1rem}
+.sp .ccard{display:flex;align-items:center;gap:.9rem;border:1px solid var(--border);border-left:5px solid var(--brand);border-radius:var(--radius,14px);padding:.9rem 1rem;background:var(--card);text-decoration:none;color:var(--fg)}
+.sp .ccard:hover{border-left-color:var(--primary)}
+.sp .ccard .cico{font-size:1.6rem;line-height:1}
+.sp .ccard small{display:block;color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.05em}
+.sp .ccard b{display:block;color:var(--primary);font-size:1rem;overflow-wrap:anywhere}
 </style>
 """
 
@@ -208,11 +214,17 @@ def table(cols, rows):
 
 def contact_and_others(slug):
     se = SPORT_EMAIL[slug]
+    sport_word = slug.replace('girls-', '').replace('-', ' ')
     others = "\n".join(f'<a href="{s}.html">{i} {n} →</a>' for s, n, i in SPORTS if s != slug)
     return f"""
 <h2>Questions?</h2>
-<p>Email our {slug.replace('girls-', '').replace('-', ' ')} team at <a href="mailto:{se}">{se}</a>, call <a href="tel:7187461539">{PHONE}</a>, or <a href="{HOME}#contact">send us a message</a>. For anything else, write to <a href="mailto:{EMAIL}">{EMAIL}</a>.</p>
-<p><b>Dwarf-Giraffe Athletic League</b><br>149-50 15th Road, Whitestone, NY 11357</p>
+<div class="contact">
+<a class="ccard" href="mailto:{se}"><span class="cico">✉️</span><span><small>Email our {sport_word} team</small><b>{se}</b></span></a>
+<a class="ccard" href="tel:7187461539"><span class="cico">📞</span><span><small>Call us</small><b>{PHONE}</b></span></a>
+<a class="ccard" href="mailto:{EMAIL}"><span class="cico">📧</span><span><small>Anything else</small><b>{EMAIL}</b></span></a>
+<a class="ccard" href="https://www.google.com/maps/search/?api=1&amp;query=149-50+15th+Road,+Whitestone,+NY+11357" target="_blank" rel="noopener"><span class="cico">📍</span><span><small>Dwarf-Giraffe Athletic League</small><b>149-50 15th Road<br>Whitestone, NY 11357</b></span></a>
+</div>
+<p><a class="cta alt" href="{HOME}#contact">Send us a message</a></p>
 <h2>Other DG sports</h2>
 <div class="others">
 {others}
