@@ -84,7 +84,12 @@ def build_info(root, css, page_css, header, footer, esc_fn, site, home, crumbs_s
         dict(slug="sponsors", name="Sponsors", kick="Thank you", h1="Our Sponsors",
              title="Sponsors | Dwarf Giraffe Athletic League, Whitestone",
              desc="Local businesses that sponsor Dwarf Giraffe youth sports in Whitestone, Queens. Please support the neighbors who support our kids.",
-             body='<p class="lead">Their generosity helps defray costs for all DG families. Please patronize our sponsors!</p>'
+             body='<div class="patronize" style="background:#001958;color:#fff;border-left:8px solid #FFD60A;border-radius:1rem;'
+                   'padding:1.5rem 1.75rem;margin:0 0 2rem;box-shadow:0 6px 0 #FFD60A">'
+                   '<p style="margin:0;font-family:\'Space Grotesk\',sans-serif;font-weight:800;font-size:clamp(1.5rem,4vw,2.1rem);'
+                   'line-height:1.15;color:#FFD60A;text-transform:uppercase">Please patronize our sponsors!</p>'
+                   '<p style="margin:.6rem 0 0;font-size:1.05rem;color:rgba(255,255,255,.9)">Their generosity helps defray costs for all DG families. '
+                   'When you shop or hire, choose the local businesses below and tell them DG sent you.</p></div>'
                   f'<div class="sponsors-grid" id="sponsors-page-grid">{sponsors}</div>'
                   '<p style="margin-top:2rem">Interested in sponsoring a team? Email <a href="mailto:dgsportsinfo@gmail.com">dgsportsinfo@gmail.com</a>.</p>'),
         dict(slug="board", name="Board", kick="Our volunteers", h1="Board &amp; Volunteer Leadership",
