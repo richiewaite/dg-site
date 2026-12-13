@@ -15,3 +15,9 @@ content.json
 content.json.tmp
 sport-notices.json
 sport-notices.json.tmp
+
+# Parent photo uploads (written by parent-uploads.php, never in git)
+/uploads/photos/
+/uploads/*.json
+/uploads/*.tmp
+/uploads/*.lock
