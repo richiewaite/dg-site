@@ -544,7 +544,7 @@ base_faq = [("What ages can play DG baseball?", "Kids ages 4 to 12, from T-Ball 
             ("Where are games played?",
              "DG baseball plays at several fields around Whitestone and northeast Queens. Your coach will tell you where each game is. [FIELD LIST COMING]"),
             ("When does spring registration open?",
-             f'In January/February. Call {PHONE} or email <a href="mailto:{EMAIL}">{EMAIL}</a> and we\'ll let you know.')]
+             f'In January/February. Call {PHONE} or email <a href="mailto:baseball@dwarfgiraffe.com">baseball@dwarfgiraffe.com</a> and we\'ll let you know.')]
 PAGES.append(dict(
     slug="baseball", name="Baseball", reg=HOME + "#sports",
     title="Youth Baseball & T-Ball in Whitestone, NY | Dwarf-Giraffe",
