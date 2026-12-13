@@ -1,6 +1,7 @@
 User-agent: *
 Allow: /
 Disallow: /*.php$
+Disallow: /upload/
 Disallow: /jay.html
 Disallow: /jay-yellow.html
 

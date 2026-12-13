@@ -242,6 +242,14 @@ async function saveSportNotices() {
 """
     s = s.replace("function toggleMobileNav(btn){", admin_js + "function toggleMobileNav(btn){", 1)
 
+    # Admin: "Uploads" tab to review photos parents send from upload/ (parent-uploads.php).
+    s = s.replace('<button class="admin-tab" onclick="showAdminTab(\'photos\',this)">Photos</button>',
+                  '<button class="admin-tab" onclick="showAdminTab(\'photos\',this)">Photos</button>\n        '
+                  '<button class="admin-tab" onclick="showAdminTab(\'uploads-adm\',this)">Uploads <span id="pu-badge"></span></button>', 1)
+    s = s.replace("      <!-- Sport tile photos -->", UPLOADS_PANEL + "      <!-- Sport tile photos -->", 1)
+    s = s.replace("  if (id === 'tiles-adm') renderAdminTiles();", "  if (id === 'tiles-adm') renderAdminTiles();\n  if (id === 'uploads-adm') loadParentUploads();", 1)
+    s = s.replace("function toggleMobileNav(btn){", UPLOADS_JS + "function toggleMobileNav(btn){", 1)
+
     # Sponsor ticker replaces the yellow "3 sports / all ages" bar. Names come from the same
     # sponsor list as the Sponsors page (admin > Sponsors), and link to each sponsor's website.
     a = s.index('<div class="gold-bar">')
@@ -294,7 +302,8 @@ window.addEventListener('hashchange', () => {
     foot_links = ('<span class="footer-sports">' + " · ".join(
         f'<a href="{slug}.html" style="color:inherit">{name}</a>' for slug, name, _ in SPORTS) + "</span>")
     foot_links += ('<span class="footer-sports"><a href="about.html" style="color:inherit">About</a> · <a href="board.html" style="color:inherit">Board</a> · '
-                   '<a href="events.html" style="color:inherit">Events</a> · <a href="sponsors.html" style="color:inherit">Sponsors</a></span>')
+                   '<a href="events.html" style="color:inherit">Events</a> · <a href="sponsors.html" style="color:inherit">Sponsors</a> · '
+                   '<a href="upload/" style="color:inherit">Share photos</a></span>')
     s = s.replace('<span>149-50 15th Road, Whitestone, NY 11357 · 718-746-1539 · dgsportsinfo@gmail.com</span>',
                   '<span>149-50 15th Road, Whitestone, NY 11357 · 718-746-1539 · dgsportsinfo@gmail.com</span>\n      ' + foot_links)
     # Remove ties to the old WordPress site; add favicon + twitter card
@@ -443,6 +452,97 @@ PAGE_CSS = """
 </style>
 """
 
+UPLOADS_PANEL = """      <!-- Parent photo uploads -->
+      <div id="admin-uploads-adm" class="admin-panel">
+        <h3 style="font-weight:700;margin-bottom:.5rem">Parent Uploads</h3>
+        <p style="font-size:.82rem;color:var(--muted);margin-bottom:.4rem">Photos parents send from the <a href="upload/" target="_blank">Share photos page ↗</a>. They are private until you act on them. Every parent ticked the consent box.</p>
+        <p style="font-size:.82rem;color:var(--muted);margin-bottom:1rem"><b>Add to album</b> moves the photo into an album so it shows in the site's photo gallery (create the album in the <b>Photos</b> tab first). <b>Delete</b> removes it for good. <b>Full size</b> opens it so you can save it for social media.</p>
+        <button class="btn-add" style="margin:0 0 1rem" onclick="loadParentUploads()">↻ Refresh</button>
+        <div id="pu-list"><p style="color:var(--muted);font-size:.85rem">Loading…</p></div>
+      </div>
+
+"""
+
+UPLOADS_JS = r"""
+// --- PARENT PHOTO UPLOADS (admin > Uploads) ---
+let PU_DATA = null;
+async function puPost(action, extra) {
+  const form = new FormData();
+  form.append('action', action);
+  Object.entries(extra || {}).forEach(([k, v]) => form.append(k, v));
+  return adminPost('parent-uploads.php', form);
+}
+function puAlbumOptions(sport) {
+  const pref = sport === 'volleyball' ? 'girls-volleyball' : sport;
+  const dirs = [...new Set((DGData.photos || []).map(p => p.dir).filter(Boolean))].sort((a, b) =>
+    (b.startsWith(pref + '/') - a.startsWith(pref + '/')) || a.localeCompare(b));
+  if (!dirs.length) return '<option value="">No albums yet: create one in the Photos tab</option>';
+  return '<option value="">Add to album…</option>' + dirs.map(d => `<option value="${escHtml(d)}">${escHtml(d.replace(/\//g, ' › '))}</option>`).join('');
+}
+function renderParentUploads() {
+  const box = document.getElementById('pu-list'), badge = document.getElementById('pu-badge');
+  if (!PU_DATA) return;
+  const total = Object.values(PU_DATA.uploads).reduce((n, l) => n + l.length, 0);
+  if (badge) badge.textContent = total ? '(' + total + ')' : '';
+  box.innerHTML = Object.entries(PU_DATA.sports).map(([sport, label]) => {
+    const list = PU_DATA.uploads[sport] || [];
+    const opts = puAlbumOptions(sport);
+    return `<div style="border:1px solid var(--border);border-radius:.75rem;padding:1rem;margin-bottom:1rem">
+      <h4 style="font-weight:700;margin-bottom:.6rem">${escHtml(label)} <span style="color:var(--muted);font-weight:500">(${list.length} waiting)</span></h4>
+      ${list.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:.75rem">${list.map(u => `
+        <div id="pu-${u.id}" style="border:1px solid var(--border);border-radius:.6rem;overflow:hidden;background:var(--bg)">
+          <img src="${u.thumb}" alt="" style="width:100%;aspect-ratio:4/3;object-fit:cover;display:block;cursor:zoom-in" onclick="puFull('${u.id}')">
+          <div style="padding:.5rem;font-size:.75rem;color:var(--muted)">${escHtml(u.at || '')}${u.name ? ' · ' + escHtml(u.name) : ''}</div>
+          <div style="padding:0 .5rem .5rem;display:flex;flex-direction:column;gap:.35rem">
+            <select onchange="puMove('${u.id}', this)" style="width:100%;padding:.35rem;border:1px solid var(--border);border-radius:.4rem;font-size:.78rem;background:var(--bg);color:var(--fg)">${opts}</select>
+            <div style="display:flex;gap:.35rem">
+              <button class="btn-del" style="flex:1;border-color:var(--primary);color:var(--primary)" onclick="puFull('${u.id}')">Full size</button>
+              <button class="btn-del" style="flex:1" onclick="puDelete('${u.id}')">Delete</button>
+            </div>
+          </div>
+        </div>`).join('')}</div>` : '<p style="color:var(--muted);font-size:.85rem">No new photos.</p>'}
+    </div>`;
+  }).join('');
+}
+async function loadParentUploads() {
+  const box = document.getElementById('pu-list');
+  try { PU_DATA = await puPost('list'); renderParentUploads(); }
+  catch (e) { if (box) box.innerHTML = `<p style="color:#b91c1c;font-size:.85rem">Could not load uploads: ${escHtml(e.message)}</p>`; }
+}
+async function puFull(id) {
+  const win = window.open('', '_blank');
+  const form = new FormData();
+  form.append('action', 'image'); form.append('id', id); form.append('pw', document.getElementById('admin-pw').value);
+  try {
+    const r = await fetch('parent-uploads.php', {method: 'POST', body: form});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const url = URL.createObjectURL(await r.blob());
+    if (win) win.location = url; else window.open(url, '_blank');
+  } catch (e) { if (win) win.close(); alert('Could not open the photo: ' + e.message); }
+}
+function puDrop(id) {
+  Object.keys(PU_DATA.uploads).forEach(s => { PU_DATA.uploads[s] = PU_DATA.uploads[s].filter(u => u.id !== id); });
+  renderParentUploads();
+}
+async function puDelete(id) {
+  if (!confirm('Delete this photo for good?')) return;
+  try { await puPost('delete', {id}); puDrop(id); showSaved('Photo deleted', true); }
+  catch (e) { showSaved('Not deleted: ' + e.message, false); }
+}
+async function puMove(id, sel) {
+  const album = sel.value;
+  if (!album) return;
+  if (!confirm('Add this photo to the album "' + album.replace(/\//g, ' › ') + '"? It will show on the website.')) { sel.value = ''; return; }
+  sel.disabled = true;
+  try {
+    await puPost('move', {id, album});
+    puDrop(id);
+    showSaved('Added to album ✓', true);
+    if (typeof loadServerPhotos === 'function') loadServerPhotos();
+  } catch (e) { sel.disabled = false; sel.value = ''; showSaved('Not moved: ' + e.message, false); }
+}
+"""
+
 NAV = [("Home", HOME), ("Sports", HOME + "#sports"), ("Standings", HOME + "#standings"), ("Events", "events.html"),
        ("Photos", HOME + "#photos"), ("Promotions", HOME + "#promos"), ("Sponsors", "sponsors.html"),
        ("About", "about.html"), ("Contact", HOME + "#contact")]
@@ -470,7 +570,7 @@ def footer():
       <div class="footer-brand"><a href="{HOME}" style="display:flex;align-items:center;gap:.6rem;color:inherit;text-decoration:none"><img class="footer-logo-img" src="img/dg-logo.png" alt="Dwarf Giraffe Athletic League logo"><span class="footer-name">Dwarf Giraffe Athletic League</span></a></div>
       <span>149-50 15th Road, Whitestone, NY 11357 · {PHONE} · {EMAIL}</span>
       <span class="footer-sports">{sports}</span>
-      <span class="footer-sports"><a href="about.html" style="color:inherit">About</a> · <a href="board.html" style="color:inherit">Board</a> · <a href="events.html" style="color:inherit">Events</a> · <a href="sponsors.html" style="color:inherit">Sponsors</a></span>
+      <span class="footer-sports"><a href="about.html" style="color:inherit">About</a> · <a href="board.html" style="color:inherit">Board</a> · <a href="events.html" style="color:inherit">Events</a> · <a href="sponsors.html" style="color:inherit">Sponsors</a> · <a href="upload/" style="color:inherit">Share photos</a></span>
     </div>
   </footer>"""
 
@@ -739,11 +839,13 @@ if __name__ == "__main__":
     def _w(slug, page):
         open(os.path.join(ROOT, slug + ".html"), "w", encoding="utf-8").write(page.replace("Dwarf-Giraffe", "Dwarf Giraffe"))
     EXTRA_PAGES[:] = build_info_pages.build_info(ROOT, css, PAGE_CSS, header, footer, esc, SITE, HOME, crumbs_schema, _w)
+    import build_upload_page
+    build_upload_page.build_upload(ROOT, css, PAGE_CSS, header, footer, esc, HOME)
     # robots.txt + sitemap.xml
     urls = [SITE + "/"] + [f"{SITE}/{p['slug']}.html" for p in PAGES] + [f"{SITE}/{x}.html" for x in EXTRA_PAGES]
     open(os.path.join(ROOT, "sitemap.xml"), "w").write(
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         + "".join(f"  <url><loc>{u}</loc></url>\n" for u in urls) + "</urlset>\n")
     open(os.path.join(ROOT, "robots.txt"), "w").write(
-        "User-agent: *\nAllow: /\nDisallow: /*.php$\nDisallow: /jay.html\nDisallow: /jay-yellow.html\n\n"
+        "User-agent: *\nAllow: /\nDisallow: /*.php$\nDisallow: /upload/\nDisallow: /jay.html\nDisallow: /jay-yellow.html\n\n"
         f"Sitemap: {SITE}/sitemap.xml\n")
