@@ -188,8 +188,7 @@ async function saveSportNotices() {
     # sponsor list as the Sponsors page (admin > Sponsors), and link to each sponsor's website.
     a = s.index('<div class="gold-bar">')
     b = s.index("</div>\n  </div>", a) + len("</div>\n  </div>")
-    stats = s[a:b]                      # the original "3 Sports / All ages..." bar, kept above the ticker
-    s = s[:a] + stats + '\n  ' + ('<div class="gold-bar sponsor-ticker" aria-label="Thank you to our sponsors">'
+    s = s[:a] + ('<div class="gold-bar sponsor-ticker" aria-label="Thank you to our sponsors">'
                  '<span class="ticker-label">Thank you sponsors</span>'
                  '<div class="ticker-viewport"><div class="ticker-track" id="sponsor-ticker"></div></div></div>') + s[b:]
     s = s.replace(".gold-bar{background:var(--brand);padding:1rem 0;color:var(--ink)}", ".gold-bar{background:var(--brand);padding:1rem 0;color:var(--ink)}" + TICKER_CSS, 1)
