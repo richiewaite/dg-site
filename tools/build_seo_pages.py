@@ -229,7 +229,7 @@ TICKER_CSS = """
 .ticker-viewport{flex:1;overflow:hidden;display:flex;align-items:center}
 .ticker-track{display:flex;width:max-content;animation:dg-ticker var(--ticker-time,120s) linear infinite}
 .sponsor-ticker:hover .ticker-track,.sponsor-ticker:focus-within .ticker-track{animation-play-state:paused}
-.ticker-item{display:inline-flex;align-items:center;padding:.85rem 0;font-weight:700;font-size:.95rem;color:var(--ink);text-decoration:none;white-space:nowrap}
+.ticker-item{display:inline-flex;align-items:center;padding:.85rem 0;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1rem;letter-spacing:.02em;color:var(--ink);text-decoration:none;white-space:nowrap}
 .ticker-item::after{content:"\\2605";margin:0 1.1rem;color:var(--primary);font-size:.8rem}
 a.ticker-item:hover{text-decoration:underline}
 @keyframes dg-ticker{to{transform:translateX(-50%)}}
