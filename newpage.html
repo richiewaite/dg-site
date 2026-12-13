@@ -1273,8 +1273,16 @@ function navigate(page) {closeMobileNav();
   if (page === 'standings') loadStandingsPage();
 }
 
+function routeStandingsHash(h) {
+  const m = /^standings-(baseball|basketball|volleyball)$/.exec(h);
+  if (!m) return false;
+  if (currentPage === 'standings') switchStandingsSport(m[1]);
+  else { _pendingStandingsSport = m[1]; navigate('standings'); }
+  return true;
+}
 window.addEventListener('hashchange', () => {
   const h = location.hash.replace('#','');
+  if (routeStandingsHash(h)) return;
   if(PAGES.includes(h) && h !== currentPage) navigate(h);
 });
 
@@ -2178,7 +2186,7 @@ renderBoard();
 loadServerPhotos();
 
 const h = location.hash.replace('#','');
-if(PAGES.includes(h)) navigate(h);
+if(!routeStandingsHash(h) && PAGES.includes(h)) navigate(h);
 
 
 // --- SPORT PAGE STATUS BOXES (admin) ---

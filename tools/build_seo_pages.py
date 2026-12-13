@@ -200,6 +200,23 @@ async function saveSportNotices() {
     assert old in s
     s = s.replace(old, old + TICKER_JS, 1)
 
+    # Deep links: newpage.html#standings-baseball | #standings-basketball | #standings-volleyball
+    old = "window.addEventListener('hashchange', () => {\n  const h = location.hash.replace('#','');"
+    assert old in s
+    s = s.replace(old, """function routeStandingsHash(h) {
+  const m = /^standings-(baseball|basketball|volleyball)$/.exec(h);
+  if (!m) return false;
+  if (currentPage === 'standings') switchStandingsSport(m[1]);
+  else { _pendingStandingsSport = m[1]; navigate('standings'); }
+  return true;
+}
+window.addEventListener('hashchange', () => {
+  const h = location.hash.replace('#','');
+  if (routeStandingsHash(h)) return;""", 1)
+    old = "const h = location.hash.replace('#','');\nif(PAGES.includes(h)) navigate(h);"
+    assert old in s
+    s = s.replace(old, "const h = location.hash.replace('#','');\nif(!routeStandingsHash(h) && PAGES.includes(h)) navigate(h);", 1)
+
     # Plain HTML links under the sports grid, so search engines see them without running JS.
     links = " · ".join(f'<a href="{slug}.html" style="color:var(--primary);font-weight:700">{icon} Youth {name.lower()} in Whitestone</a>'
                        if name != "Girls Volleyball" else
@@ -586,7 +603,7 @@ def build_sport_page(p, css):
   {header(p['reg'])}
 <main class="sp">
 <p class="crumbs"><a href="{HOME}">Home</a> › <a href="{HOME}#sports">Sports</a> › {esc(p['name'])}</p>
-{p['body'].strip().replace('<img class="hero-img"', '<img id="sport-banner" class="hero-img"')}
+{p['body'].strip().replace('<img class="hero-img"', '<img id="sport-banner" class="hero-img"').replace(HOME + '#standings"', HOME + '#standings-' + PHOTO_KEY[p['slug']] + '"')}
 {contact_and_others(p['slug'])}
 </main>
   {footer()}
