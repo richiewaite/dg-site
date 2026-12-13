@@ -448,7 +448,7 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
 }
 </script>
 </head>
-<body>
+<body data-sport="basketball" data-photo="basketball">
   <header class="site-header sticky">
     <div class="wrap">
       <a href="newpage.html" class="logo-link"><img src="img/dg-logo.png" alt="Dwarf-Giraffe Athletic League logo" width="44" height="44"><span class="logo-name">Dwarf-Giraffe</span></a>
@@ -473,32 +473,32 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
 <span class="kick">Youth basketball · Whitestone, Queens</span>
 <h1>Youth Basketball in Whitestone, Queens</h1>
 <p class="lead">Boys and girls basketball for kids ages 4–17, played in-house at our own gym on 15th Road. Run by the Dwarf-Giraffe Athletic League, a Whitestone tradition since 1955.</p>
-<p class="note"><b>Winter basketball registration is closed.</b> The season is underway. Spring registration dates are coming soon, so follow us on <a href="https://www.facebook.com/dwarfgiraffe/">Facebook</a> to hear first.</p>
+<p class="note" id="sport-notice"><b>Winter basketball registration is closed.</b> The season is underway. Spring registration dates are coming soon, so follow us on <a href="https://www.facebook.com/dwarfgiraffe/">Facebook</a> to hear first.</p>
 <p><a class="cta" href="#divisions">Divisions &amp; fees</a><a class="cta alt" href="newpage.html#standings">Schedule &amp; standings</a></p>
-<img class="hero-img" src="img/sports/youth-basketball-whitestone-queens.webp" alt="Kids playing youth basketball in the Dwarf-Giraffe gym in Whitestone, Queens" width="800" height="600">
+<img id="sport-banner" class="hero-img" src="img/sports/youth-basketball-whitestone-queens.webp" alt="Kids playing youth basketball in the Dwarf-Giraffe gym in Whitestone, Queens" width="800" height="600">
 <h2>Basketball at Dwarf-Giraffe</h2>
 <p>DG has been the home of youth basketball in Whitestone for decades. In 1966 the league bought the old Rialto Theater on 15th Road and turned it into the gym we still play in today, so every game is on our own court. Families come from Whitestone, Beechhurst, Malba, College Point, Bayside and Flushing.</p>
 <p>Our main season runs through <b>fall and winter</b>, with a shorter <b>spring season</b> from April to June. The youngest players start in co-ed Instructional and Mites. From age 9 there are separate boys and girls divisions, all the way up to high school.</p>
 <h2 id="divisions">Fall &amp; winter divisions, days and fees</h2>
 <div class="sp-table-wrap"><table><thead><tr><th>Division</th><th>Ages</th><th>Born</th><th>Plays</th><th>Fee</th></tr></thead><tbody>
-<tr><td>Instructional (co-ed)</td><td>4–6</td><td></td><td>Saturday mornings</td><td>$175</td></tr>
-<tr><td>Mites (co-ed)</td><td>7–8</td><td></td><td>Saturday afternoons</td><td>$220</td></tr>
-<tr><td>Boys Bantam</td><td>9–10</td><td></td><td>Sunday afternoons or Monday evenings</td><td>$220</td></tr>
-<tr><td>Boys Minors</td><td>11–12</td><td>1/1/14 – 12/31/15</td><td>Sunday mornings or Thursday evenings</td><td>$220</td></tr>
-<tr><td>Boys Majors</td><td>13–14</td><td>1/1/12 – 12/31/13</td><td>Thursday evenings</td><td>$220</td></tr>
-<tr><td>Boys High School</td><td>15–17</td><td>1/1/09 – 12/31/11</td><td>Wednesday evenings</td><td>$220</td></tr>
-<tr><td>Girls Minors</td><td>9–10</td><td>1/1/16 – 12/31/17</td><td>Friday evenings</td><td>$220</td></tr>
-<tr><td>Girls Majors</td><td>11–13</td><td>1/1/13 – 12/31/15</td><td>Friday evenings</td><td>$220</td></tr>
+<tr><td>Instructional (co-ed)</td><td>4–6</td><td></td><td>Saturday mornings</td><td><span data-fee="Basketball|Fall &amp; Winter|Instructional">$175</span></td></tr>
+<tr><td>Mites (co-ed)</td><td>7–8</td><td></td><td>Saturday afternoons</td><td><span data-fee="Basketball|Fall &amp; Winter|Mites">$220</span></td></tr>
+<tr><td>Boys Bantam</td><td>9–10</td><td></td><td>Sunday afternoons or Monday evenings</td><td><span data-fee="Basketball|Fall &amp; Winter|Boys Bantam">$220</span></td></tr>
+<tr><td>Boys Minors</td><td>11–12</td><td>1/1/14 – 12/31/15</td><td>Sunday mornings or Thursday evenings</td><td><span data-fee="Basketball|Fall &amp; Winter|Boys Minors">$220</span></td></tr>
+<tr><td>Boys Majors</td><td>13–14</td><td>1/1/12 – 12/31/13</td><td>Thursday evenings</td><td><span data-fee="Basketball|Fall &amp; Winter|Boys Majors">$220</span></td></tr>
+<tr><td>Boys High School</td><td>15–17</td><td>1/1/09 – 12/31/11</td><td>Wednesday evenings</td><td><span data-fee="Basketball|Fall &amp; Winter|Boys High School">$220</span></td></tr>
+<tr><td>Girls Minors</td><td>9–10</td><td>1/1/16 – 12/31/17</td><td>Friday evenings</td><td><span data-fee="Basketball|Fall &amp; Winter|Girls Minors">$220</span></td></tr>
+<tr><td>Girls Majors</td><td>11–13</td><td>1/1/13 – 12/31/15</td><td>Friday evenings</td><td><span data-fee="Basketball|Fall &amp; Winter|Girls Majors">$220</span></td></tr>
 </tbody></table></div>
 <p style="font-size:.85rem;color:var(--muted)">Ages as of 12/31/2026.</p>
 <h2>Spring season</h2>
-<p>April – June · <b>$150</b> for every division.</p>
-<div class="sp-table-wrap"><table><thead><tr><th>Division</th><th>Ages</th></tr></thead><tbody>
-<tr><td>Mites (co-ed)</td><td>7–8</td></tr>
-<tr><td>Bantam</td><td>9–10</td></tr>
-<tr><td>Minors</td><td>11–12</td></tr>
-<tr><td>Majors</td><td>13–14</td></tr>
-<tr><td>High School</td><td>15–17</td></tr>
+<p>April – June</p>
+<div class="sp-table-wrap"><table><thead><tr><th>Division</th><th>Ages</th><th>Fee</th></tr></thead><tbody>
+<tr><td>Mites (co-ed)</td><td>7–8</td><td><span data-fee="Basketball|Spring|Mites">$150</span></td></tr>
+<tr><td>Bantam</td><td>9–10</td><td><span data-fee="Basketball|Spring|Bantam">$150</span></td></tr>
+<tr><td>Minors</td><td>11–12</td><td><span data-fee="Basketball|Spring|Minors">$150</span></td></tr>
+<tr><td>Majors</td><td>13–14</td><td><span data-fee="Basketball|Spring|Majors">$150</span></td></tr>
+<tr><td>High School</td><td>15–17</td><td><span data-fee="Basketball|Spring|High School">$150</span></td></tr>
 </tbody></table></div>
 <p class="note"><b>Spring registration:</b> dates coming soon. Follow us on <a href="https://www.facebook.com/dwarfgiraffe/">Facebook</a> to hear first.</p>
 <h2>How to register</h2>
@@ -508,7 +508,7 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
 <h2>Basketball FAQ</h2>
 <details><summary>What ages can play DG basketball?</summary><p>Kids ages 4 to 17. Instructional (4–6) and Mites (7–8) are co-ed. From age 9 there are separate boys and girls divisions.</p></details>
 <details><summary>Where are games played?</summary><p>In our own gym at 149-50 15th Road in Whitestone, the old Rialto Theater, which the league has owned since 1966.</p></details>
-<details><summary>How much does basketball cost?</summary><p>Fall/winter: $175 for Instructional and $220 for every other division. Spring: $150.</p></details>
+<details><summary>How much does basketball cost?</summary><p>The fee for each division is in the tables above, for both the fall/winter and spring seasons.</p></details>
 <details><summary>Can I watch games online?</summary><p>Yes. Many basketball games are streamed live on our <a href="https://www.youtube.com/@dgsports2698">YouTube channel</a>.</p></details>
 <details><summary>How do I register?</summary><p>Winter registration is closed. Spring registration dates are coming soon and registration will be online through SportsEngine. Call 718-746-1539 or email <a href="mailto:basketball@dwarfgiraffe.com">basketball@dwarfgiraffe.com</a> with questions.</p></details>
 
@@ -533,5 +533,34 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
       <span class="footer-sports"><a href="basketball.html" style="color:inherit">Basketball</a> · <a href="baseball.html" style="color:inherit">Baseball</a> · <a href="girls-volleyball.html" style="color:inherit">Girls Volleyball</a></span>
     </div>
   </footer>
+<script>
+(function () {
+  var slug = document.body.getAttribute('data-sport'), photoKey = document.body.getAttribute('data-photo');
+  function get(u) {
+    return fetch(u + (u.indexOf('?') < 0 ? '?' : '&') + '_=' + Date.now())
+      .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+  }
+  get('sport-photos.json').then(function (m) {
+    var img = document.getElementById('sport-banner');
+    if (img && m && m[photoKey]) img.src = m[photoKey];
+  });
+  get('content.php').then(function (c) {
+    if (!c || !c.fees) return;
+    document.querySelectorAll('[data-fee]').forEach(function (e) {
+      var k = e.getAttribute('data-fee');
+      if (Object.prototype.hasOwnProperty.call(c.fees, k)) e.textContent = c.fees[k] || '—';
+    });
+  });
+  get('sport-notices.php').then(function (n) {
+    var el = document.getElementById('sport-notice'), x = n && n[slug];
+    if (!el || !x) return;
+    if (x.hidden) { el.style.display = 'none'; return; }
+    el.textContent = '';
+    if (x.title) { var b = document.createElement('b'); b.textContent = x.title; el.appendChild(b); el.appendChild(document.createTextNode(' ')); }
+    el.appendChild(document.createTextNode(x.text || ''));
+    if (x.link) { el.appendChild(document.createTextNode(' ')); var a = document.createElement('a'); a.href = x.link; a.textContent = x.linkLabel || 'Learn more'; el.appendChild(a); }
+  });
+})();
+</script>
 </body>
 </html>

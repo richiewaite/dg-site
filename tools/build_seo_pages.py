@@ -28,6 +28,11 @@ def esc(s):
     return html.escape(s, quote=True)
 
 
+def fee(key, val):
+    """A fee that the admin can change: the page script swaps in the saved value for this key."""
+    return f'<span data-fee="{esc(key)}">{val}</span>'
+
+
 def md5(b64):
     return hashlib.md5(b64.encode()).hexdigest()[:8]
 
@@ -111,6 +116,74 @@ function renderSports() {
             'Spring basketball dates are coming soon, and baseball registration opens in January/February.</p>')
     s = s.replace(vb.group(0), vb.group(0).replace("margin-bottom:.75rem", "margin-bottom:.5rem") + "\n    " + soon, 1)
 
+    # Red "Watch Us Live" YouTube bar: duplicated by the YouTube button in the hero.
+    a = s.index("<!-- YOUTUBE SECTION -->")
+    b = s.index("</section>", a) + len("</section>")
+    s = s[:a] + s[b:]
+
+    # Volleyball data used by the admin Prices tab: jay.html still lists the old 9-17 divisions.
+    vb_new = ('{name:"Girls Volleyball",season:"Fall, Winter & Spring",img:"IMG",blurb:"BLURB",groups:[{divisions:['
+              '{name:"Minors",ages:"Ages 11–12",born:"Born 1/1/14 – 12/31/15",fee:"$200"},'
+              '{name:"Majors",ages:"Ages 13–14",born:"Born 1/1/12 – 12/31/13",fee:"$200"},'
+              '{name:"High School",ages:"Ages 15–18",born:"Born 1/1/08 – 12/31/11",fee:"$200"}]}]}')
+    m = re.search(r'\{name:"Girls Volleyball",season:"[^"]*",img:"([^"]*)",blurb:"([^"]*)",groups:\[\{divisions:\[.*?\]\}\]\}', s, re.S)
+    assert m
+    s = s[:m.start()] + vb_new.replace("IMG", m.group(1)).replace("BLURB", m.group(2)) + s[m.end():]
+
+    # Admin: "Sport Pages" tab for the yellow status box on each sport page.
+    s = s.replace('<button class="admin-tab" onclick="showAdminTab(\'prices-adm\',this)">Prices</button>',
+                  '<button class="admin-tab" onclick="showAdminTab(\'prices-adm\',this)">Prices</button>\n        <button class="admin-tab" onclick="showAdminTab(\'sportpages-adm\',this)">Sport Pages</button>', 1)
+    panel = """      <div id="admin-sportpages-adm" class="admin-panel">
+        <h3 style="font-weight:700;margin-bottom:.5rem">Sport Pages: status box</h3>
+        <p style="font-size:.82rem;color:var(--muted);margin-bottom:.4rem">The yellow box at the top of each sport page (for example "Registration is closed"). Leave a page blank to show its standard message. Tick Hide to remove the box.</p>
+        <p style="font-size:.82rem;color:var(--muted);margin-bottom:1.25rem">Also editable for the sport pages: the banner photo (<b>Sport Tiles</b> tab), fees (<b>Prices</b> tab) and the schedule &amp; standings link (<b>Standings</b> tab).</p>
+        <div id="sportpages-editor"></div>
+        <button class="btn-add" onclick="saveSportNotices()" style="margin-top:1rem">Save Status Boxes</button>
+      </div>
+
+"""
+    s = s.replace("      <!-- Standings embed codes -->", panel + "      <!-- Standings embed codes -->", 1)
+    s = s.replace("  if (id === 'tiles-adm') renderAdminTiles();", "  if (id === 'tiles-adm') renderAdminTiles();\n  if (id === 'sportpages-adm') loadSportPagesAdmin();", 1)
+    admin_js = r"""
+// --- SPORT PAGE STATUS BOXES (admin) ---
+const SPORT_PAGE_LIST = [
+  ['basketball', 'Basketball', 'Winter basketball registration is closed. The season is underway. Spring registration dates are coming soon...'],
+  ['baseball', 'Baseball', 'Spring 2027 registration opens in January/February...'],
+  ['girls-volleyball', 'Girls Volleyball', 'Registration is open. The 2027 season starts Sunday, January 10...']
+];
+async function loadSportPagesAdmin() {
+  let n = {};
+  try { const r = await fetch('sport-notices.php?_=' + Date.now()); if (r.ok) n = await r.json(); } catch (e) {}
+  const box = 'width:100%;padding:.5rem;border:1px solid var(--border);border-radius:.4rem;background:var(--bg);color:var(--fg);box-sizing:border-box;font:inherit';
+  document.getElementById('sportpages-editor').innerHTML = SPORT_PAGE_LIST.map(([slug, name, std]) => {
+    const x = n[slug] || {};
+    return `<div style="border:1px solid var(--border);border-radius:.75rem;padding:1rem;margin-bottom:1rem">
+      <h4 style="font-weight:700;margin-bottom:.6rem">${name} page <a href="${slug}.html" target="_blank" style="font-size:.78rem;font-weight:600;margin-left:.5rem">view page ↗</a></h4>
+      <div class="form-group"><label>Bold lead-in (optional)</label><input id="sn-${slug}-title" value="${escHtml(x.title || '')}" placeholder="Registration is closed." style="${box}"></div>
+      <div class="form-group"><label>Message</label><textarea id="sn-${slug}-text" rows="2" placeholder="Standard message: ${escHtml(std)}" style="${box}">${escHtml(x.text || '')}</textarea></div>
+      <div class="form-group" style="display:grid;grid-template-columns:1fr 2fr;gap:.6rem">
+        <div><label>Link text (optional)</label><input id="sn-${slug}-linklabel" value="${escHtml(x.linkLabel || '')}" placeholder="Register now" style="${box}"></div>
+        <div><label>Link address</label><input id="sn-${slug}-link" value="${escHtml(x.link || '')}" placeholder="https://" style="${box}"></div>
+      </div>
+      <label style="font-size:.85rem"><input type="checkbox" id="sn-${slug}-hidden" ${x.hidden ? 'checked' : ''}> Hide the box on this page</label>
+    </div>`;
+  }).join('');
+}
+async function saveSportNotices() {
+  const data = {};
+  SPORT_PAGE_LIST.forEach(([slug]) => {
+    const v = id => document.getElementById('sn-' + slug + '-' + id);
+    data[slug] = {title: v('title').value, text: v('text').value, linkLabel: v('linklabel').value, link: v('link').value, hidden: v('hidden').checked};
+  });
+  const form = new FormData();
+  form.append('data', JSON.stringify(data));
+  try { await adminPost('sport-notices.php', form); showSaved('Saved ✓', true); }
+  catch (e) { showSaved('Not saved: ' + e.message, false); }
+}
+
+"""
+    s = s.replace("function toggleMobileNav(btn){", admin_js + "function toggleMobileNav(btn){", 1)
+
     # Plain HTML links under the sports grid, so search engines see them without running JS.
     links = " · ".join(f'<a href="{slug}.html" style="color:var(--primary);font-weight:700">{icon} Youth {name.lower()} in Whitestone</a>'
                        if name != "Girls Volleyball" else
@@ -136,6 +209,43 @@ def extract_css(jay):
     b = jay.index("</style>", a) + len("</style>")
     return jay[a:b]
 
+
+PHOTO_KEY = {"basketball": "basketball", "baseball": "baseball", "girls-volleyball": "volleyball"}
+
+# Runs in the visitor's browser. Pulls whatever the admin saved on the server:
+#   sport-photos.json   banner photo (set in admin > Sport Tiles)
+#   content.php         division fees (admin > Prices)
+#   sport-notices.php   the yellow status box (admin > Sport Pages)
+# If a file is missing (for example when previewing locally) the page keeps the text written in its HTML.
+PAGE_JS = """<script>
+(function () {
+  var slug = document.body.getAttribute('data-sport'), photoKey = document.body.getAttribute('data-photo');
+  function get(u) {
+    return fetch(u + (u.indexOf('?') < 0 ? '?' : '&') + '_=' + Date.now())
+      .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+  }
+  get('sport-photos.json').then(function (m) {
+    var img = document.getElementById('sport-banner');
+    if (img && m && m[photoKey]) img.src = m[photoKey];
+  });
+  get('content.php').then(function (c) {
+    if (!c || !c.fees) return;
+    document.querySelectorAll('[data-fee]').forEach(function (e) {
+      var k = e.getAttribute('data-fee');
+      if (Object.prototype.hasOwnProperty.call(c.fees, k)) e.textContent = c.fees[k] || '\u2014';
+    });
+  });
+  get('sport-notices.php').then(function (n) {
+    var el = document.getElementById('sport-notice'), x = n && n[slug];
+    if (!el || !x) return;
+    if (x.hidden) { el.style.display = 'none'; return; }
+    el.textContent = '';
+    if (x.title) { var b = document.createElement('b'); b.textContent = x.title; el.appendChild(b); el.appendChild(document.createTextNode(' ')); }
+    el.appendChild(document.createTextNode(x.text || ''));
+    if (x.link) { el.appendChild(document.createTextNode(' ')); var a = document.createElement('a'); a.href = x.link; a.textContent = x.linkLabel || 'Learn more'; el.appendChild(a); }
+  });
+})();
+</script>"""
 
 PAGE_CSS = """
 <style>
@@ -253,20 +363,24 @@ GYM = {"@type": "SportsActivityLocation", "name": "Dwarf-Giraffe gym (former Ria
 PAGES = []
 
 # ---- Basketball (divisions/fees from jay.html; days from the current site)
-bb_rows = [("Instructional (co-ed)", "4–6", "", "Saturday mornings", "$175"),
-           ("Mites (co-ed)", "7–8", "", "Saturday afternoons", "$220"),
-           ("Boys Bantam", "9–10", "", "Sunday afternoons or Monday evenings", "$220"),
-           ("Boys Minors", "11–12", "1/1/14 – 12/31/15", "Sunday mornings or Thursday evenings", "$220"),
-           ("Boys Majors", "13–14", "1/1/12 – 12/31/13", "Thursday evenings", "$220"),
-           ("Boys High School", "15–17", "1/1/09 – 12/31/11", "Wednesday evenings", "$220"),
-           ("Girls Minors", "9–10", "1/1/16 – 12/31/17", "Friday evenings", "$220"),
-           ("Girls Majors", "11–13", "1/1/13 – 12/31/15", "Friday evenings", "$220")]
+def bbfee(group, key, val):
+    return fee(f"Basketball|{group}|{key}", val)
+
+
+bb_rows = [("Instructional (co-ed)", "4–6", "", "Saturday mornings", bbfee("Fall & Winter", "Instructional", "$175")),
+           ("Mites (co-ed)", "7–8", "", "Saturday afternoons", bbfee("Fall & Winter", "Mites", "$220")),
+           ("Boys Bantam", "9–10", "", "Sunday afternoons or Monday evenings", bbfee("Fall & Winter", "Boys Bantam", "$220")),
+           ("Boys Minors", "11–12", "1/1/14 – 12/31/15", "Sunday mornings or Thursday evenings", bbfee("Fall & Winter", "Boys Minors", "$220")),
+           ("Boys Majors", "13–14", "1/1/12 – 12/31/13", "Thursday evenings", bbfee("Fall & Winter", "Boys Majors", "$220")),
+           ("Boys High School", "15–17", "1/1/09 – 12/31/11", "Wednesday evenings", bbfee("Fall & Winter", "Boys High School", "$220")),
+           ("Girls Minors", "9–10", "1/1/16 – 12/31/17", "Friday evenings", bbfee("Fall & Winter", "Girls Minors", "$220")),
+           ("Girls Majors", "11–13", "1/1/13 – 12/31/15", "Friday evenings", bbfee("Fall & Winter", "Girls Majors", "$220"))]
 bb_faq = [("What ages can play DG basketball?",
            "Kids ages 4 to 17. Instructional (4–6) and Mites (7–8) are co-ed. From age 9 there are separate boys and girls divisions."),
           ("Where are games played?",
            "In our own gym at 149-50 15th Road in Whitestone, the old Rialto Theater, which the league has owned since 1966."),
           ("How much does basketball cost?",
-           "Fall/winter: $175 for Instructional and $220 for every other division. Spring: $150."),
+           "The fee for each division is in the tables above, for both the fall/winter and spring seasons."),
           ("Can I watch games online?",
            'Yes. Many basketball games are streamed live on our <a href="https://www.youtube.com/@dgsports2698">YouTube channel</a>.'),
           ("How do I register?",
@@ -280,7 +394,7 @@ PAGES.append(dict(
 <span class="kick">Youth basketball · Whitestone, Queens</span>
 <h1>Youth Basketball in Whitestone, Queens</h1>
 <p class="lead">Boys and girls basketball for kids ages 4–17, played in-house at our own gym on 15th Road. Run by the Dwarf-Giraffe Athletic League, a Whitestone tradition since 1955.</p>
-<p class="note"><b>Winter basketball registration is closed.</b> The season is underway. Spring registration dates are coming soon, so follow us on <a href="https://www.facebook.com/dwarfgiraffe/">Facebook</a> to hear first.</p>
+<p class="note" id="sport-notice"><b>Winter basketball registration is closed.</b> The season is underway. Spring registration dates are coming soon, so follow us on <a href="https://www.facebook.com/dwarfgiraffe/">Facebook</a> to hear first.</p>
 <p><a class="cta" href="#divisions">Divisions &amp; fees</a><a class="cta alt" href="{HOME}#standings">Schedule &amp; standings</a></p>
 <img class="hero-img" src="img/sports/youth-basketball-whitestone-queens.webp" alt="Kids playing youth basketball in the Dwarf-Giraffe gym in Whitestone, Queens" width="800" height="600">
 <h2>Basketball at Dwarf-Giraffe</h2>
@@ -290,8 +404,8 @@ PAGES.append(dict(
 {table(["Division", "Ages", "Born", "Plays", "Fee"], bb_rows)}
 <p style="font-size:.85rem;color:var(--muted)">Ages as of 12/31/2026.</p>
 <h2>Spring season</h2>
-<p>April – June · <b>$150</b> for every division.</p>
-{table(["Division", "Ages"], [("Mites (co-ed)", "7–8"), ("Bantam", "9–10"), ("Minors", "11–12"), ("Majors", "13–14"), ("High School", "15–17")])}
+<p>April – June</p>
+{table(["Division", "Ages", "Fee"], [("Mites (co-ed)", "7–8", bbfee("Spring", "Mites", "$150")), ("Bantam", "9–10", bbfee("Spring", "Bantam", "$150")), ("Minors", "11–12", bbfee("Spring", "Minors", "$150")), ("Majors", "13–14", bbfee("Spring", "Majors", "$150")), ("High School", "15–17", bbfee("Spring", "High School", "$150"))])}
 <p class="note"><b>Spring registration:</b> dates coming soon. Follow us on <a href="https://www.facebook.com/dwarfgiraffe/">Facebook</a> to hear first.</p>
 <h2>How to register</h2>
 <h3>1. Pick a division</h3><p>Use your child's age as of 12/31/2026 and the tables above.</p>
@@ -306,15 +420,16 @@ PAGES.append(dict(
             crumbs_schema("basketball", "Basketball")]))
 
 # ---- Baseball (all from jay.html)
-spring = [("T-Ball", "4–5", "Mon–Fri at 6 PM · Sat 9 AM–3 PM", "$130"),
-          ("Mini Mites", "6", "Mon–Fri at 6 PM · Sat 12–5 PM", "$150"),
-          ("Mites", "7–8", "Every other week Mon–Fri at 6 PM · Sat", "$180"),
-          ("Minors", "9–10", "Every other week Mon–Fri at 6 PM · Sat", "$180"),
-          ("Majors", "11–12", "Every other week Mon–Fri at 6 PM · Sat", "$180")]
+BSP = "Spring (Mid April – end of June)"
+spring = [("T-Ball", "4–5", "Mon–Fri at 6 PM · Sat 9 AM–3 PM", fee(f"Baseball|{BSP}|T-ball", "$130")),
+          ("Mini Mites", "6", "Mon–Fri at 6 PM · Sat 12–5 PM", fee(f"Baseball|{BSP}|Mini Mites", "$150")),
+          ("Mites", "7–8", "Every other week Mon–Fri at 6 PM · Sat", fee(f"Baseball|{BSP}|Mites", "$180")),
+          ("Minors", "9–10", "Every other week Mon–Fri at 6 PM · Sat", fee(f"Baseball|{BSP}|Minors", "$180")),
+          ("Majors", "11–12", "Every other week Mon–Fri at 6 PM · Sat", fee(f"Baseball|{BSP}|Majors", "$180"))]
 base_faq = [("What ages can play DG baseball?", "Kids ages 4 to 12, from T-Ball (ages 4–5) up through Majors (ages 11–12)."),
             ("When are the baseball seasons?",
              "Spring runs mid-April to the end of June, summer from July to mid-August, and fall from mid-September to early November."),
-            ("How much does baseball cost?", "Spring: $130 for T-Ball, $150 for Mini Mites and $180 for Mites, Minors and Majors."),
+            ("How much does baseball cost?", "The spring fee for each division is in the table above."),
             ("Where are games played?",
              "DG baseball plays at several fields around Whitestone and northeast Queens. Your coach will tell you where each game is. [FIELD LIST COMING]"),
             ("When does spring registration open?",
@@ -322,12 +437,13 @@ base_faq = [("What ages can play DG baseball?", "Kids ages 4 to 12, from T-Ball 
 PAGES.append(dict(
     slug="baseball", name="Baseball", reg=HOME + "#sports",
     title="Youth Baseball & T-Ball in Whitestone, NY | Dwarf-Giraffe",
-    desc="Youth baseball and T-Ball for ages 4–12 in Whitestone, Queens. Spring, summer and fall seasons from $130. See divisions, schedules and how to register.",
+    desc="Youth baseball and T-Ball for ages 4–12 in Whitestone, Queens. Spring, summer and fall seasons. See divisions, fees, schedules and how to register.",
     img=("img/sports/youth-baseball-whitestone-queens.webp", "Youth baseball players with the Dwarf-Giraffe Athletic League in Whitestone, Queens"),
     body=f"""
 <span class="kick">Youth baseball · Whitestone, Queens</span>
 <h1>Youth Baseball in Whitestone, Queens</h1>
 <p class="lead">Baseball and T-Ball for kids ages 4–12, from T-Ball to Majors. Spring, summer and fall seasons. Fundamentals first, fun always.</p>
+<p class="note" id="sport-notice"><b>Spring 2027 registration opens in January/February.</b> Check back soon, or follow us on <a href="https://www.facebook.com/dwarfgiraffe/">Facebook</a> to hear the moment it opens.</p>
 <p><a class="cta" href="#register">How to register</a><a class="cta alt" href="#divisions">Divisions &amp; fees</a><a class="cta alt" href="{HOME}#standings">Schedule &amp; standings</a></p>
 <img class="hero-img" src="img/sports/youth-baseball-whitestone-queens.webp" alt="Youth baseball players with the Dwarf-Giraffe Athletic League in Whitestone, Queens" width="800" height="600">
 <h2>Baseball at Dwarf-Giraffe</h2>
@@ -341,7 +457,6 @@ PAGES.append(dict(
 {table(["Division", "Ages", "Days"], [("T-Ball", "4–5", "Fri &amp; Sat"), ("Mini Mites", "6", "Fri &amp; Sat"), ("Mites", "7–8", "Fri, Sat &amp; maybe Sun"), ("Minors", "9–11", "Fri, Sat &amp; maybe Sun")])}
 <p style="font-size:.85rem;color:var(--muted)">Ages as of 12/31/2026.</p>
 <h2 id="register">How to register</h2>
-<p class="note"><b>Spring 2027 registration opens in January/February.</b> Check back soon, or follow us on <a href="https://www.facebook.com/dwarfgiraffe/">Facebook</a> to hear the moment it opens.</p>
 <h3>1. Pick a division</h3><p>Use your child's age and the tables above.</p>
 <h3>2. Sign up online</h3><p>Registration will be online through SportsEngine once it opens.</p>
 <h3>3. Get ready for opening day</h3><p>Your coach reaches out with practice and game schedules before the season starts.</p>
@@ -353,13 +468,13 @@ PAGES.append(dict(
             crumbs_schema("baseball", "Baseball")]))
 
 # ---- Girls volleyball (current site's season details; birth years corrected per Richie, 2026-12-13)
-vb_rows = [("Minors", "11–12", "1/1/14 – 12/31/15", "9 AM and 10 AM"),
-           ("Majors", "13–14", "1/1/12 – 12/31/13", "11 AM and 12 PM"),
-           ("High School", "15–18", "1/1/08 – 12/31/11", "1 PM and 2 PM")]
+vb_rows = [("Minors", "11–12", "1/1/14 – 12/31/15", "9 AM and 10 AM", fee("Girls Volleyball||Minors", "$200")),
+           ("Majors", "13–14", "1/1/12 – 12/31/13", "11 AM and 12 PM", fee("Girls Volleyball||Majors", "$200")),
+           ("High School", "15–18", "1/1/08 – 12/31/11", "1 PM and 2 PM", fee("Girls Volleyball||High School", "$200"))]
 vb_faq = [("What ages can play DG girls volleyball?",
            "Girls ages 11 to 18, based on age as of December 31, 2026, in Minors, Majors and High School divisions."),
           ("When does the season start?", "Sunday, January 10, 2027. All games are on Sundays."),
-          ("How much does it cost?", "$200 for the season."),
+          ("How much does it cost?", "The season fee for each division is in the table above."),
           ("Where are games played?", "All girls volleyball games are in the DG gym at 149-50 15th Road, Whitestone, NY 11357."),
           ("Can I watch games online?",
            'Yes. Volleyball games are streamed live on our <a href="https://www.youtube.com/@dgsports2698">YouTube channel</a>.')]
@@ -372,14 +487,15 @@ PAGES.append(dict(
 <span class="kick">Girls volleyball · Whitestone, Queens</span>
 <h1>Girls Volleyball in Whitestone, Queens</h1>
 <p class="lead">Girls volleyball for ages 11–18 with Minors, Majors and High School divisions. Every game is on a Sunday in the DG gym, and the 2027 season starts January 10.</p>
+<p class="note" id="sport-notice"><b>Registration is open.</b> The 2027 season starts Sunday, January 10. Sign up through SportsEngine.</p>
 <p><a class="cta" href="{VB_REG}">Register for girls volleyball</a><a class="cta alt" href="#divisions">Divisions &amp; times</a><a class="cta alt" href="{HOME}#standings">Schedule &amp; standings</a></p>
 <img class="hero-img" src="img/sports/girls-volleyball-whitestone-queens.webp" alt="Dwarf-Giraffe girls volleyball team with trophies in the DG gym, Whitestone, Queens" width="516" height="387">
 <h2>Girls Volleyball at Dwarf-Giraffe</h2>
 <p>Dwarf-Giraffe has run youth sports in Whitestone, Queens for over 70 years. Girls joined the league in the 1990s, and girls volleyball gives middle school and high school girls a place to learn the game, build skills and confidence, and play with friends from the neighborhood.</p>
 <p>Girls are grouped by age into <b>Minors</b>, <b>Majors</b> and <b>High School</b>. All games are on Sundays in our own gym on 15th Road.</p>
 <h2 id="divisions">2027 season: divisions, times &amp; fee</h2>
-<p>Starts <b>Sunday, January 10, 2027</b> · Sunday games · <b>$200</b></p>
-{table(["Division", "Age on 12/31/2026", "Born", "Sunday game times"], vb_rows)}
+<p>Starts <b>Sunday, January 10, 2027</b> · Sunday games</p>
+{table(["Division", "Age on 12/31/2026", "Born", "Sunday game times", "Season fee"], vb_rows)}
 <p><a class="cta" href="{VB_REG}">Register for girls volleyball</a></p>
 <h2>How to register</h2>
 <h3>1. Find her division</h3><p>Use her age on December 31, 2026 and the table above.</p>
@@ -397,8 +513,7 @@ PAGES.append(dict(
              "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode", "sport": "Volleyball",
              "location": GYM, "organizer": {"@id": SITE + "/#organization", "name": "Dwarf-Giraffe Athletic League", "url": SITE + "/"},
              "image": SITE + "/img/sports/girls-volleyball-whitestone-queens.webp",
-             "offers": {"@type": "Offer", "price": "200", "priceCurrency": "USD", "url": VB_REG,
-                        "availability": "https://schema.org/InStock", "validFrom": "2026-12-01"}},
+             },
             crumbs_schema("girls-volleyball", "Girls Volleyball")]))
 
 
@@ -427,14 +542,15 @@ def build_sport_page(p, css):
 {schema}
 </script>
 </head>
-<body>
+<body data-sport="{p['slug']}" data-photo="{PHOTO_KEY[p['slug']]}">
   {header(p['reg'])}
 <main class="sp">
 <p class="crumbs"><a href="{HOME}">Home</a> › <a href="{HOME}#sports">Sports</a> › {esc(p['name'])}</p>
-{p['body'].strip()}
+{p['body'].strip().replace('<img class="hero-img"', '<img id="sport-banner" class="hero-img"')}
 {contact_and_others(p['slug'])}
 </main>
   {footer()}
+{PAGE_JS}
 </body>
 </html>
 """

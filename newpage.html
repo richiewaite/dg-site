@@ -459,21 +459,7 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
 
 
   
-  <!-- YOUTUBE SECTION -->
-  <section style="background:#FF0000;padding:.9rem 0">
-    <div class="wrap" style="display:flex;flex-wrap:wrap;align-items:center;gap:.75rem 1.5rem;justify-content:space-between">
-      <div style="display:flex;align-items:center;gap:.75rem">
-        <svg viewBox="0 0 24 24" width="32" height="32" fill="#fff" aria-label="YouTube"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1C4.5 20.5 12 20.5 12 20.5s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8z"/><polygon fill="#FF0000" points="9.75,15.02 15.5,12 9.75,8.98 9.75,15.02"/></svg>
-        <div>
-          <div style="color:#fff;font-weight:700;font-size:.95rem;line-height:1.2">Watch Us Live — Basketball &amp; Volleyball streamed on YouTube</div>
-          <div style="color:rgba(255,255,255,.8);font-size:.75rem">@dgsports2698</div>
-        </div>
-      </div>
-      <a href="https://www.youtube.com/@dgsports2698" target="_blank" rel="noopener noreferrer"
-         style="display:inline-flex;align-items:center;gap:.5rem;background:#fff;color:#FF0000;font-weight:700;font-size:.85rem;padding:.5rem 1.1rem;border-radius:9999px;text-decoration:none;white-space:nowrap;transition:opacity .15s"
-         onmouseover="this.style.opacity='.85'" onmouseout="this.style.opacity='1'">Subscribe</a>
-    </div>
-  </section>
+  
 
 <section class="section sponsors-section" id="sponsors-home">
     <div class="wrap">
@@ -959,6 +945,7 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
         <button class="admin-tab" onclick="showAdminTab('export',this)">Export</button>
         <button class="admin-tab" onclick="showAdminTab('promos-adm',this)">Flyers</button>
         <button class="admin-tab" onclick="showAdminTab('prices-adm',this)">Prices</button>
+        <button class="admin-tab" onclick="showAdminTab('sportpages-adm',this)">Sport Pages</button>
         <button class="admin-tab" onclick="showAdminTab('standings-adm',this)">Standings</button>
       </div>
 
@@ -1067,6 +1054,14 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
         <p style="font-size:.82rem;color:var(--muted);margin-bottom:1.25rem">Edit a fee and press Enter or click Save. Changes apply immediately to the sports section.</p>
         <div id="prices-editor"></div>
         <button class="btn-add" onclick="savePrices()" style="margin-top:1.5rem">Save All Fees</button>
+      </div>
+
+      <div id="admin-sportpages-adm" class="admin-panel">
+        <h3 style="font-weight:700;margin-bottom:.5rem">Sport Pages: status box</h3>
+        <p style="font-size:.82rem;color:var(--muted);margin-bottom:.4rem">The yellow box at the top of each sport page (for example "Registration is closed"). Leave a page blank to show its standard message. Tick Hide to remove the box.</p>
+        <p style="font-size:.82rem;color:var(--muted);margin-bottom:1.25rem">Also editable for the sport pages: the banner photo (<b>Sport Tiles</b> tab), fees (<b>Prices</b> tab) and the schedule &amp; standings link (<b>Standings</b> tab).</p>
+        <div id="sportpages-editor"></div>
+        <button class="btn-add" onclick="saveSportNotices()" style="margin-top:1rem">Save Status Boxes</button>
       </div>
 
       <!-- Standings embed codes -->
@@ -1252,11 +1247,7 @@ let sports = [
       {name:"High School",ages:"Ages 15–17",fee:"$150"}
     ]}
   ]},
-  {name:"Girls Volleyball",season:"Fall, Winter & Spring",img:"img/sports/girls-volleyball-whitestone-queens.webp",blurb:"Girls only. Bump, set, spike — teamwork, skills and confidence.",groups:[{divisions:[
-    {name:"Girls Minors",ages:"Ages 9–10",born:"Born 1/1/16 – 12/31/17",fee:"$220"},
-    {name:"Girls Majors",ages:"Ages 11–13",born:"Born 1/1/13 – 12/31/15",fee:"$220"},
-    {name:"Girls High School",ages:"Ages 15–17",born:"Born 1/1/09 – 12/31/11",fee:"$220"}
-  ]}]}
+  {name:"Girls Volleyball",season:"Fall, Winter & Spring",img:"img/sports/girls-volleyball-whitestone-queens.webp",blurb:"Girls only. Bump, set, spike — teamwork, skills and confidence.",groups:[{divisions:[{name:"Minors",ages:"Ages 11–12",born:"Born 1/1/14 – 12/31/15",fee:"$200"},{name:"Majors",ages:"Ages 13–14",born:"Born 1/1/12 – 12/31/13",fee:"$200"},{name:"High School",ages:"Ages 15–18",born:"Born 1/1/08 – 12/31/11",fee:"$200"}]}]}
 ];
 
 // --- ROUTING ---
@@ -1293,6 +1284,7 @@ function showAdminTab(id, btn) {
   btn.classList.add('active');
   if (id === 'standings-adm') loadStandingsAdmin();
   if (id === 'tiles-adm') renderAdminTiles();
+  if (id === 'sportpages-adm') loadSportPagesAdmin();
 }
 
 // --- ADMIN AUTH ---
@@ -2171,6 +2163,43 @@ loadServerPhotos();
 
 const h = location.hash.replace('#','');
 if(PAGES.includes(h)) navigate(h);
+
+
+// --- SPORT PAGE STATUS BOXES (admin) ---
+const SPORT_PAGE_LIST = [
+  ['basketball', 'Basketball', 'Winter basketball registration is closed. The season is underway. Spring registration dates are coming soon...'],
+  ['baseball', 'Baseball', 'Spring 2027 registration opens in January/February...'],
+  ['girls-volleyball', 'Girls Volleyball', 'Registration is open. The 2027 season starts Sunday, January 10...']
+];
+async function loadSportPagesAdmin() {
+  let n = {};
+  try { const r = await fetch('sport-notices.php?_=' + Date.now()); if (r.ok) n = await r.json(); } catch (e) {}
+  const box = 'width:100%;padding:.5rem;border:1px solid var(--border);border-radius:.4rem;background:var(--bg);color:var(--fg);box-sizing:border-box;font:inherit';
+  document.getElementById('sportpages-editor').innerHTML = SPORT_PAGE_LIST.map(([slug, name, std]) => {
+    const x = n[slug] || {};
+    return `<div style="border:1px solid var(--border);border-radius:.75rem;padding:1rem;margin-bottom:1rem">
+      <h4 style="font-weight:700;margin-bottom:.6rem">${name} page <a href="${slug}.html" target="_blank" style="font-size:.78rem;font-weight:600;margin-left:.5rem">view page ↗</a></h4>
+      <div class="form-group"><label>Bold lead-in (optional)</label><input id="sn-${slug}-title" value="${escHtml(x.title || '')}" placeholder="Registration is closed." style="${box}"></div>
+      <div class="form-group"><label>Message</label><textarea id="sn-${slug}-text" rows="2" placeholder="Standard message: ${escHtml(std)}" style="${box}">${escHtml(x.text || '')}</textarea></div>
+      <div class="form-group" style="display:grid;grid-template-columns:1fr 2fr;gap:.6rem">
+        <div><label>Link text (optional)</label><input id="sn-${slug}-linklabel" value="${escHtml(x.linkLabel || '')}" placeholder="Register now" style="${box}"></div>
+        <div><label>Link address</label><input id="sn-${slug}-link" value="${escHtml(x.link || '')}" placeholder="https://" style="${box}"></div>
+      </div>
+      <label style="font-size:.85rem"><input type="checkbox" id="sn-${slug}-hidden" ${x.hidden ? 'checked' : ''}> Hide the box on this page</label>
+    </div>`;
+  }).join('');
+}
+async function saveSportNotices() {
+  const data = {};
+  SPORT_PAGE_LIST.forEach(([slug]) => {
+    const v = id => document.getElementById('sn-' + slug + '-' + id);
+    data[slug] = {title: v('title').value, text: v('text').value, linkLabel: v('linklabel').value, link: v('link').value, hidden: v('hidden').checked};
+  });
+  const form = new FormData();
+  form.append('data', JSON.stringify(data));
+  try { await adminPost('sport-notices.php', form); showSaved('Saved ✓', true); }
+  catch (e) { showSaved('Not saved: ' + e.message, false); }
+}
 
 function toggleMobileNav(btn){
   var nav=btn.closest('header').querySelector('.main-nav');
