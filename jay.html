@@ -97,8 +97,7 @@ a.sport-badge:hover{opacity:.85;transform:translateY(-1px)}
 .hero-sub{margin-top:1.25rem;font-size:1.1rem;color:rgba(255,255,255,.8);max-width:520px}
 .hero-ctas{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:2rem}
 .hero-row{display:grid;gap:2rem;align-items:end}
-@media(min-width:960px){.hero-row.has-ann{grid-template-columns:minmax(0,1fr) 360px}}
-.hero-ann{background:rgba(7,13,24,.72);backdrop-filter:blur(6px);border:1px solid rgba(255,214,10,.45);border-radius:1rem;padding:1.1rem 1.25rem;color:#fff;max-height:420px;overflow:auto}
+.hero-ann{background:rgba(7,13,24,.72);backdrop-filter:blur(6px);border:1px solid rgba(255,214,10,.45);border-radius:1rem;padding:1.1rem 1.25rem;color:#fff;max-height:420px;overflow:auto;margin-bottom:1.5rem}
 .hero-ann-label{font-size:.7rem;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--brand);margin-bottom:.6rem}
 .hero-ann-item{padding:.6rem 0;border-top:1px solid rgba(255,255,255,.12)}
 .hero-ann-item:first-of-type{border-top:none;padding-top:0}
@@ -367,8 +366,9 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
       <div class="sport-badges">
         <a class="sport-badge sbb" href="javascript:void(0)" onclick="navigateStandings('baseball')" title="Baseball Schedule & Standings" style="text-decoration:none;cursor:pointer"><span class="sport-badge-icon">⚾</span> Baseball <span style="font-size:.7em;opacity:.75">Schedule &amp; Standings</span></a>
         <a class="sport-badge sbk" href="javascript:void(0)" onclick="navigateStandings('basketball')" title="Basketball Schedule & Standings" style="text-decoration:none;cursor:pointer"><span class="sport-badge-icon">🏀</span> Basketball <span style="font-size:.7em;opacity:.75">Schedule &amp; Standings</span></a>
-        <a class="sport-badge svb" href="javascript:void(0)" onclick="navigateStandings('volleyball')" title="Girls Volleyball Schedule & Standings" style="text-decoration:none;cursor:pointer"><span class="sport-badge-icon">🏐</span> Girls Volleyball <span style="font-size:.7em;opacity:.75">Schedule &amp; Standings</span></a>
+        <a class="sport-badge svb" href="javascript:void(0)" onclick="navigateStandings('volleyball')" title="Girls Volleyball Schedule & Standings" style="text-decoration:none;cursor:pointer"><span class="sport-badge-icon">🏐</span> Girls Volleyball <span style="font-size:.7em;opacity:.75">Register here</span></a>
       </div>
+      <aside class="hero-ann" id="hero-ann" aria-label="Announcements"></aside>
       <div class="hero-row" id="hero-row">
       <div class="hero-main">
       <h1 class="font-display">Play hard.<br>Play together.<br><span class="accent">Play local.</span></h1>
@@ -388,7 +388,6 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
         </a>
       </div>
       </div>
-      <aside class="hero-ann" id="hero-ann" style="display:none" aria-label="Announcements"></aside>
       </div>
     </div>
   </section>
@@ -1965,19 +1964,20 @@ async function delAnn(id) {
   catch(e) { alert('Could not remove: ' + e.message); }
 }
 async function loadAnnouncements() {
-  const box = document.getElementById('hero-ann'), row = document.getElementById('hero-row');
+  const box = document.getElementById('hero-ann');
   if (!box) return;
   let items = [];
   try { const r = await fetch('announcements.php?_=' + Date.now()); if (r.ok) items = await r.json(); } catch(e) {}
-  if (!Array.isArray(items) || !items.length) { box.style.display = 'none'; row.classList.remove('has-ann'); return; }
+  if (!Array.isArray(items) || !items.length) {
+    box.innerHTML = '<div class="hero-ann-label">📣 Announcements</div><div class="hero-ann-item" style="padding-top:0;border-top:none"><div class="hero-ann-body" style="color:rgba(255,255,255,.6)">No announcements at this time.</div></div>';
+    return;
+  }
   box.innerHTML = '<div class="hero-ann-label">📣 Announcements</div>' + items.map(a => `
     <div class="hero-ann-item">
       <div class="hero-ann-title">${escHtml(a.title)}</div>
       ${a.body ? `<div class="hero-ann-body">${escHtml(a.body)}</div>` : ''}
-      ${/^https:\/\//i.test(a.link || '') ? `<a class="hero-ann-link" href="${escHtml(a.link)}" target="_blank" rel="noopener">Learn more →</a>` : ''}
+      ${/^https:\/\//i.test(a.link || '') ? `<a class="hero-ann-link" href="${escHtml(a.link)}" target="_blank" rel="noopener">Vote Here →</a>` : ''}
     </div>`).join('');
-  box.style.display = 'block';
-  row.classList.add('has-ann');
 }
 
 function exportData(key) {
