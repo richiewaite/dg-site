@@ -260,6 +260,8 @@ window.addEventListener('hashchange', () => {
     # Footer on every SPA view: links to the sport pages.
     foot_links = ('<span class="footer-sports">' + " · ".join(
         f'<a href="{slug}.html" style="color:inherit">{name}</a>' for slug, name, _ in SPORTS) + "</span>")
+    foot_links += ('<span class="footer-sports"><a href="about.html" style="color:inherit">About</a> · <a href="board.html" style="color:inherit">Board</a> · '
+                   '<a href="events.html" style="color:inherit">Events</a> · <a href="sponsors.html" style="color:inherit">Sponsors</a></span>')
     s = s.replace('<span>149-50 15th Road, Whitestone, NY 11357 · 718-746-1539 · dgsportsinfo@gmail.com</span>',
                   '<span>149-50 15th Road, Whitestone, NY 11357 · 718-746-1539 · dgsportsinfo@gmail.com</span>\n      ' + foot_links)
     # Remove ties to the old WordPress site; add favicon + twitter card
@@ -406,9 +408,9 @@ PAGE_CSS = """
 </style>
 """
 
-NAV = [("Home", HOME), ("Sports", HOME + "#sports"), ("Standings", HOME + "#standings"), ("Events", HOME + "#events"),
-       ("Photos", HOME + "#photos"), ("Promotions", HOME + "#promos"), ("Sponsors", HOME + "#sponsors"),
-       ("About", HOME + "#about"), ("Contact", HOME + "#contact")]
+NAV = [("Home", HOME), ("Sports", HOME + "#sports"), ("Standings", HOME + "#standings"), ("Events", "events.html"),
+       ("Photos", HOME + "#photos"), ("Promotions", HOME + "#promos"), ("Sponsors", "sponsors.html"),
+       ("About", "about.html"), ("Contact", HOME + "#contact")]
 
 
 def header(reg_url):
@@ -433,6 +435,7 @@ def footer():
       <div class="footer-brand"><a href="{HOME}" style="display:flex;align-items:center;gap:.6rem;color:inherit;text-decoration:none"><img class="footer-logo-img" src="img/dg-logo.png" alt="Dwarf Giraffe Athletic League logo"><span class="footer-name">Dwarf Giraffe Athletic League</span></a></div>
       <span>149-50 15th Road, Whitestone, NY 11357 · {PHONE} · {EMAIL}</span>
       <span class="footer-sports">{sports}</span>
+      <span class="footer-sports"><a href="about.html" style="color:inherit">About</a> · <a href="board.html" style="color:inherit">Board</a> · <a href="events.html" style="color:inherit">Events</a> · <a href="sponsors.html" style="color:inherit">Sponsors</a></span>
     </div>
   </footer>"""
 
@@ -697,6 +700,10 @@ if __name__ == "__main__":
         build_sport_page(p, css)
         print(p["slug"], len(p["title"]), len(p["desc"]))
     print("home", len(HOME_TITLE), len(HOME_DESC))
+    import build_info_pages
+    def _w(slug, page):
+        open(os.path.join(ROOT, slug + ".html"), "w", encoding="utf-8").write(page.replace("Dwarf-Giraffe", "Dwarf Giraffe"))
+    EXTRA_PAGES[:] = build_info_pages.build_info(ROOT, css, PAGE_CSS, header, footer, esc, SITE, HOME, crumbs_schema, _w)
     # robots.txt + sitemap.xml
     urls = [SITE + "/"] + [f"{SITE}/{p['slug']}.html" for p in PAGES] + [f"{SITE}/{x}.html" for x in EXTRA_PAGES]
     open(os.path.join(ROOT, "sitemap.xml"), "w").write(
