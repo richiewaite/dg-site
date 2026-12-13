@@ -293,8 +293,6 @@ window.addEventListener('hashchange', () => {
     # Footer on every SPA view: links to the sport pages.
     foot_links = ('<span class="footer-sports">' + " · ".join(
         f'<a href="{slug}.html" style="color:inherit">{name}</a>' for slug, name, _ in SPORTS) + "</span>")
-    foot_links += ('<span class="footer-sports"><a href="about.html" style="color:inherit">About</a> · <a href="board.html" style="color:inherit">Board</a> · '
-                   '<a href="events.html" style="color:inherit">Events</a> · <a href="sponsors.html" style="color:inherit">Sponsors</a></span>')
     s = s.replace('<span>149-50 15th Road, Whitestone, NY 11357 · 718-746-1539 · dgsportsinfo@gmail.com</span>',
                   '<span>149-50 15th Road, Whitestone, NY 11357 · 718-746-1539 · dgsportsinfo@gmail.com</span>\n      ' + foot_links)
     # Remove ties to the old WordPress site; add favicon + twitter card
@@ -545,7 +543,6 @@ def footer():
       <div class="footer-brand"><a href="{HOME}" style="display:flex;align-items:center;gap:.6rem;color:inherit;text-decoration:none"><img class="footer-logo-img" src="img/dg-logo.png" alt="Dwarf Giraffe Athletic League logo"><span class="footer-name">Dwarf Giraffe Athletic League</span></a></div>
       <span>149-50 15th Road, Whitestone, NY 11357 · {PHONE} · {EMAIL}</span>
       <span class="footer-sports">{sports}</span>
-      <span class="footer-sports"><a href="about.html" style="color:inherit">About</a> · <a href="board.html" style="color:inherit">Board</a> · <a href="events.html" style="color:inherit">Events</a> · <a href="sponsors.html" style="color:inherit">Sponsors</a></span>
     </div>
   </footer>"""
 
