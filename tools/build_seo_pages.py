@@ -20,6 +20,7 @@ ADDR = {"@type": "PostalAddress", "streetAddress": "149-50 15th Road", "addressL
 BB_REG = "https://dwarfgiraffeathleticleague.sportngin.com/register/form/079996407"
 VB_REG = "https://dwarfgiraffeathleticleague.sportngin.com/register/form/043108694"
 AREAS = ["Whitestone", "Beechhurst", "Malba", "College Point", "Bayside", "Flushing", "Queens, NY"]
+SPORT_EMAIL = {"basketball": "basketball@dwarfgiraffe.com", "baseball": "baseball@dwarfgiraffe.com", "girls-volleyball": "volleyball@dwarfgiraffe.com"}
 SPORTS = [("basketball", "Basketball", "🏀"), ("baseball", "Baseball", "⚾"), ("girls-volleyball", "Girls Volleyball", "🏐")]
 
 
@@ -198,10 +199,11 @@ def table(cols, rows):
 
 
 def contact_and_others(slug):
+    se = SPORT_EMAIL[slug]
     others = "\n".join(f'<a href="{s}.html">{i} {n} →</a>' for s, n, i in SPORTS if s != slug)
     return f"""
 <h2>Questions?</h2>
-<p>Call <a href="tel:7187461539">{PHONE}</a>, email <a href="mailto:{EMAIL}">{EMAIL}</a>, or <a href="{HOME}#contact">send us a message</a>.</p>
+<p>Email our {slug.replace('girls-', '').replace('-', ' ')} team at <a href="mailto:{se}">{se}</a>, call <a href="tel:7187461539">{PHONE}</a>, or <a href="{HOME}#contact">send us a message</a>. For anything else, write to <a href="mailto:{EMAIL}">{EMAIL}</a>.</p>
 <p><b>Dwarf-Giraffe Athletic League</b><br>149-50 15th Road, Whitestone, NY 11357</p>
 <h2>Other DG sports</h2>
 <div class="others">
@@ -214,7 +216,7 @@ def program_schema(slug, name, sport, desc, amin, amax, extra=None):
     d = {"@type": "SportsOrganization", "@id": f"{SITE}/{slug}.html#program", "name": f"Dwarf-Giraffe {name}",
          "sport": sport, "description": desc, "url": f"{SITE}/{slug}.html",
          "parentOrganization": {"@id": SITE + "/#organization", "name": "Dwarf-Giraffe Athletic League"},
-         "address": ADDR, "telephone": PHONE, "email": EMAIL, "areaServed": AREAS,
+         "address": ADDR, "telephone": PHONE, "email": SPORT_EMAIL[slug], "areaServed": AREAS,
          "audience": {"@type": "PeopleAudience", "suggestedMinAge": amin, "suggestedMaxAge": amax}}
     if extra:
         d.update(extra)
