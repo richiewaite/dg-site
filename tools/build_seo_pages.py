@@ -184,6 +184,18 @@ async function saveSportNotices() {
 """
     s = s.replace("function toggleMobileNav(btn){", admin_js + "function toggleMobileNav(btn){", 1)
 
+    # Sponsor ticker replaces the yellow "3 sports / all ages" bar. Names come from the same
+    # sponsor list as the Sponsors page (admin > Sponsors), and link to each sponsor's website.
+    a = s.index('<div class="gold-bar">')
+    b = s.index("</div>\n  </div>", a) + len("</div>\n  </div>")
+    s = s[:a] + ('<div class="gold-bar sponsor-ticker" aria-label="Thank you to our sponsors">'
+                 '<span class="ticker-label">Thank you sponsors</span>'
+                 '<div class="ticker-viewport"><div class="ticker-track" id="sponsor-ticker"></div></div></div>') + s[b:]
+    s = s.replace(".gold-bar{background:var(--brand);padding:1rem 0;color:var(--ink)}", ".gold-bar{background:var(--brand);padding:1rem 0;color:var(--ink)}" + TICKER_CSS, 1)
+    old = "  if(hg) hg.innerHTML = chips;"
+    assert old in s
+    s = s.replace(old, old + TICKER_JS, 1)
+
     # Plain HTML links under the sports grid, so search engines see them without running JS.
     links = " · ".join(f'<a href="{slug}.html" style="color:var(--primary);font-weight:700">{icon} Youth {name.lower()} in Whitestone</a>'
                        if name != "Girls Volleyball" else
@@ -209,6 +221,30 @@ def extract_css(jay):
     b = jay.index("</style>", a) + len("</style>")
     return jay[a:b]
 
+
+TICKER_CSS = """
+.sponsor-ticker{display:flex;align-items:stretch;padding:0;overflow:hidden;border-top:3px solid var(--primary);border-bottom:3px solid var(--primary)}
+.ticker-label{flex:none;background:var(--primary);color:var(--brand);font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:.85rem;text-transform:uppercase;letter-spacing:.08em;padding:.85rem 1.1rem;display:flex;align-items:center;white-space:nowrap}
+.ticker-viewport{flex:1;overflow:hidden;display:flex;align-items:center}
+.ticker-track{display:flex;width:max-content;animation:dg-ticker var(--ticker-time,120s) linear infinite}
+.sponsor-ticker:hover .ticker-track,.sponsor-ticker:focus-within .ticker-track{animation-play-state:paused}
+.ticker-item{display:inline-flex;align-items:center;padding:.85rem 0;font-weight:700;font-size:.95rem;color:var(--ink);text-decoration:none;white-space:nowrap}
+.ticker-item::after{content:"\\2605";margin:0 1.1rem;color:var(--primary);font-size:.8rem}
+a.ticker-item:hover{text-decoration:underline}
+@keyframes dg-ticker{to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.ticker-viewport{overflow-x:auto}.ticker-track{animation:none}}
+@media (max-width:560px){.ticker-label{font-size:.7rem;padding:.7rem .7rem}}
+"""
+
+TICKER_JS = """
+  const tk = document.getElementById('sponsor-ticker');
+  if (tk) {
+    const items = DGData.sponsors.map(s => /^https?:\\/\\//i.test(s.url || '')
+      ? `<a href="${escHtml(s.url)}" target="_blank" rel="noopener noreferrer" class="ticker-item">${escHtml(s.name)}</a>`
+      : `<span class="ticker-item">${escHtml(s.name)}</span>`).join('');
+    tk.innerHTML = items + items;               // list twice so the loop has no gap
+    tk.style.setProperty('--ticker-time', Math.max(40, DGData.sponsors.length * 3.5) + 's');
+  }"""
 
 PHOTO_KEY = {"basketball": "basketball", "baseball": "baseball", "girls-volleyball": "volleyball"}
 
