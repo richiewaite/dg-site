@@ -1,7 +1,7 @@
 <?php
 // GET:  public list of current (not expired) announcements, newest first.
 // POST: admin actions — pw + action=list|add|delete
-//   add:    title, body, link (optional https URL), linkLabel (optional), expires (optional YYYY-MM-DD)
+//   add:    title, body, link (optional https URL), expires (optional YYYY-MM-DD)
 //   delete: id
 header('Content-Type: application/json');
 header('Cache-Control: no-store');
@@ -31,15 +31,13 @@ if ($action === 'add') {
     if ($title === '') fail('Title is required');
     $link = trim($_POST['link'] ?? '');
     if ($link !== '' && (!filter_var($link, FILTER_VALIDATE_URL) || stripos($link, 'https://') !== 0)) fail('Link must start with https://');
-    $linkLabel = dg_clean_text($_POST['linkLabel'] ?? '', 60);
     array_unshift($items, [
-        'id'        => bin2hex(random_bytes(6)),
-        'title'     => $title,
-        'body'      => dg_clean_text($_POST['body'] ?? '', 600),
-        'link'      => substr($link, 0, 500),
-        'linkLabel' => $linkLabel,
-        'expires'   => dg_clean_date($_POST['expires'] ?? ''),
-        'posted'    => dg_today(),
+        'id'      => bin2hex(random_bytes(6)),
+        'title'   => $title,
+        'body'    => dg_clean_text($_POST['body'] ?? '', 600),
+        'link'    => substr($link, 0, 500),
+        'expires' => dg_clean_date($_POST['expires'] ?? ''),
+        'posted'  => dg_today(),
     ]);
     dg_write_json(ANN_FILE, $items);
 } elseif ($action === 'delete') {
