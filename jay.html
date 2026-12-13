@@ -307,6 +307,8 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
 .admin-item-sub{font-size:.75rem;color:var(--muted)}
 .btn-del{background:none;border:1px solid #ef4444;color:#ef4444;font-size:.75rem;padding:.3rem .6rem;border-radius:.4rem;cursor:pointer}
 .btn-del:hover{background:#ef4444;color:#fff}
+.btn-edit{background:none;border:1px solid var(--primary);color:var(--primary);font-size:.75rem;padding:.3rem .6rem;border-radius:.4rem;cursor:pointer}
+.btn-edit:hover{background:var(--primary);color:#fff}
 .export-box{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:2rem;margin-top:1rem}
 .export-box h3{font-weight:700;margin-bottom:.5rem}
 .export-box p{color:var(--muted);font-size:.88rem;margin-bottom:1rem}
@@ -1017,9 +1019,13 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
         <div class="form-group"><label>Details (optional)</label><textarea id="an-body" rows="3" maxlength="600" placeholder="Short message..."></textarea></div>
         <div class="form-row">
           <div class="form-group"><label>Link (optional)</label><input id="an-link" type="url" placeholder="https://..."></div>
+          <div class="form-group"><label>Link label (optional)</label><input id="an-link-label" maxlength="60" placeholder="e.g. Vote Here, Register Now"></div>
           <div class="form-group"><label>Show until (optional)</label><input id="an-expires" type="date"></div>
         </div>
-        <button class="btn-add" onclick="addAnnouncement()">+ Post Announcement</button>
+        <div style="display:flex;align-items:center;gap:.75rem;flex-wrap:wrap">
+          <button class="btn-add" id="an-submit-btn" onclick="addAnnouncement()">+ Post Announcement</button>
+          <button class="btn-add" id="an-cancel-btn" onclick="cancelAnn()" style="background:var(--muted);display:none">Cancel edit</button>
+        </div>
         <div class="admin-list" id="admin-ann-list"></div>
       </div>
 
@@ -1737,6 +1743,7 @@ function adminItemsHtml(items, kind) {
         <div class="admin-item-title">${escHtml(x.title)}</div>
         <div class="admin-item-sub">${x.expires ? (x.active ? 'Shows until ' : 'Expired ') + fmtDate(x.expires) : 'No expiration'}${(x.body || x.desc) ? ' · ' + escHtml(x.body || x.desc) : ''}</div>
       </div>
+      ${kind === 'ann' ? `<button class="btn-edit" onclick="editAnn('${escHtml(x.id)}')">Edit</button>` : ''}
       <button class="btn-del" onclick="${kind === 'ann' ? 'delAnn' : 'delFlyer'}('${escHtml(x.id)}')">Remove</button>
     </div>`).join('');
 }
@@ -1940,21 +1947,44 @@ async function saveContent(key) {
   rerenderContent(key);
 }
 
+let annEditId = null;
+function editAnn(id) {
+  const item = (DGData.announcements || []).find(a => a.id === id);
+  if (!item) return;
+  document.getElementById('an-title').value = item.title || '';
+  document.getElementById('an-body').value = item.body || '';
+  document.getElementById('an-link').value = item.link || '';
+  document.getElementById('an-link-label').value = item.linkLabel || '';
+  document.getElementById('an-expires').value = item.expires || '';
+  annEditId = id;
+  document.getElementById('an-submit-btn').textContent = 'Update Announcement';
+  document.getElementById('an-cancel-btn').style.display = '';
+  document.getElementById('an-title').scrollIntoView({behavior:'smooth', block:'nearest'});
+  document.getElementById('an-title').focus();
+}
+function cancelAnn() {
+  annEditId = null;
+  ['an-title','an-body','an-link','an-link-label','an-expires'].forEach(x => document.getElementById(x).value = '');
+  document.getElementById('an-submit-btn').textContent = '+ Post Announcement';
+  document.getElementById('an-cancel-btn').style.display = 'none';
+}
 async function addAnnouncement() {
   const title = document.getElementById('an-title').value.trim();
   if (!title) return alert('Please enter a title.');
   const form = new FormData();
-  form.append('action', 'add');
+  form.append('action', annEditId ? 'update' : 'add');
+  if (annEditId) form.append('id', annEditId);
   form.append('title', title);
   form.append('body', document.getElementById('an-body').value.trim());
   form.append('link', document.getElementById('an-link').value.trim());
+  form.append('linkLabel', document.getElementById('an-link-label').value.trim());
   form.append('expires', document.getElementById('an-expires').value);
   try {
     const j = await adminPost('announcements.php', form);
-    ['an-title','an-body','an-link','an-expires'].forEach(x => document.getElementById(x).value = '');
+    cancelAnn();
     renderAdminAnn(j.items);
     loadAnnouncements();
-  } catch(e) { alert('Could not post: ' + e.message); }
+  } catch(e) { alert('Could not save: ' + e.message); }
 }
 async function delAnn(id) {
   if (!confirm('Remove this announcement?')) return;
@@ -1974,7 +2004,7 @@ async function loadAnnouncements() {
     <div class="hero-ann-item">
       <div class="hero-ann-title">${escHtml(a.title)}</div>
       ${a.body ? `<div class="hero-ann-body">${escHtml(a.body)}</div>` : ''}
-      ${/^https:\/\//i.test(a.link || '') ? `<a class="hero-ann-link" href="${escHtml(a.link)}" target="_blank" rel="noopener">Learn more →</a>` : ''}
+      ${/^https:\/\//i.test(a.link || '') ? `<a class="hero-ann-link" href="${escHtml(a.link)}" target="_blank" rel="noopener">${escHtml(a.linkLabel || 'Learn more')} →</a>` : ''}
     </div>`).join('');
   box.style.display = 'block';
   row.classList.add('has-ann');
