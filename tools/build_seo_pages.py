@@ -52,15 +52,17 @@ HOME_TITLE = "Youth Sports in Whitestone, Queens | Dwarf Giraffe League"
 HOME_DESC = ("Youth baseball, basketball and girls volleyball in Whitestone, Queens since 1955. "
              "Ages 4–18 from Whitestone, Bayside, Flushing and College Point. Register now!")
 
+GEO = {"@type": "GeoCoordinates", "latitude": 40.786321, "longitude": -73.814400}
+
 HOME_SCHEMA = {
     "@context": "https://schema.org",
     "@type": ["SportsOrganization", "SportsActivityLocation"],
     "@id": SITE + "/#organization",
     "name": "Dwarf Giraffe Athletic League",
-    "alternateName": ["Dwarf Giraffe Athletic League", "DG Athletic League", "DG Sports"],
+    "alternateName": ["DG Athletic League", "DG Sports"],
     "url": SITE + "/", "logo": SITE + "/img/dg-logo.png", "image": SITE + "/img/dg-logo.png",
     "description": "Youth baseball, basketball and girls volleyball in Whitestone, Queens since 1955.",
-    "foundingDate": "1955", "address": ADDR, "telephone": PHONE, "email": EMAIL,
+    "foundingDate": "1955", "address": ADDR, "geo": GEO, "hasMap": "https://www.google.com/maps/search/?api=1&query=149-50+15th+Road,+Whitestone,+NY+11357", "telephone": PHONE, "email": EMAIL,
     "sport": ["Basketball", "Baseball", "Volleyball"], "areaServed": AREAS,
     "sameAs": ["https://www.facebook.com/dwarfgiraffe", "https://www.youtube.com/@dgsports2698"],
 }
@@ -484,7 +486,7 @@ def crumbs_schema(slug, name):
         {"@type": "ListItem", "position": 2, "name": name, "item": f"{SITE}/{slug}.html"}]}
 
 
-GYM = {"@type": "SportsActivityLocation", "name": "Dwarf Giraffe gym (former Rialto Theater)", "address": ADDR}
+GYM = {"@type": "SportsActivityLocation", "name": "Dwarf Giraffe gym (former Rialto Theater)", "address": ADDR, "geo": GEO}
 
 PAGES = []
 
