@@ -301,9 +301,7 @@ window.addEventListener('hashchange', () => {
     # Footer on every SPA view: links to the sport pages.
     foot_links = ('<span class="footer-sports">' + " · ".join(
         f'<a href="{slug}.html" style="color:inherit">{name}</a>' for slug, name, _ in SPORTS) + "</span>")
-    foot_links += ('<span class="footer-sports"><a href="about.html" style="color:inherit">About</a> · <a href="board.html" style="color:inherit">Board</a> · '
-                   '<a href="events.html" style="color:inherit">Events</a> · <a href="sponsors.html" style="color:inherit">Sponsors</a> · '
-                   '<a href="upload/" style="color:inherit">Share photos</a></span>')
+    foot_links += '<span class="footer-sports"><a href="upload/" style="color:inherit">Share photos</a></span>'
     s = s.replace('<span>149-50 15th Road, Whitestone, NY 11357 · 718-746-1539 · dgsportsinfo@gmail.com</span>',
                   '<span>149-50 15th Road, Whitestone, NY 11357 · 718-746-1539 · dgsportsinfo@gmail.com</span>\n      ' + foot_links)
     # Remove ties to the old WordPress site; add favicon + twitter card
@@ -388,6 +386,18 @@ def lean_home(s):
     old = "function renderEvents() {\n"
     assert old in s
     s = s.replace(old, HOME_EVENTS_JS + old + "  renderHomeEvents();\n", 1)
+    # Top nav (every SPA view's header): Events, Sponsors and About go to the standalone pages.
+    for view, page in [("events", "events.html"), ("sponsors", "sponsors.html"), ("about", "about.html")]:
+        old = f'<a href="javascript:void(0)" onclick="navigate(\'{view}\')">'
+        assert s.count(old) >= 8, view
+        s = s.replace(old, f'<a href="{page}">')
+    # Founding year: 1955, to match the schema and the rest of the site.
+    assert "since 1956</span></h2>" in s
+    s = s.replace("since 1956</span></h2>", "since 1955</span></h2>", 1)
+    # 50th anniversary was 2005 (stat card + About history; about.html is built from this page).
+    for old, new in [("In 2006 the Dwarf", "In 2005 the Dwarf"), ("In <strong>2006</strong>, DG celebrated", "In <strong>2005</strong>, DG celebrated")]:
+        assert old in s, old
+        s = s.replace(old, new)
     return s
 
 
@@ -633,7 +643,7 @@ def footer():
       <div class="footer-brand"><a href="{HOME}" style="display:flex;align-items:center;gap:.6rem;color:inherit;text-decoration:none"><img class="footer-logo-img" src="img/dg-logo.png" alt="Dwarf Giraffe Athletic League logo"><span class="footer-name">Dwarf Giraffe Athletic League</span></a></div>
       <span>149-50 15th Road, Whitestone, NY 11357 · {PHONE} · {EMAIL}</span>
       <span class="footer-sports">{sports}</span>
-      <span class="footer-sports"><a href="about.html" style="color:inherit">About</a> · <a href="board.html" style="color:inherit">Board</a> · <a href="events.html" style="color:inherit">Events</a> · <a href="sponsors.html" style="color:inherit">Sponsors</a> · <a href="upload/" style="color:inherit">Share photos</a></span>
+      <span class="footer-sports"><a href="upload/" style="color:inherit">Share photos</a></span>
     </div>
   </footer>"""
 
