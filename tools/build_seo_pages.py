@@ -1,0 +1,416 @@
+"""Builds newpage.html (from jay.html) and the per-sport SEO pages.
+
+    python3 tools/build_seo_pages.py
+
+- newpage.html      = jay.html + SEO head tags + links to the sport pages, with the
+                      big inline images swapped for files in img/ (page weight ~2.7 MB -> ~0.5 MB).
+- basketball.html, baseball.html, girls-volleyball.html
+                    = standalone sport pages. Their header, footer and every nav link
+                      point back to newpage.html.
+jay.html is read, never written.
+"""
+import base64, hashlib, html, json, os, re
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+HOME = "newpage.html"
+SITE = "https://dwarfgiraffe.com"
+PHONE, EMAIL = "718-746-1539", "dgsportsinfo@gmail.com"
+ADDR = {"@type": "PostalAddress", "streetAddress": "149-50 15th Road", "addressLocality": "Whitestone",
+        "addressRegion": "NY", "postalCode": "11357", "addressCountry": "US"}
+BB_REG = "https://dwarfgiraffeathleticleague.sportngin.com/register/form/079996407"
+VB_REG = "https://dwarfgiraffeathleticleague.sportngin.com/register/form/043108694"
+AREAS = ["Whitestone", "Beechhurst", "Malba", "College Point", "Bayside", "Flushing", "Queens, NY"]
+SPORTS = [("basketball", "Basketball", "🏀"), ("baseball", "Baseball", "⚾"), ("girls-volleyball", "Girls Volleyball", "🏐")]
+
+
+def esc(s):
+    return html.escape(s, quote=True)
+
+
+def md5(b64):
+    return hashlib.md5(b64.encode()).hexdigest()[:8]
+
+
+# ----------------------------------------------------------------------------- newpage.html
+# Inline images in jay.html (by md5 of their base64) -> files in img/.
+IMAGE_FILES = {
+    "347a42d7": "img/dg-logo.png",
+    "828ef595": "img/sports/youth-baseball-whitestone-queens.webp",
+    "9ea7986a": "img/sports/youth-basketball-whitestone-queens.webp",
+    "bab2ff27": "img/sports/girls-volleyball-whitestone-queens.webp",
+    "5693b001": "img/rialto-theater-dg-gym-whitestone.webp",
+}
+
+HOME_TITLE = "Youth Sports in Whitestone, Queens | Dwarf-Giraffe League"
+HOME_DESC = ("Youth baseball, basketball and girls volleyball in Whitestone, Queens since 1955. "
+             "Kids ages 4–18 from Whitestone, Bayside, Flushing and College Point. Register today!")
+
+HOME_SCHEMA = {
+    "@context": "https://schema.org",
+    "@type": ["SportsOrganization", "SportsActivityLocation"],
+    "@id": SITE + "/#organization",
+    "name": "Dwarf-Giraffe Athletic League",
+    "alternateName": ["Dwarf Giraffe Athletic League", "DG Athletic League", "DG Sports"],
+    "url": SITE + "/", "logo": SITE + "/img/dg-logo.png", "image": SITE + "/img/dg-logo.png",
+    "description": "Youth baseball, basketball and girls volleyball in Whitestone, Queens since 1955.",
+    "foundingDate": "1955", "address": ADDR, "telephone": PHONE, "email": EMAIL,
+    "sport": ["Basketball", "Baseball", "Volleyball"], "areaServed": AREAS,
+    "sameAs": ["https://www.facebook.com/dwarfgiraffe", "https://www.youtube.com/@dgsports2698"],
+}
+
+
+def build_newpage():
+    s = open(os.path.join(ROOT, "jay.html"), encoding="utf-8").read()
+
+    def swap(m):
+        f = IMAGE_FILES.get(md5(m.group(2)))
+        return f if f else m.group(0)
+    s = re.sub(r"data:(image/[a-z+]+);base64,([A-Za-z0-9+/=]{1000,})", swap, s)
+
+    # Head: real title/description, canonical, schema. Drop the keywords tag (ignored by Google).
+    s = re.sub(r"<title>.*?</title>", f"<title>{esc(HOME_TITLE)}</title>", s, count=1, flags=re.S)
+    s = re.sub(r'<meta name="description"[^>]*>', f'<meta name="description" content="{esc(HOME_DESC)}">', s, count=1)
+    s = re.sub(r'<meta name="keywords"[^>]*>\n?', "", s, count=1)
+    head_extra = ('<link rel="canonical" href="' + SITE + '/">\n'
+                  '<meta property="og:image" content="' + SITE + '/img/dg-logo.png">\n'
+                  '<script type="application/ld+json">' + json.dumps(HOME_SCHEMA, ensure_ascii=False) + "</script>\n")
+    s = s.replace('<meta name="viewport"', head_extra + '<meta name="viewport"', 1)
+    if not s.lstrip().lower().startswith("<!doctype"):
+        s = '<!DOCTYPE html>\n<html lang="en">\n' + s
+
+    # Sport cards (rendered by JS): add a crawl-friendly "Full details" link per sport.
+    old = '<div class="sport-name">${s.name}</div>'
+    assert old in s
+    s = s.replace(old, old + "\n        ${SPORT_PAGES[s.name] ? `<a href=\"${SPORT_PAGES[s.name]}\" "
+                  "style=\"display:inline-block;font-size:.82rem;font-weight:700;color:var(--primary);margin:.15rem 0 .4rem\">"
+                  "Full ${s.name.toLowerCase()} details →</a>` : ''}", 1)
+    s = s.replace("function renderSports() {",
+                  "const SPORT_PAGES = {'Basketball':'basketball.html','Baseball':'baseball.html','Girls Volleyball':'girls-volleyball.html'};\n"
+                  "function renderSports() {", 1)
+
+    # Plain HTML links under the sports grid, so search engines see them without running JS.
+    links = " · ".join(f'<a href="{slug}.html" style="color:var(--primary);font-weight:700">{icon} Youth {name.lower()} in Whitestone</a>'
+                       if name != "Girls Volleyball" else
+                       f'<a href="{slug}.html" style="color:var(--primary);font-weight:700">{icon} Girls volleyball in Queens</a>'
+                       for slug, name, icon in SPORTS)
+    old = '<div class="sports-grid" id="sports-grid"></div>'
+    assert old in s
+    s = s.replace(old, old + f'\n      <p style="margin-top:1.25rem;text-align:center;font-size:.95rem">{links}</p>', 1)
+
+    # Footer on every SPA view: links to the sport pages.
+    foot_links = ('<span class="footer-sports">' + " · ".join(
+        f'<a href="{slug}.html" style="color:inherit">{name}</a>' for slug, name, _ in SPORTS) + "</span>")
+    s = s.replace('<span>149-50 15th Road, Whitestone, NY 11357 · 718-746-1539 · dgsportsinfo@gmail.com</span>',
+                  '<span>149-50 15th Road, Whitestone, NY 11357 · 718-746-1539 · dgsportsinfo@gmail.com</span>\n      ' + foot_links)
+    open(os.path.join(ROOT, HOME), "w", encoding="utf-8").write(s)
+    return s
+
+
+# ----------------------------------------------------------------------------- sport pages
+def extract_css(jay):
+    """Reuse jay.html's own stylesheet so the sport pages look like the rest of the site."""
+    a = jay.index("<style")
+    b = jay.index("</style>", a) + len("</style>")
+    return jay[a:b]
+
+
+PAGE_CSS = """
+<style>
+.sp{max-width:960px;margin:0 auto;padding:2rem 1.25rem 3rem;color:var(--fg);line-height:1.65}
+.sp .kick{display:inline-block;background:var(--brand);color:var(--ink);font-weight:700;font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;padding:.25rem .7rem;border-radius:.3rem}
+.sp h1{font-family:'Space Grotesk',sans-serif;font-size:clamp(2rem,5vw,3rem);line-height:1.1;margin:.6rem 0 .5rem;color:var(--primary)}
+.sp h2{font-family:'Space Grotesk',sans-serif;font-size:1.6rem;margin:2.25rem 0 .6rem;color:var(--primary)}
+.sp h2::after{content:"";display:block;width:56px;height:4px;background:var(--brand);margin-top:.35rem;border-radius:2px}
+.sp h3{font-size:1.05rem;margin:1rem 0 .2rem}
+.sp .lead{font-size:1.15rem;color:var(--muted)}
+.sp .hero-img{width:100%;max-height:420px;object-fit:cover;border-radius:var(--radius,14px);margin:1.25rem 0}
+.sp .cta{display:inline-block;background:var(--primary);color:#fff;font-weight:700;padding:.75rem 1.4rem;border-radius:9999px;text-decoration:none;margin:.3rem .5rem .3rem 0}
+.sp .cta.alt{background:var(--brand);color:var(--ink)}
+.sp table{width:100%;border-collapse:collapse;font-size:.95rem;margin:.5rem 0 1rem}
+.sp th{background:var(--primary);color:#fff;text-align:left;padding:.55rem .7rem}
+.sp td{border-bottom:1px solid var(--border);padding:.55rem .7rem;vertical-align:top}
+.sp tr:nth-child(even) td{background:var(--card)}
+.sp .note{background:#fff7c2;color:#111827;border-left:5px solid var(--brand);padding:.7rem 1rem;border-radius:.4rem}
+.sp details{border-bottom:1px solid var(--border);padding:.7rem 0}
+.sp summary{font-weight:700;cursor:pointer}
+.sp a{color:var(--primary)}
+.sp .crumbs{font-size:.85rem;color:var(--muted)}
+.sp .crumbs a{color:var(--muted)}
+.sp .others{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem}
+.sp .others a{display:block;border:1px solid var(--border);border-radius:var(--radius,14px);padding:1rem;font-weight:700;text-decoration:none;background:var(--card)}
+.sp-table-wrap{overflow-x:auto}
+</style>
+"""
+
+NAV = [("Home", HOME), ("Sports", HOME + "#sports"), ("Standings", HOME + "#standings"), ("Events", HOME + "#events"),
+       ("Photos", HOME + "#photos"), ("Promotions", HOME + "#promos"), ("Sponsors", HOME + "#sponsors"),
+       ("About", HOME + "#about"), ("Contact", HOME + "#contact")]
+
+
+def header(reg_url):
+    nav = "\n        ".join(f'<a href="{u}">{n}</a>' for n, u in NAV)
+    return f"""<header class="site-header sticky">
+    <div class="wrap">
+      <a href="{HOME}" class="logo-link"><img src="img/dg-logo.png" alt="Dwarf-Giraffe Athletic League logo" width="44" height="44"><span class="logo-name">Dwarf-Giraffe</span></a>
+      <nav class="main-nav">
+        {nav}
+        <button class="nav-close-btn" onclick="this.parentNode.classList.remove('open');document.body.style.overflow=''" aria-label="Close menu">✕</button>
+      </nav>
+      <button class="nav-toggle" onclick="var n=this.closest('header').querySelector('.main-nav');n.classList.toggle('open');document.body.style.overflow=n.classList.contains('open')?'hidden':''" aria-label="Open menu">☰</button>
+      <a href="{reg_url}" class="btn-register">Register</a>
+    </div>
+  </header>"""
+
+
+def footer():
+    sports = " · ".join(f'<a href="{s}.html" style="color:inherit">{n}</a>' for s, n, _ in SPORTS)
+    return f"""<footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-brand"><a href="{HOME}" style="display:flex;align-items:center;gap:.6rem;color:inherit;text-decoration:none"><img class="footer-logo-img" src="img/dg-logo.png" alt="Dwarf-Giraffe Athletic League logo"><span class="footer-name">Dwarf-Giraffe Athletic League</span></a></div>
+      <span>149-50 15th Road, Whitestone, NY 11357 · {PHONE} · {EMAIL}</span>
+      <span class="footer-sports">{sports}</span>
+    </div>
+  </footer>"""
+
+
+def faq(items):
+    return "\n".join(f"<details><summary>{esc(q)}</summary><p>{a}</p></details>" for q, a in items)
+
+
+def table(cols, rows):
+    head = "".join(f"<th>{c}</th>" for c in cols)
+    body = "\n".join("<tr>" + "".join(f"<td>{c}</td>" for c in r) + "</tr>" for r in rows)
+    return f'<div class="sp-table-wrap"><table><thead><tr>{head}</tr></thead><tbody>\n{body}\n</tbody></table></div>'
+
+
+def contact_and_others(slug):
+    others = "\n".join(f'<a href="{s}.html">{i} {n} →</a>' for s, n, i in SPORTS if s != slug)
+    return f"""
+<h2>Questions?</h2>
+<p>Call <a href="tel:7187461539">{PHONE}</a>, email <a href="mailto:{EMAIL}">{EMAIL}</a>, or <a href="{HOME}#contact">send us a message</a>.</p>
+<p><b>Dwarf-Giraffe Athletic League</b><br>149-50 15th Road, Whitestone, NY 11357</p>
+<h2>Other DG sports</h2>
+<div class="others">
+{others}
+<a href="{HOME}#sports">All DG sports →</a>
+</div>"""
+
+
+def program_schema(slug, name, sport, desc, amin, amax, extra=None):
+    d = {"@type": "SportsOrganization", "@id": f"{SITE}/{slug}.html#program", "name": f"Dwarf-Giraffe {name}",
+         "sport": sport, "description": desc, "url": f"{SITE}/{slug}.html",
+         "parentOrganization": {"@id": SITE + "/#organization", "name": "Dwarf-Giraffe Athletic League"},
+         "address": ADDR, "telephone": PHONE, "email": EMAIL, "areaServed": AREAS,
+         "audience": {"@type": "PeopleAudience", "suggestedMinAge": amin, "suggestedMaxAge": amax}}
+    if extra:
+        d.update(extra)
+    return d
+
+
+def crumbs_schema(slug, name):
+    return {"@type": "BreadcrumbList", "itemListElement": [
+        {"@type": "ListItem", "position": 1, "name": "Home", "item": SITE + "/"},
+        {"@type": "ListItem", "position": 2, "name": name, "item": f"{SITE}/{slug}.html"}]}
+
+
+GYM = {"@type": "SportsActivityLocation", "name": "Dwarf-Giraffe gym (former Rialto Theater)", "address": ADDR}
+
+PAGES = []
+
+# ---- Basketball (divisions/fees from jay.html; days from the current site)
+bb_rows = [("Instructional (co-ed)", "4–6", "", "Saturday mornings", "$175"),
+           ("Mites (co-ed)", "7–8", "", "Saturday afternoons", "$220"),
+           ("Boys Bantam", "9–10", "", "Sunday afternoons or Monday evenings", "$220"),
+           ("Boys Minors", "11–12", "1/1/14 – 12/31/15", "Sunday mornings or Thursday evenings", "$220"),
+           ("Boys Majors", "13–14", "1/1/12 – 12/31/13", "Thursday evenings", "$220"),
+           ("Boys High School", "15–17", "1/1/09 – 12/31/11", "Wednesday evenings", "$220"),
+           ("Girls Minors", "9–10", "1/1/16 – 12/31/17", "Friday evenings", "$220"),
+           ("Girls Majors", "11–13", "1/1/13 – 12/31/15", "Friday evenings", "$220")]
+bb_faq = [("What ages can play DG basketball?",
+           "Kids ages 4 to 17. Instructional (4–6) and Mites (7–8) are co-ed. From age 9 there are separate boys and girls divisions."),
+          ("Where are games played?",
+           "In our own gym at 149-50 15th Road in Whitestone, the old Rialto Theater, which the league has owned since 1966."),
+          ("How much does basketball cost?",
+           "Fall/winter: $175 for Instructional and $220 for every other division. Spring: $150."),
+          ("Can I watch games online?",
+           'Yes. Many basketball games are streamed live on our <a href="https://www.youtube.com/@dgsports2698">YouTube channel</a>.'),
+          ("How do I register?",
+           f'Online through <a href="{BB_REG}">SportsEngine</a>. Pick the division that matches your child\'s age.')]
+PAGES.append(dict(
+    slug="basketball", name="Basketball", reg=BB_REG,
+    title="Youth Basketball in Whitestone, Queens | Dwarf-Giraffe",
+    desc="Boys and girls basketball for ages 4–17 in Whitestone, Queens, played in our own gym. Fall/winter and spring seasons. See divisions, fees and how to register.",
+    img=("img/sports/youth-basketball-whitestone-queens.webp", "Kids playing youth basketball in the Dwarf-Giraffe gym in Whitestone, Queens"),
+    body=f"""
+<span class="kick">Youth basketball · Whitestone, Queens</span>
+<h1>Youth Basketball in Whitestone, Queens</h1>
+<p class="lead">Boys and girls basketball for kids ages 4–17, played in-house at our own gym on 15th Road. Run by the Dwarf-Giraffe Athletic League, a Whitestone tradition since 1955.</p>
+<p><a class="cta" href="{BB_REG}">Register for basketball</a><a class="cta alt" href="#divisions">Divisions &amp; fees</a></p>
+<img class="hero-img" src="img/sports/youth-basketball-whitestone-queens.webp" alt="Kids playing youth basketball in the Dwarf-Giraffe gym in Whitestone, Queens" width="800" height="600">
+<h2>Basketball at Dwarf-Giraffe</h2>
+<p>DG has been the home of youth basketball in Whitestone for decades. In 1966 the league bought the old Rialto Theater on 15th Road and turned it into the gym we still play in today, so every game is on our own court. Families come from Whitestone, Beechhurst, Malba, College Point, Bayside and Flushing.</p>
+<p>Our main season runs through <b>fall and winter</b>, with a shorter <b>spring season</b> from April to June. The youngest players start in co-ed Instructional and Mites. From age 9 there are separate boys and girls divisions, all the way up to high school.</p>
+<h2 id="divisions">Fall &amp; winter divisions, days and fees</h2>
+{table(["Division", "Ages", "Born", "Plays", "Fee"], bb_rows)}
+<p style="font-size:.85rem;color:var(--muted)">Ages as of 12/31/2026.</p>
+<p><a class="cta" href="{BB_REG}">Register for basketball</a></p>
+<h2>Spring season</h2>
+<p>April – June · <b>$150</b> for every division.</p>
+{table(["Division", "Ages"], [("Mites (co-ed)", "7–8"), ("Bantam", "9–10"), ("Minors", "11–12"), ("Majors", "13–14"), ("High School", "15–17")])}
+<p class="note"><b>Spring registration:</b> dates coming soon. Follow us on <a href="https://www.facebook.com/dwarfgiraffe/">Facebook</a> to hear first.</p>
+<h2>How to register</h2>
+<h3>1. Pick a division</h3><p>Use your child's age as of 12/31/2026 and the tables above.</p>
+<h3>2. Sign up online</h3><p>Registration is through <a href="{BB_REG}">SportsEngine</a>.</p>
+<h3>3. Get your team</h3><p>Your coach reaches out with the team schedule before the season starts. Check <a href="{HOME}#standings">schedules &amp; standings</a> during the season.</p>
+<h2>Basketball FAQ</h2>
+{faq(bb_faq)}
+""",
+    schema=[program_schema("basketball", "Basketball", "Basketball",
+                           "Boys and girls youth basketball for ages 4–17 in Whitestone, Queens, played in the league's own gym.", 4, 17,
+                           {"location": GYM}),
+            crumbs_schema("basketball", "Basketball")]))
+
+# ---- Baseball (all from jay.html)
+spring = [("T-Ball", "4–5", "Mon–Fri at 6 PM · Sat 9 AM–3 PM", "$130"),
+          ("Mini Mites", "6", "Mon–Fri at 6 PM · Sat 12–5 PM", "$150"),
+          ("Mites", "7–8", "Every other week Mon–Fri at 6 PM · Sat", "$180"),
+          ("Minors", "9–10", "Every other week Mon–Fri at 6 PM · Sat", "$180"),
+          ("Majors", "11–12", "Every other week Mon–Fri at 6 PM · Sat", "$180")]
+base_faq = [("What ages can play DG baseball?", "Kids ages 4 to 12, from T-Ball (ages 4–5) up through Majors (ages 11–12)."),
+            ("When are the baseball seasons?",
+             "Spring runs mid-April to the end of June, summer from July to mid-August, and fall from mid-September to early November."),
+            ("How much does baseball cost?", "Spring: $130 for T-Ball, $150 for Mini Mites and $180 for Mites, Minors and Majors."),
+            ("Where are games played?",
+             "DG baseball plays at several fields around Whitestone and northeast Queens. Your coach will tell you where each game is. [FIELD LIST COMING]"),
+            ("When does spring registration open?",
+             f'In January/February. Call {PHONE} or email <a href="mailto:{EMAIL}">{EMAIL}</a> and we\'ll let you know.')]
+PAGES.append(dict(
+    slug="baseball", name="Baseball", reg=HOME + "#sports",
+    title="Youth Baseball & T-Ball in Whitestone, NY | Dwarf-Giraffe",
+    desc="Youth baseball and T-Ball for ages 4–12 in Whitestone, Queens. Spring, summer and fall seasons from $130. See divisions, schedules and how to register.",
+    img=("img/sports/youth-baseball-whitestone-queens.webp", "Youth baseball players with the Dwarf-Giraffe Athletic League in Whitestone, Queens"),
+    body=f"""
+<span class="kick">Youth baseball · Whitestone, Queens</span>
+<h1>Youth Baseball in Whitestone, Queens</h1>
+<p class="lead">Baseball and T-Ball for kids ages 4–12, from T-Ball to Majors. Spring, summer and fall seasons. Fundamentals first, fun always.</p>
+<p><a class="cta" href="#register">How to register</a><a class="cta alt" href="#divisions">Divisions &amp; fees</a></p>
+<img class="hero-img" src="img/sports/youth-baseball-whitestone-queens.webp" alt="Youth baseball players with the Dwarf-Giraffe Athletic League in Whitestone, Queens" width="800" height="600">
+<h2>Baseball at Dwarf-Giraffe</h2>
+<p>Dwarf-Giraffe started in 1955 when a group of young men who played softball together set up a club for Whitestone kids. Baseball has been at the heart of the league ever since. Today we offer baseball in the spring, summer and fall for kids from Whitestone and nearby neighborhoods like Beechhurst, Malba, College Point, Bayside and Flushing.</p>
+<p>Our youngest players start in <b>T-Ball</b>, learning to hit, throw and catch. Kids move up through Mini Mites and Mites into <b>Minors</b> and <b>Majors</b>, where the game gets more competitive.</p>
+<h2 id="divisions">Spring season (mid-April – end of June)</h2>
+{table(["Division", "Ages", "Schedule", "Fee"], spring)}
+<h2>Summer season (July – mid-August)</h2>
+{table(["Division", "Ages", "Days"], [("T-Ball", "4–5", "Mon–Thu"), ("Mini Mites", "6", "Mon–Thu"), ("Mites", "7–8", "Mon–Thu"), ("Minors", "9–11", "Mon–Thu")])}
+<h2>Fall season (mid-September – early November)</h2>
+{table(["Division", "Ages", "Days"], [("T-Ball", "4–5", "Fri &amp; Sat"), ("Mini Mites", "6", "Fri &amp; Sat"), ("Mites", "7–8", "Fri, Sat &amp; maybe Sun"), ("Minors", "9–11", "Fri, Sat &amp; maybe Sun")])}
+<p style="font-size:.85rem;color:var(--muted)">Ages as of 12/31/2026.</p>
+<h2 id="register">How to register</h2>
+<p class="note"><b>Spring 2027 registration opens in January/February.</b> Check back soon, or follow us on <a href="https://www.facebook.com/dwarfgiraffe/">Facebook</a> to hear the moment it opens.</p>
+<h3>1. Pick a division</h3><p>Use your child's age and the tables above.</p>
+<h3>2. Sign up online</h3><p>Registration will be online through SportsEngine once it opens.</p>
+<h3>3. Get ready for opening day</h3><p>Your coach reaches out with practice and game schedules before the season starts.</p>
+<h2>Baseball FAQ</h2>
+{faq(base_faq)}
+""",
+    schema=[program_schema("baseball", "Baseball", "Baseball",
+                           "Youth baseball and T-Ball for ages 4–12 in Whitestone, Queens. Spring, summer and fall seasons.", 4, 12),
+            crumbs_schema("baseball", "Baseball")]))
+
+# ---- Girls volleyball (current site's season details; birth years corrected per Richie, 2026-12-13)
+vb_rows = [("Minors", "11–12", "1/1/14 – 12/31/15", "9 AM and 10 AM"),
+           ("Majors", "13–14", "1/1/12 – 12/31/13", "11 AM and 12 PM"),
+           ("High School", "15–18", "1/1/08 – 12/31/11", "1 PM and 2 PM")]
+vb_faq = [("What ages can play DG girls volleyball?",
+           "Girls ages 11 to 18, based on age as of December 31, 2026, in Minors, Majors and High School divisions."),
+          ("When does the season start?", "Sunday, January 10, 2027. All games are on Sundays."),
+          ("How much does it cost?", "$200 for the season."),
+          ("Where are games played?", "All girls volleyball games are in the DG gym at 149-50 15th Road, Whitestone, NY 11357."),
+          ("Can I watch games online?",
+           'Yes. Volleyball games are streamed live on our <a href="https://www.youtube.com/@dgsports2698">YouTube channel</a>.')]
+PAGES.append(dict(
+    slug="girls-volleyball", name="Girls Volleyball", reg=VB_REG,
+    title="Girls Volleyball in Whitestone, Queens | Dwarf-Giraffe",
+    desc="Girls volleyball for ages 11–18 in Whitestone, Queens. Minors, Majors and High School divisions, Sunday games in the DG gym. 2027 season starts Jan 10.",
+    img=("img/sports/girls-volleyball-whitestone-queens.webp", "Dwarf-Giraffe girls volleyball team with trophies in the DG gym, Whitestone, Queens"),
+    body=f"""
+<span class="kick">Girls volleyball · Whitestone, Queens</span>
+<h1>Girls Volleyball in Whitestone, Queens</h1>
+<p class="lead">Girls volleyball for ages 11–18 with Minors, Majors and High School divisions. Every game is on a Sunday in the DG gym, and the 2027 season starts January 10.</p>
+<p><a class="cta" href="{VB_REG}">Register for girls volleyball</a><a class="cta alt" href="#divisions">Divisions &amp; times</a></p>
+<img class="hero-img" src="img/sports/girls-volleyball-whitestone-queens.webp" alt="Dwarf-Giraffe girls volleyball team with trophies in the DG gym, Whitestone, Queens" width="516" height="387">
+<h2>Girls Volleyball at Dwarf-Giraffe</h2>
+<p>Dwarf-Giraffe has run youth sports in Whitestone, Queens for over 70 years. Girls joined the league in the 1990s, and girls volleyball gives middle school and high school girls a place to learn the game, build skills and confidence, and play with friends from the neighborhood.</p>
+<p>Girls are grouped by age into <b>Minors</b>, <b>Majors</b> and <b>High School</b>. All games are on Sundays in our own gym on 15th Road.</p>
+<h2 id="divisions">2027 season: divisions, times &amp; fee</h2>
+<p>Starts <b>Sunday, January 10, 2027</b> · Sunday games · <b>$200</b></p>
+{table(["Division", "Age on 12/31/2026", "Born", "Sunday game times"], vb_rows)}
+<p><a class="cta" href="{VB_REG}">Register for girls volleyball</a></p>
+<h2>How to register</h2>
+<h3>1. Find her division</h3><p>Use her age on December 31, 2026 and the table above.</p>
+<h3>2. Sign up online</h3><p>Registration is through <a href="{VB_REG}">SportsEngine</a>.</p>
+<h3>3. Show up January 10</h3><p>Your coach reaches out before opening day with team details.</p>
+<h2>Girls volleyball FAQ</h2>
+{faq(vb_faq)}
+""",
+    schema=[program_schema("girls-volleyball", "Girls Volleyball", "Volleyball",
+                           "Girls volleyball for ages 11–18 in Whitestone, Queens. Minors, Majors and High School divisions.", 11, 18,
+                           {"location": GYM}),
+            {"@type": "SportsEvent", "name": "Dwarf-Giraffe Girls Volleyball 2027 Season",
+             "description": "Girls volleyball for ages 11–18 in Whitestone, Queens. Sunday games in the DG gym.",
+             "startDate": "2027-01-10", "eventStatus": "https://schema.org/EventScheduled",
+             "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode", "sport": "Volleyball",
+             "location": GYM, "organizer": {"@id": SITE + "/#organization", "name": "Dwarf-Giraffe Athletic League", "url": SITE + "/"},
+             "image": SITE + "/img/sports/girls-volleyball-whitestone-queens.webp",
+             "offers": {"@type": "Offer", "price": "200", "priceCurrency": "USD", "url": VB_REG,
+                        "availability": "https://schema.org/InStock", "validFrom": "2026-12-01"}},
+            crumbs_schema("girls-volleyball", "Girls Volleyball")]))
+
+
+def build_sport_page(p, css):
+    schema = json.dumps({"@context": "https://schema.org", "@graph": p["schema"]}, indent=1, ensure_ascii=False)
+    url = f"{SITE}/{p['slug']}.html"
+    page = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{esc(p['title'])}</title>
+<meta name="description" content="{esc(p['desc'])}">
+<link rel="canonical" href="{url}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{esc(p['title'])}">
+<meta property="og:description" content="{esc(p['desc'])}">
+<meta property="og:url" content="{url}">
+<meta property="og:image" content="{SITE}/{p['img'][0]}">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/dg-logo.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap">
+{css}
+{PAGE_CSS}
+<script type="application/ld+json">
+{schema}
+</script>
+</head>
+<body>
+  {header(p['reg'])}
+<main class="sp">
+<p class="crumbs"><a href="{HOME}">Home</a> › <a href="{HOME}#sports">Sports</a> › {esc(p['name'])}</p>
+{p['body'].strip()}
+{contact_and_others(p['slug'])}
+</main>
+  {footer()}
+</body>
+</html>
+"""
+    open(os.path.join(ROOT, p["slug"] + ".html"), "w", encoding="utf-8").write(page)
+
+
+if __name__ == "__main__":
+    jay = open(os.path.join(ROOT, "jay.html"), encoding="utf-8").read()
+    build_newpage()
+    css = extract_css(jay)
+    for p in PAGES:
+        build_sport_page(p, css)
+        print(p["slug"], len(p["title"]), len(p["desc"]))
+    print("home", len(HOME_TITLE), len(HOME_DESC))
