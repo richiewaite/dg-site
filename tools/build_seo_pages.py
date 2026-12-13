@@ -47,7 +47,7 @@ IMAGE_FILES = {
     "5693b001": "img/rialto-theater-dg-gym-whitestone.webp",
 }
 
-HOME_TITLE = "Youth Sports in Whitestone, Queens | Dwarf-Giraffe League"
+HOME_TITLE = "Youth Sports in Whitestone, Queens | Dwarf Giraffe League"
 HOME_DESC = ("Youth baseball, basketball and girls volleyball in Whitestone, Queens since 1955. "
              "Kids ages 4–18 from Whitestone, Bayside, Flushing and College Point. Register today!")
 
@@ -55,7 +55,7 @@ HOME_SCHEMA = {
     "@context": "https://schema.org",
     "@type": ["SportsOrganization", "SportsActivityLocation"],
     "@id": SITE + "/#organization",
-    "name": "Dwarf-Giraffe Athletic League",
+    "name": "Dwarf Giraffe Athletic League",
     "alternateName": ["Dwarf Giraffe Athletic League", "DG Athletic League", "DG Sports"],
     "url": SITE + "/", "logo": SITE + "/img/dg-logo.png", "image": SITE + "/img/dg-logo.png",
     "description": "Youth baseball, basketball and girls volleyball in Whitestone, Queens since 1955.",
@@ -258,6 +258,9 @@ window.addEventListener('hashchange', () => {
         f'<a href="{slug}.html" style="color:inherit">{name}</a>' for slug, name, _ in SPORTS) + "</span>")
     s = s.replace('<span>149-50 15th Road, Whitestone, NY 11357 · 718-746-1539 · dgsportsinfo@gmail.com</span>',
                   '<span>149-50 15th Road, Whitestone, NY 11357 · 718-746-1539 · dgsportsinfo@gmail.com</span>\n      ' + foot_links)
+    # House style: no hyphen in the league name; stat card uses DG navy
+    s = s.replace("Dwarf-Giraffe", "Dwarf Giraffe")
+    s = s.replace(".stat-card{background:var(--ink);", ".stat-card{background:#001958;")
     open(os.path.join(ROOT, HOME), "w", encoding="utf-8").write(s)
     return s
 
@@ -395,7 +398,7 @@ def header(reg_url):
     nav = "\n        ".join(f'<a href="{u}">{n}</a>' for n, u in NAV)
     return f"""<header class="site-header sticky">
     <div class="wrap">
-      <a href="{HOME}" class="logo-link"><img src="img/dg-logo.png" alt="Dwarf-Giraffe Athletic League logo" width="44" height="44"><span class="logo-name">Dwarf-Giraffe</span></a>
+      <a href="{HOME}" class="logo-link"><img src="img/dg-logo.png" alt="Dwarf Giraffe Athletic League logo" width="44" height="44"><span class="logo-name">Dwarf Giraffe</span></a>
       <nav class="main-nav">
         {nav}
         <button class="nav-close-btn" onclick="this.parentNode.classList.remove('open');document.body.style.overflow=''" aria-label="Close menu">✕</button>
@@ -410,7 +413,7 @@ def footer():
     sports = " · ".join(f'<a href="{s}.html" style="color:inherit">{n}</a>' for s, n, _ in SPORTS)
     return f"""<footer class="site-footer">
     <div class="wrap">
-      <div class="footer-brand"><a href="{HOME}" style="display:flex;align-items:center;gap:.6rem;color:inherit;text-decoration:none"><img class="footer-logo-img" src="img/dg-logo.png" alt="Dwarf-Giraffe Athletic League logo"><span class="footer-name">Dwarf-Giraffe Athletic League</span></a></div>
+      <div class="footer-brand"><a href="{HOME}" style="display:flex;align-items:center;gap:.6rem;color:inherit;text-decoration:none"><img class="footer-logo-img" src="img/dg-logo.png" alt="Dwarf Giraffe Athletic League logo"><span class="footer-name">Dwarf Giraffe Athletic League</span></a></div>
       <span>149-50 15th Road, Whitestone, NY 11357 · {PHONE} · {EMAIL}</span>
       <span class="footer-sports">{sports}</span>
     </div>
@@ -441,7 +444,7 @@ def contact_and_others(slug):
 <a class="ccard" href="mailto:{se}"><span class="cico">✉️</span><span><small>Email our {sport_word} team</small><b>{se}</b></span></a>
 <a class="ccard" href="tel:7187461539"><span class="cico">📞</span><span><small>Call us</small><b>{PHONE}</b></span></a>
 <a class="ccard" href="mailto:{EMAIL}"><span class="cico">📧</span><span><small>Anything else</small><b>{EMAIL}</b></span></a>
-<a class="ccard" href="https://www.google.com/maps/search/?api=1&amp;query=149-50+15th+Road,+Whitestone,+NY+11357" target="_blank" rel="noopener"><span class="cico">📍</span><span><small>Dwarf-Giraffe Athletic League</small><b>149-50 15th Road<br>Whitestone, NY 11357</b></span></a>
+<a class="ccard" href="https://www.google.com/maps/search/?api=1&amp;query=149-50+15th+Road,+Whitestone,+NY+11357" target="_blank" rel="noopener"><span class="cico">📍</span><span><small>Dwarf Giraffe Athletic League</small><b>149-50 15th Road<br>Whitestone, NY 11357</b></span></a>
 </div>
 <p><a class="cta alt" href="{HOME}#contact">Send us a message</a></p>
 <h2>Other DG sports</h2>
@@ -451,9 +454,9 @@ def contact_and_others(slug):
 
 
 def program_schema(slug, name, sport, desc, amin, amax, extra=None):
-    d = {"@type": "SportsOrganization", "@id": f"{SITE}/{slug}.html#program", "name": f"Dwarf-Giraffe {name}",
+    d = {"@type": "SportsOrganization", "@id": f"{SITE}/{slug}.html#program", "name": f"Dwarf Giraffe {name}",
          "sport": sport, "description": desc, "url": f"{SITE}/{slug}.html",
-         "parentOrganization": {"@id": SITE + "/#organization", "name": "Dwarf-Giraffe Athletic League"},
+         "parentOrganization": {"@id": SITE + "/#organization", "name": "Dwarf Giraffe Athletic League"},
          "address": ADDR, "telephone": PHONE, "email": SPORT_EMAIL[slug], "areaServed": AREAS,
          "audience": {"@type": "PeopleAudience", "suggestedMinAge": amin, "suggestedMaxAge": amax}}
     if extra:
@@ -467,7 +470,7 @@ def crumbs_schema(slug, name):
         {"@type": "ListItem", "position": 2, "name": name, "item": f"{SITE}/{slug}.html"}]}
 
 
-GYM = {"@type": "SportsActivityLocation", "name": "Dwarf-Giraffe gym (former Rialto Theater)", "address": ADDR}
+GYM = {"@type": "SportsActivityLocation", "name": "Dwarf Giraffe gym (former Rialto Theater)", "address": ADDR}
 
 PAGES = []
 
@@ -496,17 +499,17 @@ bb_faq = [("What ages can play DG basketball?",
            f'Winter registration is closed. Spring registration dates are coming soon and registration will be online through SportsEngine. Call {PHONE} or email <a href="mailto:basketball@dwarfgiraffe.com">basketball@dwarfgiraffe.com</a> with questions.')]
 PAGES.append(dict(
     slug="basketball", name="Basketball", reg=HOME + "#sports",
-    title="Youth Basketball in Whitestone, Queens | Dwarf-Giraffe",
+    title="Youth Basketball in Whitestone, Queens | Dwarf Giraffe",
     desc="Boys and girls basketball for ages 4–17 in Whitestone, Queens, played in our own gym. Fall/winter and spring seasons. See divisions, fees and how to register.",
-    img=("img/sports/youth-basketball-whitestone-queens.webp", "Kids playing youth basketball in the Dwarf-Giraffe gym in Whitestone, Queens"),
+    img=("img/sports/youth-basketball-whitestone-queens.webp", "Kids playing youth basketball in the Dwarf Giraffe gym in Whitestone, Queens"),
     body=f"""
 <span class="kick">Youth basketball · Whitestone, Queens</span>
 <h1>Youth Basketball in Whitestone, Queens</h1>
-<p class="lead">Boys and girls basketball for kids ages 4–17, played in-house at our own gym on 15th Road. Run by the Dwarf-Giraffe Athletic League, a Whitestone tradition since 1955.</p>
+<p class="lead">Boys and girls basketball for kids ages 4–17, played in-house at our own gym on 15th Road. Run by the Dwarf Giraffe Athletic League, a Whitestone tradition since 1955.</p>
 <p class="note" id="sport-notice"><b>Winter basketball registration is closed.</b> The season is underway. Spring registration dates are coming soon, so follow us on <a href="https://www.facebook.com/dwarfgiraffe/">Facebook</a> to hear first.</p>
 <p><a class="cta reg-btn" href="#register">Registration coming soon</a><a class="cta alt" href="#divisions">Divisions &amp; fees</a><a class="cta alt" href="{HOME}#standings">Schedule &amp; standings</a></p>
-<img class="hero-img" src="img/sports/youth-basketball-whitestone-queens.webp" alt="Kids playing youth basketball in the Dwarf-Giraffe gym in Whitestone, Queens" width="800" height="600">
-<h2>Basketball at Dwarf-Giraffe</h2>
+<img class="hero-img" src="img/sports/youth-basketball-whitestone-queens.webp" alt="Kids playing youth basketball in the Dwarf Giraffe gym in Whitestone, Queens" width="800" height="600">
+<h2>Basketball at Dwarf Giraffe</h2>
 <p>DG has been the home of youth basketball in Whitestone for decades. In 1966 the league bought the old Rialto Theater on 15th Road and turned it into the gym we still play in today, so every game is on our own court. Families come from Whitestone, Beechhurst, Malba, College Point, Bayside and Flushing.</p>
 <p>Our main season runs through <b>fall and winter</b>, with a shorter <b>spring season</b> from April to June. The youngest players start in co-ed Instructional and Mites. From age 9 there are separate boys and girls divisions, all the way up to high school.</p>
 <h2 id="divisions">Fall &amp; winter divisions, days and fees</h2>
@@ -547,18 +550,18 @@ base_faq = [("What ages can play DG baseball?", "Kids ages 4 to 12, from T-Ball 
              f'In January/February. Call {PHONE} or email <a href="mailto:baseball@dwarfgiraffe.com">baseball@dwarfgiraffe.com</a> and we\'ll let you know.')]
 PAGES.append(dict(
     slug="baseball", name="Baseball", reg=HOME + "#sports",
-    title="Youth Baseball & T-Ball in Whitestone, NY | Dwarf-Giraffe",
+    title="Youth Baseball & T-Ball in Whitestone, NY | Dwarf Giraffe",
     desc="Youth baseball and T-Ball for ages 4–12 in Whitestone, Queens. Spring, summer and fall seasons. See divisions, fees, schedules and how to register.",
-    img=("img/sports/youth-baseball-whitestone-queens.webp", "Youth baseball players with the Dwarf-Giraffe Athletic League in Whitestone, Queens"),
+    img=("img/sports/youth-baseball-whitestone-queens.webp", "Youth baseball players with the Dwarf Giraffe Athletic League in Whitestone, Queens"),
     body=f"""
 <span class="kick">Youth baseball · Whitestone, Queens</span>
 <h1>Youth Baseball in Whitestone, Queens</h1>
 <p class="lead">Baseball and T-Ball for kids ages 4–12, from T-Ball to Majors. Spring, summer and fall seasons. Fundamentals first, fun always.</p>
 <p class="note" id="sport-notice"><b>Spring 2027 registration opens in January/February.</b> Check back soon, or follow us on <a href="https://www.facebook.com/dwarfgiraffe/">Facebook</a> to hear the moment it opens.</p>
 <p><a class="cta reg-btn" href="#register">Registration coming soon</a><a class="cta alt" href="#divisions">Divisions &amp; fees</a><a class="cta alt" href="{HOME}#standings">Schedule &amp; standings</a></p>
-<img class="hero-img" src="img/sports/youth-baseball-whitestone-queens.webp" alt="Youth baseball players with the Dwarf-Giraffe Athletic League in Whitestone, Queens" width="800" height="600">
-<h2>Baseball at Dwarf-Giraffe</h2>
-<p>Dwarf-Giraffe started in 1955 when a group of young men who played softball together set up a club for Whitestone kids. Baseball has been at the heart of the league ever since. Today we offer baseball in the spring, summer and fall for kids from Whitestone and nearby neighborhoods like Beechhurst, Malba, College Point, Bayside and Flushing.</p>
+<img class="hero-img" src="img/sports/youth-baseball-whitestone-queens.webp" alt="Youth baseball players with the Dwarf Giraffe Athletic League in Whitestone, Queens" width="800" height="600">
+<h2>Baseball at Dwarf Giraffe</h2>
+<p>Dwarf Giraffe started in 1955 when a group of young men who played softball together set up a club for Whitestone kids. Baseball has been at the heart of the league ever since. Today we offer baseball in the spring, summer and fall for kids from Whitestone and nearby neighborhoods like Beechhurst, Malba, College Point, Bayside and Flushing.</p>
 <p>Our youngest players start in <b>T-Ball</b>, learning to hit, throw and catch. Kids move up through Mini Mites and Mites into <b>Minors</b> and <b>Majors</b>, where the game gets more competitive.</p>
 <h2 id="divisions">Spring season (mid-April – end of June)</h2>
 {table(["Division", "Ages", "Schedule", "Fee"], spring)}
@@ -591,18 +594,18 @@ vb_faq = [("What ages can play DG girls volleyball?",
            'Yes. Volleyball games are streamed live on our <a href="https://www.youtube.com/@dgsports2698">YouTube channel</a>.')]
 PAGES.append(dict(
     slug="girls-volleyball", name="Girls Volleyball", reg=VB_REG,
-    title="Girls Volleyball in Whitestone, Queens | Dwarf-Giraffe",
+    title="Girls Volleyball in Whitestone, Queens | Dwarf Giraffe",
     desc="Girls volleyball for ages 11–18 in Whitestone, Queens. Minors, Majors and High School divisions, Sunday games in the DG gym. 2027 season starts Jan 10.",
-    img=("img/sports/girls-volleyball-whitestone-queens.webp", "Dwarf-Giraffe girls volleyball team with trophies in the DG gym, Whitestone, Queens"),
+    img=("img/sports/girls-volleyball-whitestone-queens.webp", "Dwarf Giraffe girls volleyball team with trophies in the DG gym, Whitestone, Queens"),
     body=f"""
 <span class="kick">Girls volleyball · Whitestone, Queens</span>
 <h1>Girls Volleyball in Whitestone, Queens</h1>
 <p class="lead">Girls volleyball for ages 11–18 with Minors, Majors and High School divisions. Every game is on a Sunday in the DG gym, and the 2027 season starts January 10.</p>
 <p class="note" id="sport-notice"><b>Registration is open.</b> The 2027 season starts Sunday, January 10. Sign up through SportsEngine.</p>
 <p><a class="cta reg-btn" href="{VB_REG}">Register now</a><a class="cta alt" href="#divisions">Divisions &amp; times</a><a class="cta alt" href="{HOME}#standings">Schedule &amp; standings</a></p>
-<img class="hero-img" src="img/sports/girls-volleyball-whitestone-queens.webp" alt="Dwarf-Giraffe girls volleyball team with trophies in the DG gym, Whitestone, Queens" width="516" height="387">
-<h2>Girls Volleyball at Dwarf-Giraffe</h2>
-<p>Dwarf-Giraffe has run youth sports in Whitestone, Queens for over 70 years. Girls joined the league in the 1990s, and girls volleyball gives middle school and high school girls a place to learn the game, build skills and confidence, and play with friends from the neighborhood.</p>
+<img class="hero-img" src="img/sports/girls-volleyball-whitestone-queens.webp" alt="Dwarf Giraffe girls volleyball team with trophies in the DG gym, Whitestone, Queens" width="516" height="387">
+<h2>Girls Volleyball at Dwarf Giraffe</h2>
+<p>Dwarf Giraffe has run youth sports in Whitestone, Queens for over 70 years. Girls joined the league in the 1990s, and girls volleyball gives middle school and high school girls a place to learn the game, build skills and confidence, and play with friends from the neighborhood.</p>
 <p>Girls are grouped by age into <b>Minors</b>, <b>Majors</b> and <b>High School</b>. All games are on Sundays in our own gym on 15th Road.</p>
 <h2 id="divisions">2027 season: divisions, times &amp; fee</h2>
 <p>Starts <b>Sunday, January 10, 2027</b> · Sunday games</p>
@@ -618,11 +621,11 @@ PAGES.append(dict(
     schema=[program_schema("girls-volleyball", "Girls Volleyball", "Volleyball",
                            "Girls volleyball for ages 11–18 in Whitestone, Queens. Minors, Majors and High School divisions.", 11, 18,
                            {"location": GYM}),
-            {"@type": "SportsEvent", "name": "Dwarf-Giraffe Girls Volleyball 2027 Season",
+            {"@type": "SportsEvent", "name": "Dwarf Giraffe Girls Volleyball 2027 Season",
              "description": "Girls volleyball for ages 11–18 in Whitestone, Queens. Sunday games in the DG gym.",
              "startDate": "2027-01-10", "eventStatus": "https://schema.org/EventScheduled",
              "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode", "sport": "Volleyball",
-             "location": GYM, "organizer": {"@id": SITE + "/#organization", "name": "Dwarf-Giraffe Athletic League", "url": SITE + "/"},
+             "location": GYM, "organizer": {"@id": SITE + "/#organization", "name": "Dwarf Giraffe Athletic League", "url": SITE + "/"},
              "image": SITE + "/img/sports/girls-volleyball-whitestone-queens.webp",
              },
             crumbs_schema("girls-volleyball", "Girls Volleyball")]))
@@ -665,6 +668,7 @@ def build_sport_page(p, css):
 </body>
 </html>
 """
+    page = page.replace("Dwarf-Giraffe", "Dwarf Giraffe")
     open(os.path.join(ROOT, p["slug"] + ".html"), "w", encoding="utf-8").write(page)
 
 
