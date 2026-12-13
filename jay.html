@@ -230,13 +230,13 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
 
 /* ---- BOARD ---- */
 .board-section{margin-bottom:2.5rem}
-.board-section-title{font-weight:700;font-size:1.5rem;margin-bottom:1rem;color:var(--primary)}
+.board-section-title{font-weight:700;font-size:1.4rem;margin-bottom:.85rem;color:var(--primary)}
 .board-grid{display:grid;gap:.65rem}
 @media(min-width:580px){.board-grid{grid-template-columns:repeat(2,1fr)}}
 @media(min-width:860px){.board-grid{grid-template-columns:repeat(3,1fr)}}
-.board-card{background:var(--card);border:1.5px solid var(--primary);border-bottom:4px solid var(--board-accent,#FFD60A);border-radius:.75rem;padding:.85rem 1rem;display:flex;flex-direction:column;gap:.35rem}
-.board-card-role{font-size:.7rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--primary)}
-.board-card-name{font-weight:700;font-size:.92rem;color:var(--primary)}
+.board-card{background:var(--card);border:1px solid var(--border);border-left:3px solid var(--brand);border-radius:.5rem;padding:.8rem 1rem;display:flex;flex-direction:column;gap:.3rem}
+.board-card-role{font-size:.68rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.board-card-name{font-weight:700;font-size:.9rem}
 .board-card-open{font-style:italic;color:var(--muted);font-weight:400}
 
 /* ---- EVENTS / PHOTOS ---- */
@@ -1649,14 +1649,13 @@ function renderEvents() {
 function renderBoard() {
   const el = document.getElementById('board-grid');
   const cats = ['Officers','Commissioners','Coordinators & Directors'];
-  const accents = {'Officers':'#FFD60A','Commissioners':'#F97316','Coordinators & Directors':'#22C55E'};
   el.innerHTML = cats.map(cat => {
     const members = DGData.board.filter(m => (m.cat || 'Officers') === cat);
     if (!members.length) return '';
     return `<div class="board-section">
       <h3 class="board-section-title">${escHtml(cat)}</h3>
       <div class="board-grid">${members.map(m => `
-        <div class="board-card" style="--board-accent:${accents[cat]}">
+        <div class="board-card">
           <div class="board-card-role">${escHtml(m.role)}</div>
           <div class="board-card-name ${m.name ? '' : 'board-card-open'}">${m.name ? escHtml(m.name) : 'Open position'}</div>
         </div>`).join('')}
