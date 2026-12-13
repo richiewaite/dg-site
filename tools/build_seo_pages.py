@@ -312,10 +312,73 @@ window.addEventListener('hashchange', () => {
     tail = re.sub(r"<h1( class=\"font-display\"[^>]*)>(.*?)</h1>", r"<h2\1>\2</h2>", tail, flags=re.S)
     s = head + sep + tail
     s = s.replace(".inner-hero h1{", ".inner-hero h1,.inner-hero h2.font-display{", 1)
+    s = lean_home(s)
     # House style: no hyphen in the league name; stat card uses DG navy
     s = s.replace("Dwarf-Giraffe", "Dwarf Giraffe")
     s = s.replace(".stat-card{background:var(--ink);", ".stat-card{background:#001958;")
     open(os.path.join(ROOT, HOME), "w", encoding="utf-8").write(s)
+    return s
+
+
+HOME_EVENTS_JS = r"""
+// --- HOME: next 1-2 events (same list as Admin > Events; dates are free text like "October 31" or "May") ---
+const MONTHS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+function renderHomeEvents() {
+  const box = document.getElementById('home-events'), list = document.getElementById('home-events-list');
+  if (!box || !list) return;
+  const now = new Date(), cm = now.getMonth(), cd = now.getDate();
+  const ranked = (DGData.events || []).map(e => {
+    const m = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?:\s+(\d{1,2}))?/i.exec(e.date || '');
+    if (!m) return null;
+    const mi = MONTHS.indexOf(m[1].toLowerCase()), day = m[2] ? +m[2] : 0;
+    let ahead = (mi - cm + 12) % 12;
+    if (ahead === 0 && day && day < cd) ahead = 12;   // earlier this month: next year
+    return {e, key: ahead * 40 + day};
+  }).filter(Boolean).sort((a, b) => a.key - b.key).slice(0, 2);
+  if (!ranked.length) { box.style.display = 'none'; return; }
+  box.style.display = '';
+  list.innerHTML = ranked.map(({e}) => `
+    <div class="event-item">
+      <div class="event-dot"></div>
+      <div class="event-info">
+        <div class="event-name">${escHtml(e.name)}</div>
+        <div class="event-date">${escHtml(e.date)}${e.description ? ' — ' + escHtml(e.description) : ''}</div>
+      </div>
+    </div>`).join('');
+}
+"""
+
+
+def lean_home(s):
+    """Home page links out to the standalone pages instead of repeating them."""
+    # Sponsors: keep the ticker, drop the full sponsor grid, link to sponsors.html under the ticker.
+    a = s.index('<section class="section sponsors-section" id="sponsors-home">')
+    b = s.index("</section>", a) + len("</section>")
+    s = s[:a] + s[b:]
+    tk = '<div class="ticker-track" id="sponsor-ticker"></div></div></div>'
+    assert tk in s
+    s = s.replace(tk, tk + '\n  <div class="wrap" style="text-align:right;padding-top:.5rem">'
+                  '<a href="sponsors.html" style="font-size:.85rem;font-weight:700;color:var(--primary)">See all sponsors →</a></div>', 1)
+
+    # About: one sentence + links to about.html and board.html. Keep the 50+ years stat card.
+    a = s.index('<div class="about-text">')
+    b = s.index("Our history &amp; building →</a>", a) + len("Our history &amp; building →</a>")
+    s = s[:a] + ('<div class="about-text">\n          <p>Run by Whitestone neighbors, the Dwarf Giraffe Athletic League teaches good sportsmanship through organized sports, for every age and skill level.</p>\n        </div>\n'
+                 '        <div style="display:flex;gap:1.5rem;flex-wrap:wrap">'
+                 '<a href="about.html" class="link-arrow">Our full story →</a>'
+                 '<a href="board.html" class="link-arrow">Meet our board →</a></div>') + s[b:]
+
+    # Events: next 1-2 upcoming (from the admin Events list), then a link to events.html.
+    old = '  <section class="section">\n    <div class="wrap">\n      <div class="contact-cta">'
+    assert old in s
+    s = s.replace(old, '  <section class="section" id="home-events" style="display:none">\n    <div class="wrap">\n'
+                  '      <h2 class="section-title font-display">Coming <span class="accent">up</span></h2>\n'
+                  '      <div class="event-list" id="home-events-list" style="margin-top:1.25rem"></div>\n'
+                  '      <a href="events.html" class="link-arrow">See all events →</a>\n'
+                  '    </div>\n  </section>\n\n' + old, 1)
+    old = "function renderEvents() {\n"
+    assert old in s
+    s = s.replace(old, HOME_EVENTS_JS + old + "  renderHomeEvents();\n", 1)
     return s
 
 
