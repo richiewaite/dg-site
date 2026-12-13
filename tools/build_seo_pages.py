@@ -55,6 +55,32 @@ HOME_DESC = ("Youth baseball, basketball and girls volleyball in Whitestone, Que
 
 GEO = {"@type": "GeoCoordinates", "latitude": 40.786321, "longitude": -73.814400}
 
+REG_POPUP_JS = r"""
+// --- REGISTRATION POP-UP (driven by Admin > Sport Pages) ---
+const REG_POPUP_SPORTS = [
+  {slug:'girls-volleyball', name:'Girls Volleyball', icon:'🏐', reg:'open', url:'https://dwarfgiraffeathleticleague.sportngin.com/register/form/043108694', msg:''},
+  {slug:'basketball', name:'Basketball', icon:'🏀', reg:'closed', url:'https://dwarfgiraffeathleticleague.sportngin.com/register/form/079996407', msg:'winter is closed. Spring dates coming soon.'},
+  {slug:'baseball', name:'Baseball', icon:'⚾', reg:'closed', url:'', msg:'registration opens in January/February.'}
+];
+function renderRegPopup(n) {
+  const box = document.getElementById('reg-sports'); if (!box) return;
+  const pillCss = 'display:flex;align-items:center;gap:.6rem;text-align:left;border:1px solid var(--border);background:var(--card);border-radius:9999px;padding:.55rem 1rem;font-size:.82rem;color:var(--fg);margin-bottom:.5rem';
+  const btnCss = 'display:block;background:var(--brand);color:var(--ink);font-weight:700;padding:.9rem 1.5rem;border-radius:9999px;text-align:center;margin-bottom:.5rem;font-size:.9rem;text-decoration:none';
+  let buttons = '', pills = '';
+  REG_POPUP_SPORTS.forEach(d => {
+    const x = (n && n[d.slug]) || {};
+    const reg = x.reg || d.reg, url = x.regUrl || d.url;
+    if (reg === 'open' && /^https?:\/\//i.test(url)) buttons += `<a href="${escHtml(url)}" target="_blank" rel="noopener noreferrer" style="${btnCss}">Register for ${d.name} →</a>`;
+    else pills += `<div style="${pillCss}"><span style="font-size:1.1rem">${d.icon}</span><span><b>${d.name}:</b> ${escHtml(x.popupText || d.msg || 'registration is not open right now.')}</span></div>`;
+  });
+  box.innerHTML = buttons + (pills ? `<div style="margin:0 0 1rem">${pills}</div>` : '');
+}
+async function loadRegPopup() {
+  try { const r = await fetch('sport-notices.php?_=' + Date.now()); if (r.ok) renderRegPopup(await r.json()); } catch (e) {}
+}
+loadRegPopup();
+"""
+
 HOME_SCHEMA = {
     "@context": "https://schema.org",
     "@type": ["SportsOrganization", "SportsActivityLocation"],
@@ -122,7 +148,10 @@ function renderSports() {
             f'<div style="{pill}"><span style="font-size:1.1rem">🏀</span><span><b>Basketball:</b> winter is closed. Spring dates coming soon.</span></div>'
             f'<div style="{pill}"><span style="font-size:1.1rem">⚾</span><span><b>Baseball:</b> registration opens in January/February.</span></div>'
             '</div>')
-    s = s.replace(vb.group(0), vb.group(0).replace("margin-bottom:.75rem", "margin-bottom:.5rem") + "\n    " + soon, 1)
+    s = s.replace(vb.group(0), '<div id="reg-sports">' + vb.group(0).replace("margin-bottom:.75rem", "margin-bottom:.5rem") + "\n    " + soon + '</div>', 1)
+    # Make the pop-up follow the admin (Sport Pages tab): open -> yellow button, otherwise a status pill.
+    s = s.replace("// --- REGISTRATION MODAL ---", REG_POPUP_JS + "\n// --- REGISTRATION MODAL ---", 1)
+    assert "loadRegPopup" in s
 
     # Red "Watch Us Live" YouTube bar: duplicated by the YouTube button in the hero.
     a = s.index("<!-- YOUTUBE SECTION -->")
@@ -182,6 +211,7 @@ async function loadSportPagesAdmin() {
             <option value="closed" ${x.reg === 'closed' ? 'selected' : ''}>Not open: button says "Registration coming soon" and goes to How to register</option>
           </select></div>
         <div class="form-group"><label>Registration link (the SportsEngine form), used when Open</label><input id="sn-${slug}-regurl" value="${escHtml(x.regUrl || '')}" placeholder="https://dwarfgiraffeathleticleague.sportngin.com/register/form/..." style="${box}"></div>
+        <div class="form-group"><label>Home page pop-up line when NOT open (optional)</label><input id="sn-${slug}-popuptext" value="${escHtml(x.popupText || '')}" maxlength="120" placeholder="e.g. registration opens in January/February." style="${box}"></div>
       </div>
     </div>`;
   }).join('');
@@ -198,7 +228,7 @@ async function saveSportNotices() {
   const data = {};
   SPORT_PAGE_LIST.forEach(([slug]) => {
     const v = id => document.getElementById('sn-' + slug + '-' + id);
-    data[slug] = {title: v('title').value, text: v('text').value, linkLabel: v('linklabel').value, link: v('link').value, hidden: v('hidden').checked, reg: v('reg').value, regUrl: v('regurl').value};
+    data[slug] = {title: v('title').value, text: v('text').value, linkLabel: v('linklabel').value, link: v('link').value, hidden: v('hidden').checked, reg: v('reg').value, regUrl: v('regurl').value, popupText: v('popuptext').value};
   });
   const form = new FormData();
   form.append('data', JSON.stringify(data));

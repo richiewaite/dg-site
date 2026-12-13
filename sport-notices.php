@@ -48,6 +48,7 @@ foreach (NOTICE_SPORTS as $slug) {
         'hidden'    => !empty($n['hidden']),
         'reg'       => in_array($n['reg'] ?? '', ['open', 'closed'], true) ? $n['reg'] : '',
         'regUrl'    => '',
+        'popupText' => dg_clean_text($n['popupText'] ?? '', 120),
     ];
     $reg = trim((string)($n['regUrl'] ?? ''));
     if ($reg !== '') {
@@ -56,7 +57,7 @@ foreach (NOTICE_SPORTS as $slug) {
         $item['regUrl'] = substr($reg, 0, 500);
     }
     if ($item['reg'] === 'open' && $item['regUrl'] === '') fail('Add the registration link for ' . $slug . ' (needed when registration is Open)');
-    if ($item['title'] === '' && $item['text'] === '' && !$item['hidden'] && $item['reg'] === '') continue;
+    if ($item['title'] === '' && $item['text'] === '' && !$item['hidden'] && $item['reg'] === '' && $item['popupText'] === '') continue;
     $clean[$slug] = $item;
 }
 
