@@ -104,12 +104,12 @@ function renderSports() {
     s = s[:i] + card_fn + s[j:]
 
     # Registration pop-up: jay.html only has a hardcoded "Register for Girls Volleyball" button.
-    # Winter basketball registration is open too, so offer one button per open sport.
+    # Volleyball is the only open registration; say when the others open.
     vb = re.search(r'<a href="' + re.escape(VB_REG) + r'"[^>]*>Register for Girls Volleyball →</a>', s)
     assert vb
-    bb = vb.group(0).replace(VB_REG, BB_REG).replace("Girls Volleyball", "Basketball")
-    soon = ('<p style="color:var(--muted);font-size:.8rem;margin:-.1rem 0 .9rem">Baseball registration opens in January/February.</p>')
-    s = s.replace(vb.group(0), bb + "\n    " + vb.group(0).replace("margin-bottom:.75rem", "margin-bottom:.5rem") + "\n    " + soon, 1)
+    soon = ('<p style="color:var(--muted);font-size:.8rem;margin:-.1rem 0 .9rem">Winter basketball registration is closed. '
+            'Spring basketball dates are coming soon, and baseball registration opens in January/February.</p>')
+    s = s.replace(vb.group(0), vb.group(0).replace("margin-bottom:.75rem", "margin-bottom:.5rem") + "\n    " + soon, 1)
 
     # Plain HTML links under the sports grid, so search engines see them without running JS.
     links = " · ".join(f'<a href="{slug}.html" style="color:var(--primary);font-weight:700">{icon} Youth {name.lower()} in Whitestone</a>'
@@ -259,9 +259,9 @@ bb_faq = [("What ages can play DG basketball?",
           ("Can I watch games online?",
            'Yes. Many basketball games are streamed live on our <a href="https://www.youtube.com/@dgsports2698">YouTube channel</a>.'),
           ("How do I register?",
-           f'Online through <a href="{BB_REG}">SportsEngine</a>. Pick the division that matches your child\'s age.')]
+           f'Winter registration is closed. Spring registration dates are coming soon and registration will be online through SportsEngine. Call {PHONE} or email <a href="mailto:basketball@dwarfgiraffe.com">basketball@dwarfgiraffe.com</a> with questions.')]
 PAGES.append(dict(
-    slug="basketball", name="Basketball", reg=BB_REG,
+    slug="basketball", name="Basketball", reg=HOME + "#sports",
     title="Youth Basketball in Whitestone, Queens | Dwarf-Giraffe",
     desc="Boys and girls basketball for ages 4–17 in Whitestone, Queens, played in our own gym. Fall/winter and spring seasons. See divisions, fees and how to register.",
     img=("img/sports/youth-basketball-whitestone-queens.webp", "Kids playing youth basketball in the Dwarf-Giraffe gym in Whitestone, Queens"),
@@ -269,7 +269,8 @@ PAGES.append(dict(
 <span class="kick">Youth basketball · Whitestone, Queens</span>
 <h1>Youth Basketball in Whitestone, Queens</h1>
 <p class="lead">Boys and girls basketball for kids ages 4–17, played in-house at our own gym on 15th Road. Run by the Dwarf-Giraffe Athletic League, a Whitestone tradition since 1955.</p>
-<p><a class="cta" href="{BB_REG}">Register for basketball</a><a class="cta alt" href="#divisions">Divisions &amp; fees</a><a class="cta alt" href="{HOME}#standings">Schedule &amp; standings</a></p>
+<p class="note"><b>Winter basketball registration is closed.</b> The season is underway. Spring registration dates are coming soon, so follow us on <a href="https://www.facebook.com/dwarfgiraffe/">Facebook</a> to hear first.</p>
+<p><a class="cta" href="#divisions">Divisions &amp; fees</a><a class="cta alt" href="{HOME}#standings">Schedule &amp; standings</a></p>
 <img class="hero-img" src="img/sports/youth-basketball-whitestone-queens.webp" alt="Kids playing youth basketball in the Dwarf-Giraffe gym in Whitestone, Queens" width="800" height="600">
 <h2>Basketball at Dwarf-Giraffe</h2>
 <p>DG has been the home of youth basketball in Whitestone for decades. In 1966 the league bought the old Rialto Theater on 15th Road and turned it into the gym we still play in today, so every game is on our own court. Families come from Whitestone, Beechhurst, Malba, College Point, Bayside and Flushing.</p>
@@ -277,14 +278,13 @@ PAGES.append(dict(
 <h2 id="divisions">Fall &amp; winter divisions, days and fees</h2>
 {table(["Division", "Ages", "Born", "Plays", "Fee"], bb_rows)}
 <p style="font-size:.85rem;color:var(--muted)">Ages as of 12/31/2026.</p>
-<p><a class="cta" href="{BB_REG}">Register for basketball</a></p>
 <h2>Spring season</h2>
 <p>April – June · <b>$150</b> for every division.</p>
 {table(["Division", "Ages"], [("Mites (co-ed)", "7–8"), ("Bantam", "9–10"), ("Minors", "11–12"), ("Majors", "13–14"), ("High School", "15–17")])}
 <p class="note"><b>Spring registration:</b> dates coming soon. Follow us on <a href="https://www.facebook.com/dwarfgiraffe/">Facebook</a> to hear first.</p>
 <h2>How to register</h2>
 <h3>1. Pick a division</h3><p>Use your child's age as of 12/31/2026 and the tables above.</p>
-<h3>2. Sign up online</h3><p>Registration is through <a href="{BB_REG}">SportsEngine</a>.</p>
+<h3>2. Sign up online</h3><p>Winter registration is closed. Spring registration will be online through SportsEngine once it opens.</p>
 <h3>3. Get your team</h3><p>Your coach reaches out with the team schedule before the season starts. Check <a href="{HOME}#standings">schedules &amp; standings</a> during the season.</p>
 <h2>Basketball FAQ</h2>
 {faq(bb_faq)}
