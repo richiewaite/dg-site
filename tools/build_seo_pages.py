@@ -112,8 +112,12 @@ function renderSports() {
     # Volleyball is the only open registration; say when the others open.
     vb = re.search(r'<a href="' + re.escape(VB_REG) + r'"[^>]*>Register for Girls Volleyball →</a>', s)
     assert vb
-    soon = ('<p style="color:var(--muted);font-size:.8rem;margin:-.1rem 0 .9rem">Winter basketball registration is closed. '
-            'Spring basketball dates are coming soon, and baseball registration opens in January/February.</p>')
+    pill = ('display:flex;align-items:center;gap:.6rem;text-align:left;border:1px solid var(--border);background:var(--card);'
+            'border-radius:9999px;padding:.55rem 1rem;font-size:.82rem;color:var(--fg);margin-bottom:.5rem')
+    soon = ('<div style="margin:0 0 1rem">'
+            f'<div style="{pill}"><span style="font-size:1.1rem">🏀</span><span><b>Basketball:</b> winter is closed. Spring dates coming soon.</span></div>'
+            f'<div style="{pill}"><span style="font-size:1.1rem">⚾</span><span><b>Baseball:</b> registration opens in January/February.</span></div>'
+            '</div>')
     s = s.replace(vb.group(0), vb.group(0).replace("margin-bottom:.75rem", "margin-bottom:.5rem") + "\n    " + soon, 1)
 
     # Red "Watch Us Live" YouTube bar: duplicated by the YouTube button in the hero.
