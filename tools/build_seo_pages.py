@@ -228,7 +228,6 @@ def contact_and_others(slug):
 <h2>Other DG sports</h2>
 <div class="others">
 {others}
-<a href="{HOME}#sports">All DG sports →</a>
 </div>"""
 
 
