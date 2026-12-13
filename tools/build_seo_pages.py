@@ -234,6 +234,16 @@ window.addEventListener('hashchange', () => {
     assert old in s
     s = s.replace(old, "const h = location.hash.replace('#','');\nif(!routeStandingsHash(h) && PAGES.includes(h)) navigate(h);", 1)
 
+    # Hero sport badges: go to each sport's own page (they used to open the standings tabs).
+    for key, page, label in [("baseball", "baseball.html", "Baseball"), ("basketball", "basketball.html", "Basketball"),
+                             ("volleyball", "girls-volleyball.html", "Girls Volleyball")]:
+        old_re = re.compile(r'<a class="(sport-badge s[a-z]+)" href="javascript:void\(0\)" onclick="navigateStandings\(\'' + key + r'\'\)" title="[^"]*"')
+        assert old_re.search(s), key
+        s = old_re.sub(lambda m: f'<a class="{m.group(1)}" href="{page}" title="{label} details and registration"', s, count=1)
+    assert s.count("Schedule &amp; Standings</span></a>") >= 3
+    s = s.replace('<span style="font-size:.7em;opacity:.75">Schedule &amp; Standings</span></a>',
+                  '<span style="font-size:.7em;opacity:.75">Details</span></a>')
+
     # Plain HTML links under the sports grid, so search engines see them without running JS.
     links = " · ".join(f'<a href="{slug}.html" style="color:var(--primary);font-weight:700">{icon} Youth {name.lower()} in Whitestone</a>'
                        if name != "Girls Volleyball" else
