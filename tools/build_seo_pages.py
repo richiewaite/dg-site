@@ -387,6 +387,10 @@ def lean_home(s):
     # Founding year: 1955, to match the schema and the rest of the site.
     assert "since 1956</span></h2>" in s
     s = s.replace("since 1956</span></h2>", "since 1955</span></h2>", 1)
+    # 50th anniversary was 2005 (stat card + About history; about.html is built from this page).
+    for old, new in [("In 2006 the Dwarf", "In 2005 the Dwarf"), ("In <strong>2006</strong>, DG celebrated", "In <strong>2005</strong>, DG celebrated")]:
+        assert old in s, old
+        s = s.replace(old, new)
     return s
 
 
