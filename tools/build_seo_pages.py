@@ -382,6 +382,8 @@ def lean_home(s):
         old = f'<a href="javascript:void(0)" onclick="navigate(\'{view}\')">'
         assert s.count(old) >= 8, view
         s = s.replace(old, f'<a href="{page}">')
+    # Board joins the top nav, right after About.
+    s = s.replace('<a href="about.html">About</a>', '<a href="about.html">About</a>\n        <a href="board.html">Board</a>')
     # Founding year: 1955, to match the schema and the rest of the site.
     assert "since 1956</span></h2>" in s
     s = s.replace("since 1956</span></h2>", "since 1955</span></h2>", 1)
@@ -518,7 +520,7 @@ PAGE_CSS = """
 
 NAV = [("Home", HOME), ("Sports", HOME + "#sports"), ("Standings", HOME + "#standings"), ("Events", "events.html"),
        ("Photos", HOME + "#photos"), ("Promotions", HOME + "#promos"), ("Sponsors", "sponsors.html"),
-       ("About", "about.html"), ("Contact", HOME + "#contact")]
+       ("About", "about.html"), ("Board", "board.html"), ("Contact", HOME + "#contact")]
 
 
 def header(reg_url):
