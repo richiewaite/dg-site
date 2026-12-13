@@ -379,6 +379,14 @@ def lean_home(s):
     old = "function renderEvents() {\n"
     assert old in s
     s = s.replace(old, HOME_EVENTS_JS + old + "  renderHomeEvents();\n", 1)
+    # Top nav (every SPA view's header): Events, Sponsors and About go to the standalone pages.
+    for view, page in [("events", "events.html"), ("sponsors", "sponsors.html"), ("about", "about.html")]:
+        old = f'<a href="javascript:void(0)" onclick="navigate(\'{view}\')">'
+        assert s.count(old) >= 8, view
+        s = s.replace(old, f'<a href="{page}">')
+    # Founding year: 1955, to match the schema and the rest of the site.
+    assert "since 1956</span></h2>" in s
+    s = s.replace("since 1956</span></h2>", "since 1955</span></h2>", 1)
     return s
 
 
