@@ -539,6 +539,8 @@ base_faq = [("What ages can play DG baseball?", "Kids ages 4 to 12, from T-Ball 
             ("When are the baseball seasons?",
              "Spring runs mid-April to the end of June, summer from July to mid-August, and fall from mid-September to early November."),
             ("How much does baseball cost?", "The spring fee for each division is in the table above."),
+            ("Can I watch games online?",
+             'Not right now. Baseball games aren\'t streamed at the moment, but we may in the future. Check back, or follow us on <a href="https://www.facebook.com/dwarfgiraffe/">Facebook</a> and our <a href="https://www.youtube.com/@dgsports2698">YouTube channel</a> for news.'),
             ("Where are games played?",
              "DG baseball plays at several fields around Whitestone and northeast Queens. Your coach will tell you where each game is. [FIELD LIST COMING]"),
             ("When does spring registration open?",
