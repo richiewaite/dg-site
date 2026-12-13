@@ -452,7 +452,7 @@ PAGES.append(dict(
 <h1>Youth Basketball in Whitestone, Queens</h1>
 <p class="lead">Boys and girls basketball for kids ages 4–17, played in-house at our own gym on 15th Road. Run by the Dwarf-Giraffe Athletic League, a Whitestone tradition since 1955.</p>
 <p class="note" id="sport-notice"><b>Winter basketball registration is closed.</b> The season is underway. Spring registration dates are coming soon, so follow us on <a href="https://www.facebook.com/dwarfgiraffe/">Facebook</a> to hear first.</p>
-<p><a class="cta" href="#divisions">Divisions &amp; fees</a><a class="cta alt" href="{HOME}#standings">Schedule &amp; standings</a></p>
+<p><a class="cta" href="#register">How to register</a><a class="cta alt" href="#divisions">Divisions &amp; fees</a><a class="cta alt" href="{HOME}#standings">Schedule &amp; standings</a></p>
 <img class="hero-img" src="img/sports/youth-basketball-whitestone-queens.webp" alt="Kids playing youth basketball in the Dwarf-Giraffe gym in Whitestone, Queens" width="800" height="600">
 <h2>Basketball at Dwarf-Giraffe</h2>
 <p>DG has been the home of youth basketball in Whitestone for decades. In 1966 the league bought the old Rialto Theater on 15th Road and turned it into the gym we still play in today, so every game is on our own court. Families come from Whitestone, Beechhurst, Malba, College Point, Bayside and Flushing.</p>
@@ -464,7 +464,7 @@ PAGES.append(dict(
 <p>April – June</p>
 {table(["Division", "Ages", "Fee"], [("Mites (co-ed)", "7–8", bbfee("Spring", "Mites", "$150")), ("Bantam", "9–10", bbfee("Spring", "Bantam", "$150")), ("Minors", "11–12", bbfee("Spring", "Minors", "$150")), ("Majors", "13–14", bbfee("Spring", "Majors", "$150")), ("High School", "15–17", bbfee("Spring", "High School", "$150"))])}
 <p class="note"><b>Spring registration:</b> dates coming soon. Follow us on <a href="https://www.facebook.com/dwarfgiraffe/">Facebook</a> to hear first.</p>
-<h2>How to register</h2>
+<h2 id="register">How to register</h2>
 <h3>1. Pick a division</h3><p>Use your child's age as of 12/31/2026 and the tables above.</p>
 <h3>2. Sign up online</h3><p>Winter registration is closed. Spring registration will be online through SportsEngine once it opens.</p>
 <h3>3. Get your team</h3><p>Your coach reaches out with the team schedule before the season starts. Check <a href="{HOME}#standings">schedules &amp; standings</a> during the season.</p>
