@@ -1065,8 +1065,8 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
       </div>
 
       <div id="admin-sportpages-adm" class="admin-panel">
-        <h3 style="font-weight:700;margin-bottom:.5rem">Sport Pages: status box</h3>
-        <p style="font-size:.82rem;color:var(--muted);margin-bottom:.4rem">The yellow box at the top of each sport page (for example "Registration is closed"). Leave a page blank to show its standard message. Tick Hide to remove the box.</p>
+        <h3 style="font-weight:700;margin-bottom:.5rem">Sport Pages: status box and registration button</h3>
+        <p style="font-size:.82rem;color:var(--muted);margin-bottom:.4rem">The yellow box at the top of each sport page (for example "Registration is closed"). Leave a page blank to show its standard message. Tick Hide to remove the box. The registration button switches between &quot;Register now&quot; and &quot;Registration coming soon&quot; below.</p>
         <p style="font-size:.82rem;color:var(--muted);margin-bottom:1.25rem">Also editable for the sport pages: the banner photo (<b>Sport Tiles</b> tab), fees (<b>Prices</b> tab) and the schedule &amp; standings link (<b>Standings</b> tab).</p>
         <div id="sportpages-editor"></div>
         <button class="btn-add" onclick="saveSportNotices()" style="margin-top:1rem">Save Status Boxes</button>
@@ -2210,14 +2210,31 @@ async function loadSportPagesAdmin() {
         <div><label>Link address</label><input id="sn-${slug}-link" value="${escHtml(x.link || '')}" placeholder="https://" style="${box}"></div>
       </div>
       <label style="font-size:.85rem"><input type="checkbox" id="sn-${slug}-hidden" ${x.hidden ? 'checked' : ''}> Hide the box on this page</label>
+      <div style="border-top:1px solid var(--border);margin-top:.9rem;padding-top:.8rem">
+        <div class="form-group"><label>Registration button</label>
+          <select id="sn-${slug}-reg" onchange="regSelectChanged('${slug}')" style="${box}">
+            <option value="" ${!x.reg ? 'selected' : ''}>Standard (as the page was built)</option>
+            <option value="open" ${x.reg === 'open' ? 'selected' : ''}>Open: button says "Register now" and opens the sign-up form</option>
+            <option value="closed" ${x.reg === 'closed' ? 'selected' : ''}>Not open: button says "Registration coming soon" and goes to How to register</option>
+          </select></div>
+        <div class="form-group"><label>Registration link (the SportsEngine form), used when Open</label><input id="sn-${slug}-regurl" value="${escHtml(x.regUrl || '')}" placeholder="https://dwarfgiraffeathleticleague.sportngin.com/register/form/..." style="${box}"></div>
+      </div>
     </div>`;
   }).join('');
+}
+const SPORT_REG_DEFAULT = {
+  'basketball': 'https://dwarfgiraffeathleticleague.sportngin.com/register/form/079996407',
+  'girls-volleyball': 'https://dwarfgiraffeathleticleague.sportngin.com/register/form/043108694'
+};
+function regSelectChanged(slug) {
+  const sel = document.getElementById('sn-' + slug + '-reg'), url = document.getElementById('sn-' + slug + '-regurl');
+  if (sel.value === 'open' && !url.value.trim() && SPORT_REG_DEFAULT[slug]) url.value = SPORT_REG_DEFAULT[slug];
 }
 async function saveSportNotices() {
   const data = {};
   SPORT_PAGE_LIST.forEach(([slug]) => {
     const v = id => document.getElementById('sn-' + slug + '-' + id);
-    data[slug] = {title: v('title').value, text: v('text').value, linkLabel: v('linklabel').value, link: v('link').value, hidden: v('hidden').checked};
+    data[slug] = {title: v('title').value, text: v('text').value, linkLabel: v('linklabel').value, link: v('link').value, hidden: v('hidden').checked, reg: v('reg').value, regUrl: v('regurl').value};
   });
   const form = new FormData();
   form.append('data', JSON.stringify(data));

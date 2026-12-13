@@ -492,7 +492,7 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
         <button class="nav-close-btn" onclick="this.parentNode.classList.remove('open');document.body.style.overflow=''" aria-label="Close menu">✕</button>
       </nav>
       <button class="nav-toggle" onclick="var n=this.closest('header').querySelector('.main-nav');n.classList.toggle('open');document.body.style.overflow=n.classList.contains('open')?'hidden':''" aria-label="Open menu">☰</button>
-      <a href="https://dwarfgiraffeathleticleague.sportngin.com/register/form/043108694" class="btn-register">Register</a>
+      <a href="https://dwarfgiraffeathleticleague.sportngin.com/register/form/043108694" class="btn-register" id="hdr-register">Register</a>
     </div>
   </header>
 <main class="sp">
@@ -501,7 +501,7 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
 <h1>Girls Volleyball in Whitestone, Queens</h1>
 <p class="lead">Girls volleyball for ages 11–18 with Minors, Majors and High School divisions. Every game is on a Sunday in the DG gym, and the 2027 season starts January 10.</p>
 <p class="note" id="sport-notice"><b>Registration is open.</b> The 2027 season starts Sunday, January 10. Sign up through SportsEngine.</p>
-<p><a class="cta" href="https://dwarfgiraffeathleticleague.sportngin.com/register/form/043108694">Register for girls volleyball</a><a class="cta alt" href="#divisions">Divisions &amp; times</a><a class="cta alt" href="newpage.html#standings-volleyball">Schedule &amp; standings</a></p>
+<p><a class="cta reg-btn" href="https://dwarfgiraffeathleticleague.sportngin.com/register/form/043108694">Register now</a><a class="cta alt" href="#divisions">Divisions &amp; times</a><a class="cta alt" href="newpage.html#standings-volleyball">Schedule &amp; standings</a></p>
 <img id="sport-banner" class="hero-img" src="img/sports/girls-volleyball-whitestone-queens.webp" alt="Dwarf-Giraffe girls volleyball team with trophies in the DG gym, Whitestone, Queens" width="516" height="387">
 <h2>Girls Volleyball at Dwarf-Giraffe</h2>
 <p>Dwarf-Giraffe has run youth sports in Whitestone, Queens for over 70 years. Girls joined the league in the 1990s, and girls volleyball gives middle school and high school girls a place to learn the game, build skills and confidence, and play with friends from the neighborhood.</p>
@@ -513,10 +513,10 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
 <tr><td>Majors</td><td>13–14</td><td>1/1/12 – 12/31/13</td><td>11 AM and 12 PM</td><td><span data-fee="Girls Volleyball||Majors">$200</span></td></tr>
 <tr><td>High School</td><td>15–18</td><td>1/1/08 – 12/31/11</td><td>1 PM and 2 PM</td><td><span data-fee="Girls Volleyball||High School">$200</span></td></tr>
 </tbody></table></div>
-<p><a class="cta" href="https://dwarfgiraffeathleticleague.sportngin.com/register/form/043108694">Register for girls volleyball</a></p>
-<h2>How to register</h2>
+<p><a class="cta reg-btn" href="https://dwarfgiraffeathleticleague.sportngin.com/register/form/043108694">Register now</a></p>
+<h2 id="register">How to register</h2>
 <h3>1. Find her division</h3><p>Use her age on December 31, 2026 and the table above.</p>
-<h3>2. Sign up online</h3><p>Registration is through <a href="https://dwarfgiraffeathleticleague.sportngin.com/register/form/043108694">SportsEngine</a>.</p>
+<h3>2. Sign up online</h3><p data-reg-closed-text>Registration is through <a href="https://dwarfgiraffeathleticleague.sportngin.com/register/form/043108694">SportsEngine</a>.</p>
 <h3>3. Show up January 10</h3><p>Your coach reaches out before opening day with team details.</p>
 <h2>Girls volleyball FAQ</h2>
 <details><summary>What ages can play DG girls volleyball?</summary><p>Girls ages 11 to 18, based on age as of December 31, 2026, in Minors, Majors and High School divisions.</p></details>
@@ -564,8 +564,29 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
       if (Object.prototype.hasOwnProperty.call(c.fees, k)) e.textContent = c.fees[k] || '—';
     });
   });
+  // Registration status set in admin > Sport Pages: 'open' (with a link) or 'closed'. Blank = page as built.
+  function applyReg(x) {
+    if (!x || (x.reg !== 'open' && x.reg !== 'closed')) return;
+    var open = x.reg === 'open' && x.regUrl;
+    document.querySelectorAll('.reg-btn').forEach(function (b) {
+      b.textContent = open ? 'Register now' : 'Registration coming soon';
+      b.setAttribute('href', open ? x.regUrl : '#register');
+      if (open) { b.setAttribute('target', '_blank'); b.setAttribute('rel', 'noopener'); } else { b.removeAttribute('target'); }
+    });
+    var h = document.getElementById('hdr-register');
+    if (h) { h.setAttribute('href', open ? x.regUrl : '#register'); if (open) h.setAttribute('target', '_blank'); else h.removeAttribute('target'); }
+    document.querySelectorAll('[data-reg-open-text]').forEach(function (p) {
+      if (!open) return;
+      p.textContent = 'Registration is open. Sign up online through ';
+      var a = document.createElement('a'); a.href = x.regUrl; a.textContent = 'SportsEngine'; p.appendChild(a); p.appendChild(document.createTextNode('.'));
+    });
+    document.querySelectorAll('[data-reg-closed-text]').forEach(function (p) {
+      if (!open) p.textContent = 'Registration is closed right now. Check back soon for the next dates.';
+    });
+  }
   get('sport-notices.php').then(function (n) {
     var el = document.getElementById('sport-notice'), x = n && n[slug];
+    applyReg(x);
     if (!el || !x) return;
     if (x.hidden) { el.style.display = 'none'; return; }
     el.textContent = '';

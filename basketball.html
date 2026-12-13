@@ -465,7 +465,7 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
         <button class="nav-close-btn" onclick="this.parentNode.classList.remove('open');document.body.style.overflow=''" aria-label="Close menu">✕</button>
       </nav>
       <button class="nav-toggle" onclick="var n=this.closest('header').querySelector('.main-nav');n.classList.toggle('open');document.body.style.overflow=n.classList.contains('open')?'hidden':''" aria-label="Open menu">☰</button>
-      <a href="newpage.html#sports" class="btn-register">Register</a>
+      <a href="newpage.html#sports" class="btn-register" id="hdr-register">Register</a>
     </div>
   </header>
 <main class="sp">
@@ -474,7 +474,7 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
 <h1>Youth Basketball in Whitestone, Queens</h1>
 <p class="lead">Boys and girls basketball for kids ages 4–17, played in-house at our own gym on 15th Road. Run by the Dwarf-Giraffe Athletic League, a Whitestone tradition since 1955.</p>
 <p class="note" id="sport-notice"><b>Winter basketball registration is closed.</b> The season is underway. Spring registration dates are coming soon, so follow us on <a href="https://www.facebook.com/dwarfgiraffe/">Facebook</a> to hear first.</p>
-<p><a class="cta" href="#register">How to register</a><a class="cta alt" href="#divisions">Divisions &amp; fees</a><a class="cta alt" href="newpage.html#standings-basketball">Schedule &amp; standings</a></p>
+<p><a class="cta reg-btn" href="#register">Registration coming soon</a><a class="cta alt" href="#divisions">Divisions &amp; fees</a><a class="cta alt" href="newpage.html#standings-basketball">Schedule &amp; standings</a></p>
 <img id="sport-banner" class="hero-img" src="img/sports/youth-basketball-whitestone-queens.webp" alt="Kids playing youth basketball in the Dwarf-Giraffe gym in Whitestone, Queens" width="800" height="600">
 <h2>Basketball at Dwarf-Giraffe</h2>
 <p>DG has been the home of youth basketball in Whitestone for decades. In 1966 the league bought the old Rialto Theater on 15th Road and turned it into the gym we still play in today, so every game is on our own court. Families come from Whitestone, Beechhurst, Malba, College Point, Bayside and Flushing.</p>
@@ -503,14 +503,14 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
 <p class="note"><b>Spring registration:</b> dates coming soon. Follow us on <a href="https://www.facebook.com/dwarfgiraffe/">Facebook</a> to hear first.</p>
 <h2 id="register">How to register</h2>
 <h3>1. Pick a division</h3><p>Use your child's age as of 12/31/2026 and the tables above.</p>
-<h3>2. Sign up online</h3><p>Winter registration is closed. Spring registration will be online through SportsEngine once it opens.</p>
+<h3>2. Sign up online</h3><p data-reg-open-text>Winter registration is closed. Spring registration will be online through SportsEngine once it opens.</p>
 <h3>3. Get your team</h3><p>Your coach reaches out with the team schedule before the season starts. Check <a href="newpage.html#standings-basketball">schedules &amp; standings</a> during the season.</p>
 <h2>Basketball FAQ</h2>
 <details><summary>What ages can play DG basketball?</summary><p>Kids ages 4 to 17. Instructional (4–6) and Mites (7–8) are co-ed. From age 9 there are separate boys and girls divisions.</p></details>
 <details><summary>Where are games played?</summary><p>In our own gym at 149-50 15th Road in Whitestone, the old Rialto Theater, which the league has owned since 1966.</p></details>
 <details><summary>How much does basketball cost?</summary><p>The fee for each division is in the tables above, for both the fall/winter and spring seasons.</p></details>
 <details><summary>Can I watch games online?</summary><p>Yes. Many basketball games are streamed live on our <a href="https://www.youtube.com/@dgsports2698">YouTube channel</a>.</p></details>
-<details><summary>How do I register?</summary><p>Winter registration is closed. Spring registration dates are coming soon and registration will be online through SportsEngine. Call 718-746-1539 or email <a href="mailto:basketball@dwarfgiraffe.com">basketball@dwarfgiraffe.com</a> with questions.</p></details>
+<details><summary>How do I register?</summary><p data-reg-open-text>Winter registration is closed. Spring registration dates are coming soon and registration will be online through SportsEngine. Call 718-746-1539 or email <a href="mailto:basketball@dwarfgiraffe.com">basketball@dwarfgiraffe.com</a> with questions.</p></details>
 
 <h2>Questions?</h2>
 <div class="contact">
@@ -551,8 +551,29 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
       if (Object.prototype.hasOwnProperty.call(c.fees, k)) e.textContent = c.fees[k] || '—';
     });
   });
+  // Registration status set in admin > Sport Pages: 'open' (with a link) or 'closed'. Blank = page as built.
+  function applyReg(x) {
+    if (!x || (x.reg !== 'open' && x.reg !== 'closed')) return;
+    var open = x.reg === 'open' && x.regUrl;
+    document.querySelectorAll('.reg-btn').forEach(function (b) {
+      b.textContent = open ? 'Register now' : 'Registration coming soon';
+      b.setAttribute('href', open ? x.regUrl : '#register');
+      if (open) { b.setAttribute('target', '_blank'); b.setAttribute('rel', 'noopener'); } else { b.removeAttribute('target'); }
+    });
+    var h = document.getElementById('hdr-register');
+    if (h) { h.setAttribute('href', open ? x.regUrl : '#register'); if (open) h.setAttribute('target', '_blank'); else h.removeAttribute('target'); }
+    document.querySelectorAll('[data-reg-open-text]').forEach(function (p) {
+      if (!open) return;
+      p.textContent = 'Registration is open. Sign up online through ';
+      var a = document.createElement('a'); a.href = x.regUrl; a.textContent = 'SportsEngine'; p.appendChild(a); p.appendChild(document.createTextNode('.'));
+    });
+    document.querySelectorAll('[data-reg-closed-text]').forEach(function (p) {
+      if (!open) p.textContent = 'Registration is closed right now. Check back soon for the next dates.';
+    });
+  }
   get('sport-notices.php').then(function (n) {
     var el = document.getElementById('sport-notice'), x = n && n[slug];
+    applyReg(x);
     if (!el || !x) return;
     if (x.hidden) { el.style.display = 'none'; return; }
     el.textContent = '';

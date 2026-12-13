@@ -138,8 +138,8 @@ function renderSports() {
     s = s.replace('<button class="admin-tab" onclick="showAdminTab(\'prices-adm\',this)">Prices</button>',
                   '<button class="admin-tab" onclick="showAdminTab(\'prices-adm\',this)">Prices</button>\n        <button class="admin-tab" onclick="showAdminTab(\'sportpages-adm\',this)">Sport Pages</button>', 1)
     panel = """      <div id="admin-sportpages-adm" class="admin-panel">
-        <h3 style="font-weight:700;margin-bottom:.5rem">Sport Pages: status box</h3>
-        <p style="font-size:.82rem;color:var(--muted);margin-bottom:.4rem">The yellow box at the top of each sport page (for example "Registration is closed"). Leave a page blank to show its standard message. Tick Hide to remove the box.</p>
+        <h3 style="font-weight:700;margin-bottom:.5rem">Sport Pages: status box and registration button</h3>
+        <p style="font-size:.82rem;color:var(--muted);margin-bottom:.4rem">The yellow box at the top of each sport page (for example "Registration is closed"). Leave a page blank to show its standard message. Tick Hide to remove the box. The registration button switches between &quot;Register now&quot; and &quot;Registration coming soon&quot; below.</p>
         <p style="font-size:.82rem;color:var(--muted);margin-bottom:1.25rem">Also editable for the sport pages: the banner photo (<b>Sport Tiles</b> tab), fees (<b>Prices</b> tab) and the schedule &amp; standings link (<b>Standings</b> tab).</p>
         <div id="sportpages-editor"></div>
         <button class="btn-add" onclick="saveSportNotices()" style="margin-top:1rem">Save Status Boxes</button>
@@ -170,14 +170,31 @@ async function loadSportPagesAdmin() {
         <div><label>Link address</label><input id="sn-${slug}-link" value="${escHtml(x.link || '')}" placeholder="https://" style="${box}"></div>
       </div>
       <label style="font-size:.85rem"><input type="checkbox" id="sn-${slug}-hidden" ${x.hidden ? 'checked' : ''}> Hide the box on this page</label>
+      <div style="border-top:1px solid var(--border);margin-top:.9rem;padding-top:.8rem">
+        <div class="form-group"><label>Registration button</label>
+          <select id="sn-${slug}-reg" onchange="regSelectChanged('${slug}')" style="${box}">
+            <option value="" ${!x.reg ? 'selected' : ''}>Standard (as the page was built)</option>
+            <option value="open" ${x.reg === 'open' ? 'selected' : ''}>Open: button says "Register now" and opens the sign-up form</option>
+            <option value="closed" ${x.reg === 'closed' ? 'selected' : ''}>Not open: button says "Registration coming soon" and goes to How to register</option>
+          </select></div>
+        <div class="form-group"><label>Registration link (the SportsEngine form), used when Open</label><input id="sn-${slug}-regurl" value="${escHtml(x.regUrl || '')}" placeholder="https://dwarfgiraffeathleticleague.sportngin.com/register/form/..." style="${box}"></div>
+      </div>
     </div>`;
   }).join('');
+}
+const SPORT_REG_DEFAULT = {
+  'basketball': 'https://dwarfgiraffeathleticleague.sportngin.com/register/form/079996407',
+  'girls-volleyball': 'https://dwarfgiraffeathleticleague.sportngin.com/register/form/043108694'
+};
+function regSelectChanged(slug) {
+  const sel = document.getElementById('sn-' + slug + '-reg'), url = document.getElementById('sn-' + slug + '-regurl');
+  if (sel.value === 'open' && !url.value.trim() && SPORT_REG_DEFAULT[slug]) url.value = SPORT_REG_DEFAULT[slug];
 }
 async function saveSportNotices() {
   const data = {};
   SPORT_PAGE_LIST.forEach(([slug]) => {
     const v = id => document.getElementById('sn-' + slug + '-' + id);
-    data[slug] = {title: v('title').value, text: v('text').value, linkLabel: v('linklabel').value, link: v('link').value, hidden: v('hidden').checked};
+    data[slug] = {title: v('title').value, text: v('text').value, linkLabel: v('linklabel').value, link: v('link').value, hidden: v('hidden').checked, reg: v('reg').value, regUrl: v('regurl').value};
   });
   const form = new FormData();
   form.append('data', JSON.stringify(data));
@@ -292,8 +309,29 @@ PAGE_JS = """<script>
       if (Object.prototype.hasOwnProperty.call(c.fees, k)) e.textContent = c.fees[k] || '\u2014';
     });
   });
+  // Registration status set in admin > Sport Pages: 'open' (with a link) or 'closed'. Blank = page as built.
+  function applyReg(x) {
+    if (!x || (x.reg !== 'open' && x.reg !== 'closed')) return;
+    var open = x.reg === 'open' && x.regUrl;
+    document.querySelectorAll('.reg-btn').forEach(function (b) {
+      b.textContent = open ? 'Register now' : 'Registration coming soon';
+      b.setAttribute('href', open ? x.regUrl : '#register');
+      if (open) { b.setAttribute('target', '_blank'); b.setAttribute('rel', 'noopener'); } else { b.removeAttribute('target'); }
+    });
+    var h = document.getElementById('hdr-register');
+    if (h) { h.setAttribute('href', open ? x.regUrl : '#register'); if (open) h.setAttribute('target', '_blank'); else h.removeAttribute('target'); }
+    document.querySelectorAll('[data-reg-open-text]').forEach(function (p) {
+      if (!open) return;
+      p.textContent = 'Registration is open. Sign up online through ';
+      var a = document.createElement('a'); a.href = x.regUrl; a.textContent = 'SportsEngine'; p.appendChild(a); p.appendChild(document.createTextNode('.'));
+    });
+    document.querySelectorAll('[data-reg-closed-text]').forEach(function (p) {
+      if (!open) p.textContent = 'Registration is closed right now. Check back soon for the next dates.';
+    });
+  }
   get('sport-notices.php').then(function (n) {
     var el = document.getElementById('sport-notice'), x = n && n[slug];
+    applyReg(x);
     if (!el || !x) return;
     if (x.hidden) { el.style.display = 'none'; return; }
     el.textContent = '';
@@ -353,7 +391,7 @@ def header(reg_url):
         <button class="nav-close-btn" onclick="this.parentNode.classList.remove('open');document.body.style.overflow=''" aria-label="Close menu">✕</button>
       </nav>
       <button class="nav-toggle" onclick="var n=this.closest('header').querySelector('.main-nav');n.classList.toggle('open');document.body.style.overflow=n.classList.contains('open')?'hidden':''" aria-label="Open menu">☰</button>
-      <a href="{reg_url}" class="btn-register">Register</a>
+      <a href="{reg_url}" class="btn-register" id="hdr-register">Register</a>
     </div>
   </header>"""
 
@@ -369,8 +407,12 @@ def footer():
   </footer>"""
 
 
+REG_FAQ = {"How do I register?", "When does spring registration open?"}
+
+
 def faq(items):
-    return "\n".join(f"<details><summary>{esc(q)}</summary><p>{a}</p></details>" for q, a in items)
+    return "\n".join(f"<details><summary>{esc(q)}</summary><p{' data-reg-open-text' if q in REG_FAQ else ''}>{a}</p></details>"
+                      for q, a in items)
 
 
 def table(cols, rows):
@@ -452,7 +494,7 @@ PAGES.append(dict(
 <h1>Youth Basketball in Whitestone, Queens</h1>
 <p class="lead">Boys and girls basketball for kids ages 4–17, played in-house at our own gym on 15th Road. Run by the Dwarf-Giraffe Athletic League, a Whitestone tradition since 1955.</p>
 <p class="note" id="sport-notice"><b>Winter basketball registration is closed.</b> The season is underway. Spring registration dates are coming soon, so follow us on <a href="https://www.facebook.com/dwarfgiraffe/">Facebook</a> to hear first.</p>
-<p><a class="cta" href="#register">How to register</a><a class="cta alt" href="#divisions">Divisions &amp; fees</a><a class="cta alt" href="{HOME}#standings">Schedule &amp; standings</a></p>
+<p><a class="cta reg-btn" href="#register">Registration coming soon</a><a class="cta alt" href="#divisions">Divisions &amp; fees</a><a class="cta alt" href="{HOME}#standings">Schedule &amp; standings</a></p>
 <img class="hero-img" src="img/sports/youth-basketball-whitestone-queens.webp" alt="Kids playing youth basketball in the Dwarf-Giraffe gym in Whitestone, Queens" width="800" height="600">
 <h2>Basketball at Dwarf-Giraffe</h2>
 <p>DG has been the home of youth basketball in Whitestone for decades. In 1966 the league bought the old Rialto Theater on 15th Road and turned it into the gym we still play in today, so every game is on our own court. Families come from Whitestone, Beechhurst, Malba, College Point, Bayside and Flushing.</p>
@@ -466,7 +508,7 @@ PAGES.append(dict(
 <p class="note"><b>Spring registration:</b> dates coming soon. Follow us on <a href="https://www.facebook.com/dwarfgiraffe/">Facebook</a> to hear first.</p>
 <h2 id="register">How to register</h2>
 <h3>1. Pick a division</h3><p>Use your child's age as of 12/31/2026 and the tables above.</p>
-<h3>2. Sign up online</h3><p>Winter registration is closed. Spring registration will be online through SportsEngine once it opens.</p>
+<h3>2. Sign up online</h3><p data-reg-open-text>Winter registration is closed. Spring registration will be online through SportsEngine once it opens.</p>
 <h3>3. Get your team</h3><p>Your coach reaches out with the team schedule before the season starts. Check <a href="{HOME}#standings">schedules &amp; standings</a> during the season.</p>
 <h2>Basketball FAQ</h2>
 {faq(bb_faq)}
@@ -501,7 +543,7 @@ PAGES.append(dict(
 <h1>Youth Baseball in Whitestone, Queens</h1>
 <p class="lead">Baseball and T-Ball for kids ages 4–12, from T-Ball to Majors. Spring, summer and fall seasons. Fundamentals first, fun always.</p>
 <p class="note" id="sport-notice"><b>Spring 2027 registration opens in January/February.</b> Check back soon, or follow us on <a href="https://www.facebook.com/dwarfgiraffe/">Facebook</a> to hear the moment it opens.</p>
-<p><a class="cta" href="#register">How to register</a><a class="cta alt" href="#divisions">Divisions &amp; fees</a><a class="cta alt" href="{HOME}#standings">Schedule &amp; standings</a></p>
+<p><a class="cta reg-btn" href="#register">Registration coming soon</a><a class="cta alt" href="#divisions">Divisions &amp; fees</a><a class="cta alt" href="{HOME}#standings">Schedule &amp; standings</a></p>
 <img class="hero-img" src="img/sports/youth-baseball-whitestone-queens.webp" alt="Youth baseball players with the Dwarf-Giraffe Athletic League in Whitestone, Queens" width="800" height="600">
 <h2>Baseball at Dwarf-Giraffe</h2>
 <p>Dwarf-Giraffe started in 1955 when a group of young men who played softball together set up a club for Whitestone kids. Baseball has been at the heart of the league ever since. Today we offer baseball in the spring, summer and fall for kids from Whitestone and nearby neighborhoods like Beechhurst, Malba, College Point, Bayside and Flushing.</p>
@@ -515,7 +557,7 @@ PAGES.append(dict(
 <p style="font-size:.85rem;color:var(--muted)">Ages as of 12/31/2026.</p>
 <h2 id="register">How to register</h2>
 <h3>1. Pick a division</h3><p>Use your child's age and the tables above.</p>
-<h3>2. Sign up online</h3><p>Registration will be online through SportsEngine once it opens.</p>
+<h3>2. Sign up online</h3><p data-reg-open-text>Registration will be online through SportsEngine once it opens.</p>
 <h3>3. Get ready for opening day</h3><p>Your coach reaches out with practice and game schedules before the season starts.</p>
 <h2>Baseball FAQ</h2>
 {faq(base_faq)}
@@ -545,7 +587,7 @@ PAGES.append(dict(
 <h1>Girls Volleyball in Whitestone, Queens</h1>
 <p class="lead">Girls volleyball for ages 11–18 with Minors, Majors and High School divisions. Every game is on a Sunday in the DG gym, and the 2027 season starts January 10.</p>
 <p class="note" id="sport-notice"><b>Registration is open.</b> The 2027 season starts Sunday, January 10. Sign up through SportsEngine.</p>
-<p><a class="cta" href="{VB_REG}">Register for girls volleyball</a><a class="cta alt" href="#divisions">Divisions &amp; times</a><a class="cta alt" href="{HOME}#standings">Schedule &amp; standings</a></p>
+<p><a class="cta reg-btn" href="{VB_REG}">Register now</a><a class="cta alt" href="#divisions">Divisions &amp; times</a><a class="cta alt" href="{HOME}#standings">Schedule &amp; standings</a></p>
 <img class="hero-img" src="img/sports/girls-volleyball-whitestone-queens.webp" alt="Dwarf-Giraffe girls volleyball team with trophies in the DG gym, Whitestone, Queens" width="516" height="387">
 <h2>Girls Volleyball at Dwarf-Giraffe</h2>
 <p>Dwarf-Giraffe has run youth sports in Whitestone, Queens for over 70 years. Girls joined the league in the 1990s, and girls volleyball gives middle school and high school girls a place to learn the game, build skills and confidence, and play with friends from the neighborhood.</p>
@@ -553,10 +595,10 @@ PAGES.append(dict(
 <h2 id="divisions">2027 season: divisions, times &amp; fee</h2>
 <p>Starts <b>Sunday, January 10, 2027</b> · Sunday games</p>
 {table(["Division", "Age on 12/31/2026", "Born", "Sunday game times", "Season fee"], vb_rows)}
-<p><a class="cta" href="{VB_REG}">Register for girls volleyball</a></p>
-<h2>How to register</h2>
+<p><a class="cta reg-btn" href="{VB_REG}">Register now</a></p>
+<h2 id="register">How to register</h2>
 <h3>1. Find her division</h3><p>Use her age on December 31, 2026 and the table above.</p>
-<h3>2. Sign up online</h3><p>Registration is through <a href="{VB_REG}">SportsEngine</a>.</p>
+<h3>2. Sign up online</h3><p data-reg-closed-text>Registration is through <a href="{VB_REG}">SportsEngine</a>.</p>
 <h3>3. Show up January 10</h3><p>Your coach reaches out before opening day with team details.</p>
 <h2>Girls volleyball FAQ</h2>
 {faq(vb_faq)}

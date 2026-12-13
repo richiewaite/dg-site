@@ -1,6 +1,6 @@
 <?php
 // Status box ("Registration is closed...") at the top of each sport page.
-// GET:  public JSON object, e.g. {"basketball": {"title": "...", "text": "...", "link": "", "linkLabel": "", "hidden": false}}
+// GET:  public JSON object, e.g. {"basketball": {"title": "...", "text": "...", "link": "", "linkLabel": "", "hidden": false, "reg": "open|closed|", "regUrl": ""}}
 //       A sport that is missing here shows the standard message written in its HTML page.
 // POST: admin — pw, data (JSON object keyed by basketball | baseball | girls-volleyball). Replaces everything.
 // Saved to sport-notices.json (not in git).
@@ -46,8 +46,17 @@ foreach (NOTICE_SPORTS as $slug) {
         'link'      => $link,
         'linkLabel' => dg_clean_text($n['linkLabel'] ?? '', 40),
         'hidden'    => !empty($n['hidden']),
+        'reg'       => in_array($n['reg'] ?? '', ['open', 'closed'], true) ? $n['reg'] : '',
+        'regUrl'    => '',
     ];
-    if ($item['title'] === '' && $item['text'] === '' && !$item['hidden']) continue;
+    $reg = trim((string)($n['regUrl'] ?? ''));
+    if ($reg !== '') {
+        if (!preg_match('#^https?://#i', $reg)) $reg = 'https://' . $reg;
+        if (!filter_var($reg, FILTER_VALIDATE_URL)) fail('Not a valid registration link: ' . mb_substr($reg, 0, 80));
+        $item['regUrl'] = substr($reg, 0, 500);
+    }
+    if ($item['reg'] === 'open' && $item['regUrl'] === '') fail('Add the registration link for ' . $slug . ' (needed when registration is Open)');
+    if ($item['title'] === '' && $item['text'] === '' && !$item['hidden'] && $item['reg'] === '') continue;
     $clean[$slug] = $item;
 }
 

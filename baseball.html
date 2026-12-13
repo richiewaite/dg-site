@@ -453,7 +453,7 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
         <button class="nav-close-btn" onclick="this.parentNode.classList.remove('open');document.body.style.overflow=''" aria-label="Close menu">✕</button>
       </nav>
       <button class="nav-toggle" onclick="var n=this.closest('header').querySelector('.main-nav');n.classList.toggle('open');document.body.style.overflow=n.classList.contains('open')?'hidden':''" aria-label="Open menu">☰</button>
-      <a href="newpage.html#sports" class="btn-register">Register</a>
+      <a href="newpage.html#sports" class="btn-register" id="hdr-register">Register</a>
     </div>
   </header>
 <main class="sp">
@@ -462,7 +462,7 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
 <h1>Youth Baseball in Whitestone, Queens</h1>
 <p class="lead">Baseball and T-Ball for kids ages 4–12, from T-Ball to Majors. Spring, summer and fall seasons. Fundamentals first, fun always.</p>
 <p class="note" id="sport-notice"><b>Spring 2027 registration opens in January/February.</b> Check back soon, or follow us on <a href="https://www.facebook.com/dwarfgiraffe/">Facebook</a> to hear the moment it opens.</p>
-<p><a class="cta" href="#register">How to register</a><a class="cta alt" href="#divisions">Divisions &amp; fees</a><a class="cta alt" href="newpage.html#standings-baseball">Schedule &amp; standings</a></p>
+<p><a class="cta reg-btn" href="#register">Registration coming soon</a><a class="cta alt" href="#divisions">Divisions &amp; fees</a><a class="cta alt" href="newpage.html#standings-baseball">Schedule &amp; standings</a></p>
 <img id="sport-banner" class="hero-img" src="img/sports/youth-baseball-whitestone-queens.webp" alt="Youth baseball players with the Dwarf-Giraffe Athletic League in Whitestone, Queens" width="800" height="600">
 <h2>Baseball at Dwarf-Giraffe</h2>
 <p>Dwarf-Giraffe started in 1955 when a group of young men who played softball together set up a club for Whitestone kids. Baseball has been at the heart of the league ever since. Today we offer baseball in the spring, summer and fall for kids from Whitestone and nearby neighborhoods like Beechhurst, Malba, College Point, Bayside and Flushing.</p>
@@ -492,14 +492,14 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
 <p style="font-size:.85rem;color:var(--muted)">Ages as of 12/31/2026.</p>
 <h2 id="register">How to register</h2>
 <h3>1. Pick a division</h3><p>Use your child's age and the tables above.</p>
-<h3>2. Sign up online</h3><p>Registration will be online through SportsEngine once it opens.</p>
+<h3>2. Sign up online</h3><p data-reg-open-text>Registration will be online through SportsEngine once it opens.</p>
 <h3>3. Get ready for opening day</h3><p>Your coach reaches out with practice and game schedules before the season starts.</p>
 <h2>Baseball FAQ</h2>
 <details><summary>What ages can play DG baseball?</summary><p>Kids ages 4 to 12, from T-Ball (ages 4–5) up through Majors (ages 11–12).</p></details>
 <details><summary>When are the baseball seasons?</summary><p>Spring runs mid-April to the end of June, summer from July to mid-August, and fall from mid-September to early November.</p></details>
 <details><summary>How much does baseball cost?</summary><p>The spring fee for each division is in the table above.</p></details>
 <details><summary>Where are games played?</summary><p>DG baseball plays at several fields around Whitestone and northeast Queens. Your coach will tell you where each game is. [FIELD LIST COMING]</p></details>
-<details><summary>When does spring registration open?</summary><p>In January/February. Call 718-746-1539 or email <a href="mailto:dgsportsinfo@gmail.com">dgsportsinfo@gmail.com</a> and we'll let you know.</p></details>
+<details><summary>When does spring registration open?</summary><p data-reg-open-text>In January/February. Call 718-746-1539 or email <a href="mailto:dgsportsinfo@gmail.com">dgsportsinfo@gmail.com</a> and we'll let you know.</p></details>
 
 <h2>Questions?</h2>
 <div class="contact">
@@ -540,8 +540,29 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
       if (Object.prototype.hasOwnProperty.call(c.fees, k)) e.textContent = c.fees[k] || '—';
     });
   });
+  // Registration status set in admin > Sport Pages: 'open' (with a link) or 'closed'. Blank = page as built.
+  function applyReg(x) {
+    if (!x || (x.reg !== 'open' && x.reg !== 'closed')) return;
+    var open = x.reg === 'open' && x.regUrl;
+    document.querySelectorAll('.reg-btn').forEach(function (b) {
+      b.textContent = open ? 'Register now' : 'Registration coming soon';
+      b.setAttribute('href', open ? x.regUrl : '#register');
+      if (open) { b.setAttribute('target', '_blank'); b.setAttribute('rel', 'noopener'); } else { b.removeAttribute('target'); }
+    });
+    var h = document.getElementById('hdr-register');
+    if (h) { h.setAttribute('href', open ? x.regUrl : '#register'); if (open) h.setAttribute('target', '_blank'); else h.removeAttribute('target'); }
+    document.querySelectorAll('[data-reg-open-text]').forEach(function (p) {
+      if (!open) return;
+      p.textContent = 'Registration is open. Sign up online through ';
+      var a = document.createElement('a'); a.href = x.regUrl; a.textContent = 'SportsEngine'; p.appendChild(a); p.appendChild(document.createTextNode('.'));
+    });
+    document.querySelectorAll('[data-reg-closed-text]').forEach(function (p) {
+      if (!open) p.textContent = 'Registration is closed right now. Check back soon for the next dates.';
+    });
+  }
   get('sport-notices.php').then(function (n) {
     var el = document.getElementById('sport-notice'), x = n && n[slug];
+    applyReg(x);
     if (!el || !x) return;
     if (x.hidden) { el.style.display = 'none'; return; }
     el.textContent = '';
