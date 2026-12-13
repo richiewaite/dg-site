@@ -400,6 +400,13 @@ def lean_home(s):
     for old, new in [("In 2006 the Dwarf", "In 2005 the Dwarf"), ("In <strong>2006</strong>, DG celebrated", "In <strong>2005</strong>, DG celebrated")]:
         assert old in s, old
         s = s.replace(old, new)
+    # Home top nav = the same sticky navy bar (logo, Home link, links, Register) as every other page.
+    # jay.html's home header was a separate title bar with the links floating over the hero photo.
+    a = s.index('<header class="site-header" id="main-header">')
+    b = s.index("</header>", a) + len("</header>")
+    c = s.index('<header class="site-header sticky">', b)
+    d = s.index("</header>", c) + len("</header>")
+    s = s[:a] + s[c:d] + s[b:]
     return s
 
 
