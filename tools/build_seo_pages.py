@@ -416,6 +416,10 @@ def lean_home(s):
                   "\n.hero-logo-wrap .hero-org-name small{font-size:.85rem!important}"
                   "\n@media(max-width:680px){.hero-logo-wrap{gap:1.1rem}.hero-logo-wrap .hero-logo{width:110px;height:110px;padding:7px}"
                   ".hero-logo-wrap .hero-org-name{font-size:1.35rem}.hero-logo-wrap .hero-org-name small{font-size:.65rem!important}}", 1)
+    # The nav bar is no longer drawn over the hero, so the hero needs far less top padding.
+    old = ".hero-body{position:relative;z-index:2;padding-block:8rem 7rem}"
+    assert old in s
+    s = s.replace(old, ".hero-body{position:relative;z-index:2;padding-block:2.5rem 7rem}", 1)
     return s
 
 
