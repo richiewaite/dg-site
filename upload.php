@@ -8,6 +8,46 @@ define('ALLOWED_EXT', ['jpg','jpeg','png','gif','webp']);
 
 dg_require_admin($_POST['pw'] ?? '');
 
+// action=delete_album, album=<sport>/<season>/<game>: deletes the album folder and every photo in it,
+// then any parent folders left empty (photos/ itself is kept).
+if (($_POST['action'] ?? '') === 'delete_album') {
+    $album = trim((string)($_POST['album'] ?? ''), '/');
+    if (!preg_match('#^[a-z0-9-]+(/[a-z0-9-]+){0,2}$#', $album)) {
+        echo json_encode(['ok' => false, 'error' => 'Not an album']);
+        exit;
+    }
+    $root = realpath(__DIR__ . '/photos');
+    $dir = realpath(__DIR__ . '/photos/' . $album);
+    if ($dir === false || !is_dir($dir)) {
+        echo json_encode(['ok' => true, 'album' => $album, 'missing' => true]);   // already gone
+        exit;
+    }
+    if ($root === false || strpos($dir, $root . DIRECTORY_SEPARATOR) !== 0) {
+        echo json_encode(['ok' => false, 'error' => 'Not an album']);
+        exit;
+    }
+    if (glob($dir . '/*', GLOB_ONLYDIR)) {
+        echo json_encode(['ok' => false, 'error' => 'This folder has albums inside it; delete those first']);
+        exit;
+    }
+    foreach (scandir($dir) as $f) {
+        if ($f === '.' || $f === '..') continue;
+        if (!is_file("$dir/$f") || !unlink("$dir/$f")) {
+            echo json_encode(['ok' => false, 'error' => 'Could not delete every file (check folder permissions)']);
+            exit;
+        }
+    }
+    if (!rmdir($dir)) {
+        echo json_encode(['ok' => false, 'error' => 'Could not remove the album folder']);
+        exit;
+    }
+    for ($d = dirname($dir); $d !== $root && strpos($d, $root . DIRECTORY_SEPARATOR) === 0; $d = dirname($d)) {
+        if (count(scandir($d)) > 2 || !@rmdir($d)) break;
+    }
+    echo json_encode(['ok' => true, 'album' => $album]);
+    exit;
+}
+
 // action=delete, path=photos/<album>/<file>: removes one photo from an album folder for good.
 if (($_POST['action'] ?? '') === 'delete') {
     $rel = (string)($_POST['path'] ?? '');
