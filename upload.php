@@ -8,6 +8,31 @@ define('ALLOWED_EXT', ['jpg','jpeg','png','gif','webp']);
 
 dg_require_admin($_POST['pw'] ?? '');
 
+// action=delete, path=photos/<album>/<file>: removes one photo from an album folder for good.
+if (($_POST['action'] ?? '') === 'delete') {
+    $rel = (string)($_POST['path'] ?? '');
+    if (!preg_match('#^photos/[a-z0-9-]+(/[a-z0-9-]+){0,2}/[A-Za-z0-9_-][A-Za-z0-9_.-]*\.(jpe?g|png|gif|webp)$#i', $rel) || strpos($rel, '..') !== false) {
+        echo json_encode(['ok' => false, 'error' => 'Not a photo in an album']);
+        exit;
+    }
+    $root = realpath(__DIR__ . '/photos');
+    $file = realpath(__DIR__ . '/' . $rel);
+    if ($file === false || !is_file($file)) {
+        echo json_encode(['ok' => true, 'path' => $rel, 'missing' => true]);   // already gone
+        exit;
+    }
+    if ($root === false || strpos($file, $root . DIRECTORY_SEPARATOR) !== 0) {
+        echo json_encode(['ok' => false, 'error' => 'Not a photo in an album']);
+        exit;
+    }
+    if (!unlink($file)) {
+        echo json_encode(['ok' => false, 'error' => 'Could not delete the file (check folder permissions)']);
+        exit;
+    }
+    echo json_encode(['ok' => true, 'path' => $rel]);
+    exit;
+}
+
 $albumInput = trim($_POST['album'] ?? '');
 $rawSegments = explode('/', $albumInput);
 $cleanSegments = array_values(array_filter(array_map(function($s) {

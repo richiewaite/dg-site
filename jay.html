@@ -1862,10 +1862,22 @@ function uploadLocalPhotos(id, files) {
     reader.readAsDataURL(file);
   });
 }
-function delPhotoImg(albumId, idx) {
+async function delPhotoImg(albumId, idx) {
   const p=DGData.photos.find(x=>x.id===albumId);
-  if(!p||!p.images) return;
-  p.images.splice(idx,1);
+  if(!p||!p.images||!p.images[idx]) return;
+  const img=p.images[idx];
+  if(!confirm('Delete this photo from the website for good?')) return;
+  // Photos on the server (photos/<album>/...) are deleted there first; local previews only live in this page.
+  if(!img.src.startsWith('data:')) {
+    const form=new FormData();
+    form.append('action','delete');
+    form.append('path',img.src);
+    try { await adminPost('upload.php', form); }
+    catch(e) { showSaved('Not deleted: '+e.message, false); return; }
+  }
+  const i=p.images.indexOf(img);
+  if(i>=0) p.images.splice(i,1);
+  showSaved('Photo deleted', true);
   renderAdminPhotos(); renderPhotos(); if(_lbAlbumId===albumId) openAlbum(albumId);
 }
 function savePhotosLocal() {}
