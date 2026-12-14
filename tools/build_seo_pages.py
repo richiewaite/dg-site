@@ -304,6 +304,15 @@ window.addEventListener('hashchange', () => {
     foot_links += '<span class="footer-sports"><a href="upload/" style="color:inherit">Share photos</a></span>'
     s = s.replace('<span>149-50 15th Road, Whitestone, NY 11357 · 718-746-1539 · dgsportsinfo@gmail.com</span>',
                   '<span>149-50 15th Road, Whitestone, NY 11357 · 718-746-1539 · dgsportsinfo@gmail.com</span>\n      ' + foot_links)
+    # One footer everywhere: jay.html gives the other SPA views (Photos, Standings, Promotions...)
+    # a cut-down footer. Copy the home footer onto each of them. Contact keeps its own on purpose.
+    foots = list(re.finditer(r'  <footer class="site-footer">.*?</footer>', s, re.S))
+    canon = foots[0].group(0)
+    assert "navigate('admin')" in canon and "Share photos" in canon
+    for m in reversed(foots[1:]):
+        view = re.findall(r'<div id="page-([a-z]+)" class="page', s[:m.start()])[-1]
+        if view != "contact":
+            s = s[:m.start()] + canon + s[m.end():]
     # Remove ties to the old WordPress site; add favicon + twitter card
     s = s.replace("https://dwarfgiraffe.com/wp-content/uploads/2016/05/slide-01.jpg", "img/hero-bg.webp")
     s = s.replace('const IMG = "https://dwarfgiraffe.com/wp-content/uploads/2016";\n', "")
@@ -666,6 +675,7 @@ def footer():
       <span>149-50 15th Road, Whitestone, NY 11357 · {PHONE} · {EMAIL}</span>
       <span class="footer-sports">{sports}</span>
       <span class="footer-sports"><a href="upload/" style="color:inherit">Share photos</a></span>
+      <a href="{HOME}#admin" style="color:rgba(255,255,255,.25);font-size:.7rem">Admin</a>
     </div>
   </footer>"""
 
