@@ -407,6 +407,15 @@ def lean_home(s):
     c = s.index('<header class="site-header sticky">', b)
     d = s.index("</header>", c) + len("</header>")
     s = s[:a] + s[c:d] + s[b:]
+    # Hero logo + league name: centered and bigger (Richie, Dec 14).
+    old = ".hero-logo-wrap{margin-bottom:1.75rem;display:flex;align-items:center;gap:1.5rem;flex-wrap:wrap}"
+    assert old in s
+    s = s.replace(old, old + "\n.hero-logo-wrap{justify-content:center;gap:2rem}"
+                  "\n.hero-logo-wrap .hero-logo{width:150px;height:150px;padding:10px}"
+                  "\n.hero-logo-wrap .hero-org-name{font-size:1.9rem;max-width:none}"
+                  "\n.hero-logo-wrap .hero-org-name small{font-size:.85rem!important}"
+                  "\n@media(max-width:680px){.hero-logo-wrap{gap:1.1rem}.hero-logo-wrap .hero-logo{width:110px;height:110px;padding:7px}"
+                  ".hero-logo-wrap .hero-org-name{font-size:1.35rem}.hero-logo-wrap .hero-org-name small{font-size:.65rem!important}}", 1)
     return s
 
 
