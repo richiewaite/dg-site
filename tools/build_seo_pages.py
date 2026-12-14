@@ -309,6 +309,9 @@ window.addEventListener('hashchange', () => {
     foots = list(re.finditer(r'  <footer class="site-footer">.*?</footer>', s, re.S))
     canon = foots[0].group(0)
     assert "navigate('admin')" in canon and "Share photos" in canon
+    # The Admin link stays on the home view only (Richie, Dec 14).
+    canon = re.sub(r"\n\s*<a [^>]*navigate\('admin'\)[^>]*>Admin</a>", "", canon)
+    assert "Admin</a>" not in canon
     for m in reversed(foots[1:]):
         view = re.findall(r'<div id="page-([a-z]+)" class="page', s[:m.start()])[-1]
         if view != "contact":
@@ -675,7 +678,6 @@ def footer():
       <span>149-50 15th Road, Whitestone, NY 11357 · {PHONE} · {EMAIL}</span>
       <span class="footer-sports">{sports}</span>
       <span class="footer-sports"><a href="upload/" style="color:inherit">Share photos</a></span>
-      <a href="{HOME}#admin" style="color:rgba(255,255,255,.25);font-size:.7rem">Admin</a>
     </div>
   </footer>"""
 
