@@ -1817,9 +1817,21 @@ async function addPhotoAlbum() {
   } catch(e) { alert('Server error — make sure upload.php is on the server.'); }
   if(btn) btn.disabled=false;
 }
-function delPhotoAlbum(id) {
-  if(!confirm('Remove this album from the gallery? (Server files are not deleted)')) return;
-  DGData.photos=DGData.photos.filter(p=>p.id!==id);
+async function delPhotoAlbum(id) {
+  const p=DGData.photos.find(x=>x.id===id);
+  if(!p) return;
+  const n=(p.images||[]).length;
+  if(!confirm('Delete the album "'+p.title+'" and its '+n+' photo'+(n!==1?'s':'')+' from the website for good?')) return;
+  // Server albums (photos/<dir>/) are deleted there first; local-only albums only live in this page.
+  if(p.dir) {
+    const form=new FormData();
+    form.append('action','delete_album');
+    form.append('album',p.dir);
+    try { await adminPost('upload.php', form); }
+    catch(e) { showSaved('Not deleted: '+e.message, false); return; }
+  }
+  DGData.photos=DGData.photos.filter(x=>x.id!==id);
+  showSaved('Album deleted', true);
   renderAdminPhotos(); renderPhotos();
 }
 async function uploadPhotosToAlbum(id, files, inputEl) {
