@@ -76,6 +76,11 @@ a{color:inherit;text-decoration:none}
 
 /* ---- HERO LOGO & SPORT BADGES ---- */
 .hero-logo-wrap{margin-bottom:1.75rem;display:flex;align-items:center;gap:1.5rem;flex-wrap:wrap}
+.hero-logo-wrap{justify-content:center;gap:2rem}
+.hero-logo-wrap .hero-logo{width:150px;height:150px;padding:10px}
+.hero-logo-wrap .hero-org-name{font-size:1.9rem;max-width:none}
+.hero-logo-wrap .hero-org-name small{font-size:.85rem!important}
+@media(max-width:680px){.hero-logo-wrap{gap:1.1rem}.hero-logo-wrap .hero-logo{width:110px;height:110px;padding:7px}.hero-logo-wrap .hero-org-name{font-size:1.35rem}.hero-logo-wrap .hero-org-name small{font-size:.65rem!important}}
 .hero-logo{width:100px;height:100px;border-radius:50%;border:3px solid var(--brand);
   box-shadow:0 0 0 7px rgba(255,214,10,.18),0 0 40px rgba(255,214,10,.35);
   padding:8px;background:rgba(7,13,24,.35);flex-shrink:0;
