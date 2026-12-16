@@ -186,6 +186,13 @@ a.sport-badge:hover{opacity:.85;transform:translateY(-1px)}
 .sponsor-chip{background:var(--bg);border:1px solid var(--border);border-radius:.75rem;padding:.65rem 1rem;font-size:.82rem;font-weight:600;transition:background .15s,color .15s,border-color .15s}
 a.sponsor-chip{color:var(--primary);text-decoration:none;cursor:pointer}
 a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--primary)}
+/* dark mode: navy --primary is unreadable on the dark background, use light blue */
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]) a.sponsor-chip,:root:not([data-theme="light"]) .section-title .accent,:root:not([data-theme="light"]) .section-label{color:#7ab3ff}
+  :root:not([data-theme="light"]) a.sponsor-chip:hover{background:#7ab3ff;color:#0f1623;border-color:#7ab3ff}
+}
+:root[data-theme="dark"] a.sponsor-chip,:root[data-theme="dark"] .section-title .accent,:root[data-theme="dark"] .section-label{color:#7ab3ff}
+:root[data-theme="dark"] a.sponsor-chip:hover{background:#7ab3ff;color:#0f1623;border-color:#7ab3ff}
 
 /* ---- CONTACT CTA ---- */
 .contact-cta{background:var(--brand);border-radius:1.5rem;padding:2.5rem 3rem;display:flex;flex-direction:column;align-items:center;text-align:center;gap:1.25rem;color:var(--ink)}
