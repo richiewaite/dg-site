@@ -1,0 +1,255 @@
+<?php
+// Practice scheduler: database, sign-in and booking rules shared by api.php.
+// Data lives in one SQLite file, outside the web root when the host allows it (see dgp_db_path).
+require_once dirname(__DIR__) . '/admin-auth.php';
+
+date_default_timezone_set('America/New_York');
+
+const DGP_SPORTS  = ['basketball' => 'Basketball', 'volleyball' => 'Girls Volleyball'];
+const DGP_COOKIE  = 'dgp';
+const DGP_MAX_FAILS = 10;           // wrong passwords allowed per account in 15 minutes
+const DGP_DEFAULTS = [
+    'practice_minutes' => 60,       // length of every practice
+    'window_days'      => 14,       // how far ahead coaches can book
+    'open_time'        => 420,      // minutes after midnight when a new day opens for booking (7:00 AM)
+    'per_week'         => 1,        // practices per team, Monday to Sunday
+    'public_page'      => 1,        // show practices/index.html to everyone
+];
+
+class DgpError extends Exception {
+    public $extra;
+    function __construct($msg, $extra = []) { parent::__construct($msg); $this->extra = $extra; }
+}
+function bad($msg, $extra = []) { throw new DgpError($msg, $extra); }
+
+/* ---------- database ---------- */
+
+// An existing database always wins, so a permissions change can never start an empty one by surprise.
+function dgp_db_path() {
+    $dirs = [];
+    $root = @realpath($_SERVER['DOCUMENT_ROOT'] ?? '');
+    if ($root && strpos(realpath(__DIR__) . DIRECTORY_SEPARATOR, $root . DIRECTORY_SEPARATOR) === 0) $dirs[] = dirname($root) . '/dg-practices-data';
+    $dirs[] = __DIR__ . '/data';
+    foreach ($dirs as $d) {
+        $found = @glob($d . '/practices-*.sqlite');
+        if ($found) return $found[0];
+    }
+    foreach ($dirs as $d) {
+        if (!@is_dir($d)) @mkdir($d, 0700, true);
+        if (!@is_dir($d) || !@is_writable($d)) continue;
+        if ($d === __DIR__ . '/data') {
+            @file_put_contents("$d/.htaccess", "<IfModule mod_authz_core.c>\n  Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n  Deny from all\n</IfModule>\n");
+            @file_put_contents("$d/web.config", "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<configuration><system.webServer><security><requestFiltering><fileExtensions allowUnlisted=\"false\" /></requestFiltering></security></system.webServer></configuration>\n");
+            @file_put_contents("$d/index.php", "<?php\nhttp_response_code(403);\n");
+        }
+        return $d . '/practices-' . bin2hex(random_bytes(12)) . '.sqlite';
+    }
+    bad('The server cannot save practice data: no writable folder.');
+}
+
+function db() {
+    static $db = null;
+    if ($db) return $db;
+    if (!extension_loaded('pdo_sqlite')) bad('The server is missing the SQLite extension for PHP (pdo_sqlite).');
+    // One request at a time may create the file, so two first visitors cannot make two databases.
+    $lock = fopen(sys_get_temp_dir() . '/dgp-' . md5(__DIR__) . '.lock', 'c');
+    if ($lock) flock($lock, LOCK_EX);
+    $db = new PDO('sqlite:' . dgp_db_path(), null, null, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_TIMEOUT => 10,
+    ]);
+    $db->exec('PRAGMA foreign_keys = ON');
+    if ((int)$db->query('PRAGMA user_version')->fetchColumn() < 1) dgp_create($db);
+    if ($lock) { flock($lock, LOCK_UN); fclose($lock); }
+    return $db;
+}
+
+function dgp_create($db) {
+    $db->beginTransaction();
+    foreach ([
+        'CREATE TABLE venues(id INTEGER PRIMARY KEY, name TEXT NOT NULL, sports TEXT NOT NULL)',
+        'CREATE TABLE courts(id INTEGER PRIMARY KEY, venue_id INTEGER NOT NULL REFERENCES venues(id) ON DELETE CASCADE, name TEXT NOT NULL)',
+        'CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE, phone TEXT NOT NULL DEFAULT \'\', role TEXT NOT NULL, pass_hash TEXT, active INTEGER NOT NULL DEFAULT 1, invite_hash TEXT, invite_expires INTEGER)',
+        'CREATE TABLE sessions(token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires INTEGER NOT NULL)',
+        'CREATE TABLE fails(who TEXT NOT NULL, at INTEGER NOT NULL)',
+        'CREATE TABLE seasons(id INTEGER PRIMARY KEY, name TEXT NOT NULL, start TEXT NOT NULL, end TEXT NOT NULL)',
+        'CREATE TABLE teams(id INTEGER PRIMARY KEY, season_id INTEGER NOT NULL REFERENCES seasons(id) ON DELETE CASCADE, name TEXT NOT NULL, sport TEXT NOT NULL, division TEXT NOT NULL DEFAULT \'\')',
+        'CREATE TABLE team_coaches(team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY(team_id, user_id))',
+        // week = "" is the normal weekly pattern; a Monday date is that one week only.
+        'CREATE TABLE hours(id INTEGER PRIMARY KEY, season_id INTEGER NOT NULL REFERENCES seasons(id) ON DELETE CASCADE, week TEXT NOT NULL DEFAULT \'\', court_id INTEGER NOT NULL REFERENCES courts(id) ON DELETE CASCADE, dow INTEGER NOT NULL, start INTEGER NOT NULL, end INTEGER NOT NULL)',
+        'CREATE TABLE custom_weeks(season_id INTEGER NOT NULL REFERENCES seasons(id) ON DELETE CASCADE, week TEXT NOT NULL, PRIMARY KEY(season_id, week))',
+        // court_id NULL = every court in the gym.
+        'CREATE TABLE blocks(id INTEGER PRIMARY KEY, venue_id INTEGER NOT NULL REFERENCES venues(id) ON DELETE CASCADE, court_id INTEGER REFERENCES courts(id) ON DELETE CASCADE, kind TEXT NOT NULL, reason TEXT NOT NULL DEFAULT \'\', date TEXT NOT NULL, start INTEGER NOT NULL, end INTEGER NOT NULL, series TEXT NOT NULL)',
+        'CREATE TABLE bookings(id INTEGER PRIMARY KEY, team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE, court_id INTEGER NOT NULL REFERENCES courts(id), date TEXT NOT NULL, week TEXT NOT NULL, start INTEGER NOT NULL, end INTEGER NOT NULL, note TEXT NOT NULL DEFAULT \'\', booked_by INTEGER REFERENCES users(id) ON DELETE SET NULL, created INTEGER NOT NULL)',
+        'CREATE INDEX b_date ON bookings(date)',
+        'CREATE INDEX bl_date ON blocks(date)',
+        'CREATE TABLE settings(k TEXT PRIMARY KEY, v INTEGER NOT NULL)',
+        'CREATE TABLE log(id INTEGER PRIMARY KEY, at INTEGER NOT NULL, who TEXT NOT NULL, what TEXT NOT NULL)',
+        "INSERT INTO venues VALUES(1, 'DG Building', 'basketball,volleyball'), (2, 'P.S. 209', 'basketball')",
+        "INSERT INTO courts VALUES(1, 1, 'Court 1'), (2, 1, 'Court 2'), (3, 2, 'Court 1'), (4, 2, 'Court 2')",
+        'PRAGMA user_version = 1',
+    ] as $sql) $db->exec($sql);
+    $db->commit();
+}
+
+function q($sql, $args = []) { $s = db()->prepare($sql); $s->execute($args); return $s; }
+function rows($sql, $args = []) { return q($sql, $args)->fetchAll(); }
+function row($sql, $args = []) { return q($sql, $args)->fetch() ?: null; }
+function val($sql, $args = []) { return q($sql, $args)->fetchColumn(); }
+
+// Runs $fn holding the database's write lock, so checks and the save that follows act as one step.
+function locked($fn) {
+    db()->exec('BEGIN IMMEDIATE');
+    try { $r = $fn(); db()->exec('COMMIT'); return $r; }
+    catch (Throwable $e) { db()->exec('ROLLBACK'); throw $e; }
+}
+
+function setting($k) {
+    static $all = null;
+    if ($all === null) $all = array_map('intval', array_column(rows('SELECT k, v FROM settings'), 'v', 'k')) + DGP_DEFAULTS;
+    return $all[$k];
+}
+function note($user, $what) { q('INSERT INTO log(at, who, what) VALUES(?,?,?)', [time(), $user['name'] ?? 'System', $what]); }
+
+/* ---------- input ---------- */
+
+function text_in($v, $max, $label = null) {
+    $s = is_scalar($v) ? trim(preg_replace('/[\x00-\x1F\x7F]/u', ' ', (string)$v) ?? '') : '';
+    if ($s === '' && $label) bad("$label is missing.");
+    return mb_substr($s, 0, $max);
+}
+function date_in($v, $label = 'The date') {
+    $d = is_string($v) ? DateTime::createFromFormat('!Y-m-d', $v) : false;
+    if (!$d || $d->format('Y-m-d') !== $v) bad("$label is not a valid date.");
+    return $v;
+}
+function minutes_in($v, $label = 'The time') {
+    if (!is_int($v) || $v < 0 || $v > 1440) bad("$label is not valid.");
+    return $v;
+}
+function email_in($v) {
+    $e = strtolower(text_in($v, 200, 'Email'));
+    if (!filter_var($e, FILTER_VALIDATE_EMAIL)) bad('That email address does not look right.');
+    return $e;
+}
+function add_days($date, $n) { return (new DateTime($date))->modify(($n >= 0 ? '+' : '') . $n . ' days')->format('Y-m-d'); }
+function week_of($date) { return add_days($date, 1 - (int)(new DateTime($date))->format('N')); }
+function dow($date) { return (int)(new DateTime($date))->format('N'); }   // 1 = Monday
+function clock($m) { $h = intdiv($m, 60) % 24; return (($h + 11) % 12 + 1) . ':' . str_pad((string)($m % 60), 2, '0', STR_PAD_LEFT) . ($h < 12 ? ' AM' : ' PM'); }
+function nice_date($d) { return (new DateTime($d))->format('D, M j'); }
+
+/* ---------- sign-in ---------- */
+
+function current_user() {
+    $t = $_COOKIE[DGP_COOKIE] ?? '';
+    if (!is_string($t) || $t === '') return null;
+    return row('SELECT u.id, u.name, u.email, u.role FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires > ? AND u.active = 1',
+        [hash('sha256', $t), time()]);
+}
+function set_cookie($value, $expires) {
+    $local = in_array(explode(':', $_SERVER['HTTP_HOST'] ?? '')[0], ['localhost', '127.0.0.1'], true);
+    $dir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME']));
+    setcookie(DGP_COOKIE, $value, ['expires' => $expires, 'path' => rtrim($dir, '/') . '/', 'secure' => !$local, 'httponly' => true, 'samesite' => 'Strict']);
+}
+function start_session($userId) {
+    $t = bin2hex(random_bytes(32));
+    $exp = time() + 30 * 86400;
+    q('DELETE FROM sessions WHERE expires < ?', [time()]);
+    q('INSERT INTO sessions VALUES(?,?,?)', [hash('sha256', $t), $userId, $exp]);
+    set_cookie($t, $exp);
+}
+function check_fails($who) {
+    q('DELETE FROM fails WHERE at < ?', [time() - 900]);
+    if ((int)val('SELECT COUNT(*) FROM fails WHERE who = ?', [$who]) >= DGP_MAX_FAILS) bad('Too many wrong tries. Please wait 15 minutes.');
+}
+function add_fail($who) { q('INSERT INTO fails VALUES(?,?)', [$who, time()]); usleep(300000); }
+function password_in($v) {
+    if (!is_string($v) || mb_strlen($v) < 10) bad('Please use a password of at least 10 characters.');
+    if (strlen($v) > 72) bad('That password is too long.');
+    return password_hash($v, PASSWORD_DEFAULT);
+}
+function make_invite($userId) {
+    $t = bin2hex(random_bytes(24));
+    q('UPDATE users SET invite_hash = ?, invite_expires = ? WHERE id = ?', [hash('sha256', $t), time() + 14 * 86400, $userId]);
+    return site_url() . 'coach.html#invite=' . $t;
+}
+function site_url() {
+    $host = $_SERVER['HTTP_HOST'] ?? '';
+    if (!preg_match('/^[a-z0-9.-]+(:\d+)?$/i', $host)) bad('Bad host name.');
+    $http = preg_match('/^(localhost|127\.0\.0\.1)(:|$)/', $host) ? 'http' : 'https';
+    return "$http://$host" . rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'])), '/') . '/';
+}
+// Returns true only if the server accepted the message for sending.
+function send_mail($to, $subject, $body) {
+    $host = preg_replace('/^www\.|:\d+$/', '', $_SERVER['HTTP_HOST'] ?? 'dwarfgiraffe.com');
+    return @mail($to, $subject, $body . "\r\n\r\nDwarf Giraffe Athletic League\r\n",
+        "From: Dwarf Giraffe Practices <no-reply@$host>\r\nContent-Type: text/plain; charset=UTF-8");
+}
+
+/* ---------- schedule ---------- */
+
+function courts() {
+    return rows('SELECT c.id, c.name, c.venue_id, v.name venue, v.sports FROM courts c JOIN venues v ON v.id = c.venue_id ORDER BY v.id, c.id');
+}
+function free_hours($seasonId, $courtId, $date) {
+    $w = week_of($date);
+    $custom = val('SELECT 1 FROM custom_weeks WHERE season_id = ? AND week = ?', [$seasonId, $w]);
+    return rows('SELECT start, end FROM hours WHERE season_id = ? AND week = ? AND court_id = ? AND dow = ? ORDER BY start',
+        [$seasonId, $custom ? $w : '', $courtId, dow($date)]);
+}
+// Practices run back to back from the start of each free stretch: 3:30-5:30 gives 3:30 and 4:30.
+function slot_starts($free) {
+    $len = setting('practice_minutes');
+    $out = [];
+    foreach ($free as $f) for ($s = (int)$f['start']; $s + $len <= $f['end']; $s += $len) $out[] = $s;
+    return $out;
+}
+// Notes are for signed-in coaches; the public page never asks for them.
+function bookings_on($from, $to, $notes = false) {
+    return rows('SELECT ' . ($notes ? 'b.note, ' : '') . 'b.id, b.team_id, b.court_id, b.date, b.start, b.end, t.name team, t.sport, t.division, c.name court, v.name venue
+        FROM bookings b JOIN teams t ON t.id = b.team_id JOIN courts c ON c.id = b.court_id JOIN venues v ON v.id = c.venue_id
+        WHERE b.date BETWEEN ? AND ? ORDER BY b.date, b.start, b.court_id', [$from, $to]);
+}
+function blocks_on($from, $to) {
+    return rows('SELECT b.*, v.name venue, c.name court FROM blocks b JOIN venues v ON v.id = b.venue_id LEFT JOIN courts c ON c.id = b.court_id
+        WHERE b.date BETWEEN ? AND ? ORDER BY b.date, b.start', [$from, $to]);
+}
+function last_open_date() {
+    $now = (int)date('G') * 60 + (int)date('i');
+    return add_days(date('Y-m-d'), setting('window_days') - ($now < setting('open_time') ? 1 : 0));
+}
+function is_past($date, $start) { return strtotime("$date 00:00") + $start * 60 <= time(); }
+
+// Throws with a plain reason if this practice is not allowed. $admin may go past the weekly limit,
+// the booking window and the free hours, but never double-book a court or use the wrong gym.
+function check_booking($team, $courtId, $date, $start, $admin, $ignoreId = 0) {
+    $court = row('SELECT c.*, v.name venue, v.sports FROM courts c JOIN venues v ON v.id = c.venue_id WHERE c.id = ?', [$courtId]);
+    if (!$court) bad('That court does not exist.');
+    $end = $start + setting('practice_minutes');
+    if ($end > 1440) bad('That practice would run past midnight.');
+    if (!in_array($team['sport'], explode(',', $court['sports']), true)) bad(DGP_SPORTS[$team['sport']] . ' cannot be scheduled at ' . $court['venue'] . '.');
+    $season = row('SELECT * FROM seasons WHERE id = ?', [$team['season_id']]);
+    if ($date < $season['start'] || $date > $season['end']) bad('That date is outside the ' . $season['name'] . ' season.');
+
+    if (row('SELECT 1 FROM bookings WHERE court_id = ? AND date = ? AND start < ? AND end > ? AND id <> ?', [$courtId, $date, $end, $start, $ignoreId])) bad('Sorry, that court was just taken. Please pick another time.');
+    $bl = row('SELECT * FROM blocks WHERE venue_id = ? AND (court_id IS NULL OR court_id = ?) AND date = ? AND start < ? AND end > ?', [$court['venue_id'], $courtId, $date, $end, $start]);
+    if ($bl) bad($bl['kind'] === 'game' ? 'There is a game at that time.' : 'The court is closed at that time' . ($bl['reason'] !== '' ? ": {$bl['reason']}." : '.'));
+
+    if (!$admin) {
+        if (is_past($date, $start)) bad('That time has already passed.');
+        if ($date > last_open_date()) bad('That date is not open yet. Practices can be booked up to ' . setting('window_days') . ' days ahead, starting at ' . clock(setting('open_time')) . '.');
+        if (!in_array($start, slot_starts(free_hours($team['season_id'], $courtId, $date)), true)) bad('That time is not one of the free practice times.');
+        $n = (int)val('SELECT COUNT(*) FROM bookings WHERE team_id = ? AND week = ? AND id <> ?', [$team['id'], week_of($date), $ignoreId]);
+        if ($n >= setting('per_week')) bad($team['name'] . ' already has ' . (setting('per_week') === 1 ? 'a practice' : "$n practices") . ' that week.');
+    }
+    $clash = row('SELECT t.name FROM bookings b JOIN teams t ON t.id = b.team_id JOIN team_coaches a ON a.team_id = b.team_id JOIN team_coaches m ON m.user_id = a.user_id AND m.team_id = ?
+        WHERE b.date = ? AND b.start < ? AND b.end > ? AND b.id <> ?', [$team['id'], $date, $end, $start, $ignoreId]);
+    if ($clash) bad("The coach already has a practice at that time with {$clash['name']}.");
+    return $end;
+}
+
+function tell_coaches($teamId, $subject, $body) {
+    foreach (rows('SELECT u.email FROM team_coaches tc JOIN users u ON u.id = tc.user_id WHERE tc.team_id = ? AND u.active = 1', [$teamId]) as $u) send_mail($u['email'], $subject, $body);
+}
+function describe($b) { return "{$b['team']}, " . nice_date($b['date']) . ' ' . clock((int)$b['start']) . ", {$b['venue']} {$b['court']}"; }

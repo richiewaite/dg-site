@@ -1,0 +1,332 @@
+// Coach booking and admin portal. api.php checks every rule again; this page only shows them.
+let S = null, A = null;                  // S: signed-in user, teams, courts, rules. A: admin lists.
+let tab = 'schedule', date, teamId = '', seasonId = '', moving = null, hoursWeek = '';
+let view = localStorage.getItem('dgp-view') || 'simple';   // coaches: 'simple' (open times by day) or 'grid' (all courts)
+const app = $('app'), dlg = $('dlg');
+const isAdmin = () => S.user.role === 'admin';
+const say = (text, kind) => { $('note').replaceChildren(text ? h('div.msg' + (kind ? '.' + kind : ''), {}, text) : ''); if (text) scrollTo({ top: 0, behavior: 'smooth' }); };
+const field = (label, el) => h('label', {}, label, el);
+const input = (value, props) => h('input', { value: value ?? '', ...props });
+const select = (opts, value, props) => h('select', props, opts.map(([v, t]) => h('option', { value: v, selected: String(v) === String(value ?? '') }, t)));
+const tag = sport => h('span.tag.' + sport, {}, S.sports[sport]);
+const times = (value, props) => { const t = new Set([value]); for (let m = 360; m <= 1410; m += 30) t.add(m); return select([...t].filter(x => x !== undefined).sort((a, b) => a - b).map(m => [m, clock(m)]), value, props); };
+
+// Runs a save, showing any problem beside the button and blocking double clicks.
+function go(label, fn, cls = '') {
+  const b = h('button.btn' + cls, { type: 'button', onclick: async () => {
+    b.disabled = true;
+    try { await fn(); } catch (e) {
+      if (e.signin) { dlg.close(); await start(); return; }
+      const where = b.closest('dialog,.box') || app; where.querySelector('.msg.err.here')?.remove();
+      (b.closest('.row') || b).before(h('div.msg.err.here', { role: 'alert' }, e.message || String(e)));
+    } finally { b.disabled = false; }
+  } }, label);
+  return b;
+}
+function open(title, ...body) { dlg.replaceChildren(h('div', {}, h('h2', {}, title), body)); if (!dlg.open) dlg.showModal(); }
+const closeBtn = (t = 'Close') => h('button.btn', { type: 'button', onclick: () => dlg.close() }, t);
+function confirmBox(title, text, label, fn) { open(title, h('p', { style: 'margin-bottom:1rem' }, text), h('div.row', {}, go(label, async () => { await fn(); dlg.close(); }, '.main'), closeBtn('Go back'))); }
+
+/* ---------- sign-in ---------- */
+async function start() {
+  const inv = /^#invite=([0-9a-f]+)$/.exec(location.hash);
+  if (inv) return invite(inv[1]);
+  S = await api('me');
+  $('out').hidden = !S.user;
+  if (!S.user) return signIn();
+  date = date || S.today;
+  if (!S.teams.some(t => t.id == teamId)) teamId = isAdmin() ? '' : (S.teams[0]?.id ?? '');
+  if (isAdmin()) await loadAdmin();
+  draw();
+}
+async function loadAdmin() {
+  A = await api('admin');
+  if (!A.seasons.some(s => s.id == seasonId)) seasonId = (A.seasons.find(s => s.start <= S.today && s.end >= S.today) || A.seasons.filter(s => s.end >= S.today).pop() || A.seasons[0])?.id ?? '';
+}
+function signIn() {
+  const em = input('', { type: 'email', autocomplete: 'username' }), pw = input('', { type: 'password', autocomplete: 'current-password' });
+  const b = go('Sign in', async () => { await api('login', { email: em.value, password: pw.value }); say(''); await start(); }, '.main');
+  pw.onkeydown = e => { if (e.key === 'Enter') b.click(); };
+  app.replaceChildren(h('div.box.narrow', {}, h('h1', {}, 'Coach sign-in'), h('p.sub', { style: 'margin-bottom:1rem' }, 'Coaches are invited by the league. Forgot your password? Ask the league for a new link.'),
+    field('Email', em), field('Password', pw), h('div.row', {}, b)),
+    h('p.narrow', { style: 'text-align:center' }, h('button.plain', { onclick: setup }, 'League admin: first-time setup')));
+}
+function setup() {
+  const sp = input('', { type: 'password', autocomplete: 'off' }), n = input('', { autocomplete: 'name' }), em = input('', { type: 'email', autocomplete: 'username' }), pw = input('', { type: 'password', autocomplete: 'new-password' });
+  app.replaceChildren(h('div.box.narrow', {}, h('h1', {}, 'Admin setup'), h('p.sub', { style: 'margin-bottom:1rem' }, 'This makes your own admin login. You only need the website admin password this once.'),
+    field('Website admin password', sp), field('Your name', n), field('Your email', em), field('Choose a new password (10 characters or more)', pw),
+    h('div.row', {}, go('Create my login', async () => { await api('setup', { site_password: sp.value, name: n.value, email: em.value, password: pw.value }); await start(); }, '.main'), h('button.btn', { onclick: signIn }, 'Back'))));
+}
+async function invite(token) {
+  const leave = () => history.replaceState(null, '', location.pathname);
+  try {
+    const u = await api('invite_info', { token });
+    const pw = input('', { type: 'password', autocomplete: 'new-password' });
+    app.replaceChildren(h('div.box.narrow', {}, h('h1', {}, 'Welcome, ' + u.name), h('p.sub', { style: 'margin-bottom:1rem' }, 'Choose a password. You will sign in with ' + u.email + '.'),
+      input(u.email, { type: 'email', autocomplete: 'username', hidden: true }), field('Password (10 characters or more)', pw),
+      h('div.row', {}, go('Save and continue', async () => { await api('invite_accept', { token, password: pw.value }); leave(); await start(); }, '.main'))));
+  } catch (e) { leave(); await start(); say(e.message, 'err'); }
+}
+$('out').onclick = async () => { await api('logout').catch(() => {}); teamId = ''; tab = 'schedule'; moving = null; say(''); start(); };
+addEventListener('hashchange', () => { if (location.hash.startsWith('#invite=')) start(); });
+
+/* ---------- layout ---------- */
+const TABS = { schedule: ['Schedule', schedule], quick: ['Quick Book', quick], mine: ['My practices', mine] };
+const ADMIN = { seasons: ['Seasons', seasons], teams: ['Teams', teams], people: ['Coaches', people], hours: ['Free hours', hours], blocks: ['Games & closures', blocks], rules: ['Rules', rules], log: ['Activity', activity] };
+async function draw() {
+  const all = isAdmin() ? { ...TABS, mine: ['All practices', mine], ...ADMIN } : TABS, now = tab, box = h('div');
+  app.replaceChildren(h('nav.tabs', { 'aria-label': 'Sections' }, Object.entries(all).map(([k, [t]]) => h('button', { 'aria-current': k === tab ? 'page' : null, onclick: () => { tab = k; say(''); draw(); } }, t))), box);
+  app.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  try {
+    const body = await all[tab][1]();
+    if (tab === now) box.replaceChildren(...[body].flat(9).filter(Boolean));
+    const on = box.querySelector('.strip .on'); if (on) on.parentNode.scrollLeft = on.offsetLeft - on.parentNode.offsetLeft - 80;
+  }
+  catch (e) { if (e.signin) return start(); box.replaceChildren(h('div.msg.err', {}, e.message)); }
+}
+const teamLabel = t => t.name + (t.division ? ' (' + t.division + ')' : '');
+const noTeam = () => h('div.msg', {}, isAdmin() ? 'Add a season and a team first, using the tabs above.' : 'You have no team this season yet. Ask the league to add you to one.');
+
+/* ---------- schedule ---------- */
+const viewPick = () => h('div.row', { role: 'group', 'aria-label': 'View' }, [['simple', 'Open times'], ['grid', 'All courts']].map(([k, t]) => h('button.btn' + (view === k ? '.main' : ''), { 'aria-pressed': String(view === k), onclick: () => { view = k; localStorage.setItem('dgp-view', k); draw(); } }, t)));
+const moveBar = () => moving && h('div.msg.move', {}, h('div.row.bar', { style: 'margin:0' }, h('span', {}, 'Moving ', h('b', {}, moving.team), ' from ' + niceDate(moving.date) + ', ' + clock(moving.start) + '. Pick the new time.'), h('button.btn.small', { onclick: () => { moving = null; draw(); } }, 'Stop moving')));
+// Phone-first view: tap a day, then tap a court.
+async function openTimes() {
+  const r = await api('openings', { team: teamId, move: moving?.id }), team = S.teams.find(t => t.id == teamId);
+  let day = r.days.find(d => d.date === date) || r.days[0];
+  if (!day.open.length && !openTimes.touched) day = r.days.find(d => d.open.length) || day;
+  date = day.date;
+  const wk = r.mine.find(b => mondayOf(b.date) === mondayOf(date)), startsAt = [...new Set(day.open.map(o => o.start))].sort((a, b) => a - b);
+  return [moveBar(),
+    h('div.row.end.bar', {}, S.teams.length > 1 ? field('Team', select(S.teams.map(t => [t.id, teamLabel(t)]), teamId, { disabled: !!moving, onchange: e => { teamId = e.target.value; draw(); } })) : h('b', {}, team.name, ' ', tag(team.sport)), viewPick()),
+    h('div.strip', {}, r.days.map(d => h('button' + (d === day ? '.on' : ''), { 'aria-pressed': String(d === day), onclick: () => { date = d.date; openTimes.touched = true; draw(); } },
+      h('span', {}, d.date === S.today ? 'Today' : toDate(d.date).toLocaleDateString('en-US', { weekday: 'short' })), h('b', {}, String(toDate(d.date).getDate())), h('small', {}, r.mine.some(b => b.date === d.date) ? 'Yours' : d.used ? 'Booked' : d.open.length ? d.open.length + ' open' : 'None')))),
+    h('h2', {}, niceDate(date, true)),
+    wk && !moving && h('div.msg.good', {}, h('b', {}, 'Your practice this week: '), `${niceDate(wk.date)}, ${span(wk.start, wk.end)}, ${wk.venue}, ${wk.court}.`, h('div.row', { style: 'margin-top:.5rem' }, h('button.btn.small', { onclick: () => startMove(wk) }, 'Move'), h('button.btn.small.danger', { onclick: () => askCancel(wk) }, 'Cancel practice'))),
+    startsAt.length ? startsAt.map(s => h('div.box', {}, h('b', { style: 'font-size:1.05rem' }, span(s, s + S.rules.practice_minutes)), h('div.picks', {}, day.open.filter(o => o.start === s).map(o => { const c = S.courts.find(x => x.id == o.court);
+      return h('button.pick', { onclick: () => reserve({ date, court: c, start: s }) }, h('b', {}, c.venue), h('span', {}, c.name)); }))))
+      : !wk && h('div.msg', {}, 'No open times this day. Try a day with a number under it.')];
+}
+async function schedule() {
+  if (isAdmin() ? !A.seasons.length : !S.teams.length) return noTeam();
+  if (!isAdmin() && view === 'simple') return openTimes();
+  const team = S.teams.find(t => t.id == teamId);
+  const d = await api('day', { date, team: isAdmin() ? undefined : teamId, season: seasonId });
+  const who = isAdmin()
+    ? field('Season', select(A.seasons.map(s => [s.id, s.name]), seasonId, { onchange: e => { seasonId = e.target.value; draw(); } }))
+    : field('Team', select(S.teams.map(t => [t.id, teamLabel(t)]), teamId, { disabled: !!moving, onchange: e => { teamId = e.target.value; draw(); } }));
+  const used = team && !moving && d.week_used >= S.rules.per_week, late = date > d.last_open;
+  const info = !d.in_season ? 'This date is outside the season.'
+    : isAdmin() ? 'Pick an open time to book a team. To use any other time, choose Add a practice.'
+    : late ? 'This day is not open yet. You can book ' + S.rules.window_days + ' days ahead, starting at ' + clock(S.rules.open_time) + '.'
+    : used ? team.name + ' already has its practice for this week. To change it, use My practices.'
+    : 'Pick an open time to reserve it. Each team gets ' + S.rules.per_week + ' practice' + (S.rules.per_week > 1 ? 's' : '') + ' a week, Monday to Sunday.';
+  const canBook = d.in_season && (isAdmin() || (!late && !used));
+  return [
+    moveBar(),
+    h('div.row.end.bar', {}, who,
+      h('div.row.end', {},
+        h('button.btn', { 'aria-label': 'Previous day', onclick: () => { date = addDays(date, -1); draw(); } }, '‹'),
+        field('Date', input(date, { type: 'date', onchange: e => { if (e.target.value) { date = e.target.value; draw(); } } })),
+        h('button.btn', { 'aria-label': 'Next day', onclick: () => { date = addDays(date, 1); draw(); } }, '›')),
+      isAdmin() ? h('button.btn', { onclick: () => reserve({ date }) }, 'Add a practice') : viewPick()),
+    h('h2', { style: 'margin-top:0' }, niceDate(date, true)), h('p.sub', { style: 'margin-bottom:.8rem' }, info),
+    grid(d, team, canBook),
+    h('p.muted', { style: 'margin-top:.6rem' }, d.bookings.length + (d.bookings.length === 1 ? ' practice' : ' practices') + ' this day')];
+}
+function grid(d, team, canBook) {
+  const all = [...d.bookings, ...d.blocks, ...Object.values(d.courts).flatMap(c => c.free)];
+  if (!all.length) return h('div.msg', {}, 'All courts are closed this day.');
+  const top = Math.floor(Math.max(0, Math.min(...all.map(x => x.start)) - 30) / 30) * 30, end = Math.min(1440, Math.ceil((Math.max(...all.map(x => x.end)) + 30) / 30) * 30);
+  const px = 38 / 30, height = (end - top) * px, at = (a, b) => `top:${(a - top) * px}px;height:${(b - a) * px}px`;
+  const hit = (list, a, b) => list.some(x => x.start < b && x.end > a);
+  const len = S.rules.practice_minutes, mine = new Set(S.teams.map(t => +t.id));
+  const rowsT = []; for (let m = top; m < end; m += 30) rowsT.push(h('span', { style: `top:${(m - top) * px}px` }, clock(m)));
+  return h('div.day', {}, h('div.head', { style: 'border-left:0' }), S.courts.map(c => {
+    const sports = c.sports.split(',');
+    return h('div.head', {}, c.venue, h('br'), c.name, sports.length === 1 && h('small', {}, S.sports[sports[0]] + ' only'));
+  }), h('div.times', { style: `height:${height}px` }, rowsT), S.courts.map(c => {
+    const free = d.courts[c.id].free, bk = d.bookings.filter(b => b.court_id == c.id), bl = d.blocks.filter(b => b.venue_id == c.venue_id && (!b.court_id || b.court_id == c.id));
+    const allowed = !team || c.sports.split(',').includes(team.sport), col = h('div.col', { style: `height:${height}px` });
+    for (let m = top; m < end; m += 30) if (!hit(free, m, m + 30) && !hit(bk, m, m + 30) && !hit(bl, m, m + 30)) col.append(h('div.shut', { style: at(m, m + 30) }, 'Closed'));
+    free.forEach(f => col.append(h('div.free', { style: at(f.start, f.end) })));
+    d.courts[c.id].slots.forEach(s => {
+      if (hit(bk, s, s + len) || hit(bl, s, s + len)) return;
+      const ok = canBook && allowed && (isAdmin() || s > d.now);
+      col.append(ok ? h('button.slot', { style: at(s, s + len), 'aria-label': `Open, ${c.venue} ${c.name}, ${span(s, s + len)}`, onclick: () => reserve({ date, court: c, start: s }) }, 'Open')
+        : h('div.slot.off', { style: at(s, s + len) }, s <= d.now ? '' : 'Open'));
+    });
+    bl.forEach(b => col.append(h('div.block', { style: at(Math.max(b.start, top), Math.min(b.end, end)) }, h('b', {}, b.kind === 'game' ? 'Game' : 'Closed'), b.reason)));
+    bk.forEach(b => { const own = isAdmin() || mine.has(+b.team_id), kids = [h('span', {}, span(b.start, b.end)), h('b', {}, b.team)];
+      col.append(own ? h('button.bk.' + b.sport, { style: at(b.start, b.end), onclick: () => details(b) }, kids) : h('div.bk.' + b.sport, { style: at(b.start, b.end), title: b.note || null }, kids)); });
+    return col;
+  }));
+}
+// The reserve form. With no court and time (admin only) it asks for them.
+function reserve({ date: d, court, start }) {
+  if (moving) {
+    const m = moving, note = m.note;
+    return confirmBox('Move this practice?', `${m.team}: from ${niceDate(m.date)}, ${clock(m.start)} to ${niceDate(d)}, ${clock(start)} at ${court.venue}, ${court.name}.`, 'Move it', async () => {
+      const r = await api('book', { move: m.id, court: +court.id, date: d, start, note }); moving = null; say('Moved: ' + r.text, 'good'); await draw(); });
+  }
+  const list = isAdmin() ? S.teams.filter(t => t.season_id == seasonId) : S.teams.filter(t => t.id == teamId);
+  const usable = court ? list.filter(t => court.sports.split(',').includes(t.sport)) : list;
+  if (!usable.length) return open('No team to book', h('p', { style: 'margin-bottom:1rem' }, 'There is no team in this season that can use this court.'), closeBtn());
+  const t = select([...(usable.length > 1 ? [['', 'Choose a team']] : []), ...usable.map(x => [x.id, teamLabel(x)])], usable.length > 1 ? '' : usable[0].id), note = input('', { maxlength: 200, placeholder: 'Optional. Other coaches can see it.' });
+  const c = court ? null : select(S.courts.map(x => [x.id, x.venue + ', ' + x.name])), dt = court ? null : input(d, { type: 'date' }), st = court ? null : times(1080);
+  open(court ? `${court.venue}, ${court.name}` : 'Add a practice',
+    court && h('p', { style: 'margin-bottom:1rem' }, h('b', {}, niceDate(d, true)), h('br'), span(start, start + S.rules.practice_minutes)),
+    !court && [field('Court', c), field('Date', dt), field('Start time', st), h('p.muted', { style: 'margin-bottom:.8rem' }, 'As an admin you can book outside the free hours and go past the weekly limit. You cannot double-book a court.')],
+    field('Team', t), field('Note', note),
+    h('p.muted', { style: 'margin-bottom:.9rem' }, 'Practice is ' + S.rules.practice_minutes + ' minutes. The team’s coaches get an email.'),
+    h('div.row', {}, go('Reserve', async () => {
+      if (!t.value) throw new Error('Choose a team.');
+      const r = await api('book', { team: +t.value, court: +(court ? court.id : c.value), date: court ? d : dt.value, start: court ? start : +st.value, note: note.value });
+      dlg.close(); say('Booked: ' + r.text, 'good'); if (tab === 'quick') tab = 'mine'; await draw();
+    }, '.main'), closeBtn('Cancel')));
+}
+function details(b) {
+  open(b.team, h('p', { style: 'margin-bottom:1rem' }, tag(b.sport), h('br'), niceDate(b.date, true), h('br'), span(b.start, b.end) + ', ' + b.venue + ', ' + b.court, b.note && [h('br'), 'Note: ' + b.note]),
+    h('div.row', {}, h('button.btn', { onclick: () => startMove(b) }, 'Move'), h('button.btn.danger', { onclick: () => askCancel(b) }, 'Cancel practice'), closeBtn()));
+}
+function startMove(b) { dlg.close(); moving = b; if (isAdmin()) seasonId = S.teams.find(t => t.id == b.team_id)?.season_id ?? seasonId; else teamId = b.team_id; date = b.date; tab = 'schedule'; say(''); draw(); }
+const askCancel = b => confirmBox('Cancel this practice?', `${b.team}, ${niceDate(b.date)}, ${span(b.start, b.end)}. Someone else can then book the time. Remember to tell your team.`, 'Cancel practice', async () => { await api('cancel', { id: +b.id }); say('Practice cancelled.', 'good'); await draw(); });
+
+async function mine() {
+  const { bookings } = await api('mine');
+  return [h('h2', { style: 'margin-top:0' }, isAdmin() ? 'All upcoming practices' : 'My upcoming practices'),
+    bookings.length ? h('div.box', {}, bookings.map(b => h('div.item', {}, h('div', {}, h('b', {}, b.team), ' ', tag(b.sport), h('div', {}, niceDate(b.date) + ', ' + span(b.start, b.end)), h('div.muted', {}, b.venue + ', ' + b.court + (b.note ? '. Note: ' + b.note : ''))),
+      h('div.row', {}, h('button.btn.small', { onclick: () => startMove(b) }, 'Move'), h('button.btn.small.danger', { onclick: () => askCancel(b) }, 'Cancel')))))
+      : h('div.msg', {}, 'Nothing booked yet.')];
+}
+function quick() {
+  if (!S.teams.length) return noTeam();
+  const t = select(S.teams.map(x => [x.id, teamLabel(x)]), teamId), v = select([['0', 'Any gym']]), d = input(date < S.today ? S.today : date, { type: 'date', min: S.today }), tm = times(1080), res = h('div');
+  const gyms = () => { const s = S.teams.find(x => x.id == t.value).sport, seen = new Map(S.courts.filter(c => c.sports.split(',').includes(s)).map(c => [c.venue_id, c.venue])); v.replaceChildren(...[...(seen.size > 1 ? [['0', 'Any gym']] : []), ...seen].map(([a, b]) => h('option', { value: a }, b))); res.replaceChildren(); };
+  t.onchange = gyms; gyms();
+  const line = o => h('div.item', {}, h('div', {}, h('b', {}, niceDate(o.date) + ', ' + span(o.start, o.end)), h('div.muted', {}, o.place)), h('button.btn.main.small', { onclick: () => {
+    const x = S.teams.find(y => y.id == t.value); moving = null; if (isAdmin()) seasonId = x.season_id; teamId = isAdmin() ? '' : x.id;
+    reserve({ date: o.date, court: S.courts.find(c => c.id == o.court), start: o.start });
+    const pickT = dlg.querySelector('select'); if (pickT) pickT.value = x.id; } }, 'Book'));
+  return [h('div.box.narrow', {}, h('h2', { style: 'margin-top:0' }, 'Quick Book'), field('Team', t), field('Which gym?', v), field('When?', d), field('Around what time?', tm),
+    h('div.row', {}, go('Find open courts', async () => {
+      res.replaceChildren(); const r = await api('find', { team: +t.value, venue: +v.value, date: d.value, near: +tm.value });
+      res.replaceChildren(h('div.box', {}, r.same.length ? [h('h3', { style: 'margin-top:0' }, 'Open on ' + niceDate(d.value)), r.same.map(line)] : [h('p', {}, r.why), r.next.length ? [h('h3', {}, 'Next open times'), r.next.map(line)] : null]));
+    }, '.main'))), h('div.narrow', {}, res)];
+}
+
+/* ---------- admin ---------- */
+const saved = async msg => { dlg.close(); S = await api('me'); await loadAdmin(); say(msg, 'good'); await draw(); };
+function seasons() {
+  const edit = s => {
+    const n = input(s?.name, { placeholder: 'Spring 2027' }), a = input(s?.start, { type: 'date' }), b = input(s?.end, { type: 'date' });
+    const cp = select([['', 'Start empty'], ...A.seasons.map(x => [x.id, x.name])]), ct = h('input', { type: 'checkbox' });
+    open(s ? 'Edit season' : 'New season', field('Name', n), field('First day', a), field('Last day', b),
+      !s && A.seasons.length > 0 && [field('Copy free hours from', cp), h('label.check', {}, ct, 'Copy its teams and coaches too')],
+      h('div.row', {}, go('Save', async () => { await api('season_save', { id: s?.id, name: n.value, start: a.value, end: b.value, copy_from: +cp.value, copy_teams: ct.checked }).then(r => { if (!s) seasonId = r.id; }); await saved('Season saved.'); }, '.main'), closeBtn('Cancel')));
+  };
+  return [h('div.row.bar', {}, h('h2', { style: 'margin:0' }, 'Seasons'), h('button.btn.main', { onclick: () => edit() }, 'New season')),
+    A.seasons.length ? h('div.box', {}, A.seasons.map(s => h('div.item', {}, h('div', {}, h('b', {}, s.name), h('div.muted', {}, niceDate(s.start) + ' to ' + niceDate(s.end) + ', ' + A.teams.filter(t => t.season_id == s.id).length + ' teams')),
+      h('div.row', {}, h('button.btn.small', { onclick: () => edit(s) }, 'Edit'), h('button.btn.small.danger', { onclick: () => confirmBox('Delete ' + s.name + '?', 'This also deletes its teams, free hours and every practice in it. It cannot be undone.', 'Delete season', async () => { await api('season_delete', { id: s.id }); await saved('Season deleted.'); }) }, 'Delete')))))
+      : h('div.msg', {}, 'Start here: make a season, set its free hours, add coaches, then add teams.')];
+}
+const seasonPick = () => field('Season', select(A.seasons.map(s => [s.id, s.name]), seasonId, { onchange: e => { seasonId = e.target.value; draw(); } }));
+function teams() {
+  if (!A.seasons.length) return h('div.msg', {}, 'Make a season first.');
+  const edit = t => {
+    const n = input(t?.name), sp = select(Object.entries(S.sports), t?.sport), dv = input(t?.division, { placeholder: 'Minors, Majors, High School…' });
+    const boxes = A.users.filter(u => u.active || t?.coaches.includes(+u.id)).map(u => [u, h('input', { type: 'checkbox', checked: !!t?.coaches.includes(+u.id) })]);
+    open(t ? 'Edit team' : 'New team', field('Team name', n), field('Sport', sp), field('Division', dv), h('h3', {}, 'Coaches'), boxes.length ? boxes.map(([u, b]) => h('label.check', {}, b, u.name)) : h('p.muted', { style: 'margin-bottom:1rem' }, 'Add coaches in the Coaches tab first.'),
+      h('div.row', {}, go('Save', async () => { await api('team_save', { id: t?.id, season: +seasonId, name: n.value, sport: sp.value, division: dv.value, coaches: boxes.filter(x => x[1].checked).map(x => +x[0].id) }); await saved('Team saved.'); }, '.main'), closeBtn('Cancel')));
+  };
+  const list = A.teams.filter(t => t.season_id == seasonId);
+  return [h('div.row.end.bar', {}, seasonPick(), h('button.btn.main', { onclick: () => edit() }, 'New team')),
+    list.length ? h('div.box', {}, list.map(t => h('div.item', {}, h('div', {}, h('b', {}, t.name), ' ', tag(t.sport), h('div.muted', {}, [t.division, t.coaches.map(id => A.users.find(u => u.id == id)?.name).join(', ') || 'No coach yet'].filter(Boolean).join(' · '))),
+      h('div.row', {}, h('button.btn.small', { onclick: () => edit(t) }, 'Edit'), h('button.btn.small.danger', { onclick: () => confirmBox('Delete ' + t.name + '?', 'This also deletes its practices. It cannot be undone.', 'Delete team', async () => { await api('team_delete', { id: t.id }); await saved('Team deleted.'); }) }, 'Delete')))))
+      : h('div.msg', {}, 'No teams in this season yet.')];
+}
+function people() {
+  const edit = u => {
+    const n = input(u?.name), em = input(u?.email, { type: 'email' }), ph = input(u?.phone, { type: 'tel' }), ro = select([['coach', 'Coach'], ['admin', 'Admin (can change everything)']], u?.role), on = h('input', { type: 'checkbox', checked: !u || !!u.active });
+    open(u ? 'Edit ' + u.name : 'New coach', field('Name', n), field('Email', em), field('Phone (only admins see it)', ph), field('Access', ro), u && h('label.check', {}, on, 'Can sign in'),
+      h('div.row', {}, go('Save', async () => { const r = await api('user_save', { id: u?.id, name: n.value, email: em.value, phone: ph.value, role: ro.value, active: on.checked }); await saved('Saved.'); if (!u) inviteBox(A.users.find(x => x.id == r.id)); }, '.main'), closeBtn('Cancel')));
+  };
+  const inviteBox = u => {
+    const out = h('div');
+    const make = send => async () => {
+      const r = await api('user_invite', { id: u.id, send }), link = input(r.link, { readonly: true, 'aria-label': 'Invite link', style: 'width:100%' });
+      out.replaceChildren(h('div.msg' + (send && !r.sent ? '.err' : '.good'), {}, !send ? 'Here is the link. Text or email it to ' + u.name + '.' : r.sent ? 'Email sent to ' + u.email + '. If it does not arrive, send this link yourself.' : 'The server could not send the email. Send this link yourself.'),
+        link, h('div.row', { style: 'margin:.6rem 0 1rem' }, h('button.btn.small', { onclick: async e => { link.select(); try { await navigator.clipboard.writeText(r.link); e.target.textContent = 'Copied'; } catch (x) { document.execCommand('copy'); } } }, 'Copy link')));
+      await loadAdmin();
+    };
+    open((u.joined ? 'New password link for ' : 'Invite ') + u.name, h('p', { style: 'margin-bottom:1rem' }, 'The link lets them choose a password. It works once, lasts 14 days, and replaces any earlier link.'), out,
+      h('div.row', {}, go('Email it', make(true), '.main'), go('Just show me the link', make(false)), h('button.btn', { onclick: () => { dlg.close(); draw(); } }, 'Done')));
+  };
+  return [h('div.row.bar', {}, h('h2', { style: 'margin:0' }, 'Coaches and admins'), h('button.btn.main', { onclick: () => edit() }, 'Add a coach')),
+    h('div.box', {}, A.users.map(u => h('div.item', {}, h('div', {}, h('b', {}, u.name), u.role === 'admin' && ' (admin)', h('div.muted', {}, u.email + (u.phone ? ' · ' + u.phone : '')), h('div.muted', {}, !u.active ? 'Login turned off' : u.joined ? 'Has a login' : u.invite_expires > Date.now() / 1000 ? 'Invited, not joined yet' : 'Not invited yet')),
+      h('div.row', {}, u.active ? h('button.btn.small', { onclick: () => inviteBox(u) }, u.joined ? 'New password link' : 'Invite') : null, h('button.btn.small', { onclick: () => edit(u) }, 'Edit')))))];
+}
+async function hours() {
+  if (!A.seasons.length) return h('div.msg', {}, 'Make a season first.');
+  const season = A.seasons.find(s => s.id == seasonId), r = await api('hours', { season: +seasonId, week: hoursWeek });
+  const venues = [...new Map(S.courts.map(c => [c.venue_id, c.venue]))], ofVenue = v => S.courts.filter(c => c.venue_id == v).map(c => +c.id);
+  const opts = venues.flatMap(([v, name]) => [['v' + v, name + ', both courts'], ...S.courts.filter(c => c.venue_id == v).map(c => ['c' + c.id, name + ', ' + c.name])]);
+  // Same times on both courts of a gym are shown as one line.
+  const lines = [], left = r.hours.map(x => ({ ...x }));
+  while (left.length) {
+    const x = left.shift(), v = S.courts.find(c => c.id == x.court).venue_id, same = left.filter(y => y.dow == x.dow && y.start == x.start && y.end == x.end && ofVenue(v).includes(+y.court));
+    const both = same.length + 1 === ofVenue(v).length; if (both) same.forEach(y => left.splice(left.indexOf(y), 1));
+    lines.push({ dow: +x.dow, where: both ? 'v' + v : 'c' + x.court, start: +x.start, end: +x.end });
+  }
+  const box = h('div');
+  const paint = () => box.replaceChildren(...DAYS.map((name, i) => h('div.box', {}, h('div.row.bar', { style: 'margin:0' }, h('b', {}, name + (hoursWeek ? ', ' + niceDate(addDays(r.week, i)).replace(/^\w+, /, '') : '')), h('button.btn.small', { onclick: () => { const last = lines.filter(l => l.dow === i + 1).pop(); lines.push({ dow: i + 1, where: last?.where || opts[0][0], start: last ? Math.min(last.end, 1380) : 1080, end: last ? Math.min(last.end + 60, 1440) : 1260 }); paint(); } }, 'Add time')),
+    h('div.hrs', {}, lines.filter(l => l.dow === i + 1).map(l => h('div.row', {}, select(opts, l.where, { 'aria-label': 'Court', onchange: e => l.where = e.target.value }), times(l.start, { 'aria-label': 'From', onchange: e => l.start = +e.target.value }), 'to', times(l.end, { 'aria-label': 'To', onchange: e => l.end = +e.target.value }), h('button.btn.small', { onclick: () => { lines.splice(lines.indexOf(l), 1); paint(); } }, 'Remove'))),
+      lines.some(l => l.dow === i + 1) ? null : h('span.muted', {}, 'Closed all day')))));
+  paint();
+  const after = async (res, msg) => { S = await api('me'); await draw(); say(res.outside.length ? h('div', {}, msg + ' These booked practices are now outside the free hours. They stay booked unless you cancel them:', h('ul', { style: 'padding-left:1.2rem' }, res.outside.map(x => h('li', {}, x)))) : msg, res.outside.length ? '' : 'good'); };
+  return [h('div.row.end.bar', {}, seasonPick(), h('div.row.end', {}, field('Which week?', input(hoursWeek, { type: 'date', min: season.start, max: season.end, onchange: e => { hoursWeek = e.target.value ? mondayOf(e.target.value) : ''; draw(); } })), hoursWeek && h('button.btn', { onclick: () => { hoursWeek = ''; draw(); } }, 'Normal week'))),
+    h('h2', { style: 'margin-top:0' }, hoursWeek ? 'Week of ' + niceDate(r.week) : 'Normal week, ' + season.name),
+    h('p.sub', { style: 'margin-bottom:.8rem' }, hoursWeek ? (r.custom ? 'This week has its own hours.' : 'This week uses the normal hours. Change anything here and save to give only this week its own hours.') : 'These hours repeat every week of the season. To change one week only, pick a date in it above.' + (r.custom_weeks.length ? ' Weeks with their own hours: ' + r.custom_weeks.map(w => niceDate(w)).join('; ') + '.' : '')),
+    h('p.sub', { style: 'margin-bottom:.8rem' }, 'Practices start at the opening time and run back to back, so 3:30 to 5:30 gives 3:30 and 4:30.'), box,
+    h('div.row', {}, go('Save hours', async () => {
+      const list = lines.flatMap(l => (l.where[0] === 'v' ? ofVenue(l.where.slice(1)) : [+l.where.slice(1)]).map(court => ({ court, dow: l.dow, start: l.start, end: l.end })));
+      await after(await api('hours_save', { season: +seasonId, week: hoursWeek, hours: list }), 'Hours saved.');
+    }, '.main'), r.custom && go('Go back to normal hours', async () => after(await api('hours_save', { season: +seasonId, week: hoursWeek, reset: true }), 'This week uses the normal hours again.')))];
+}
+async function blocks() {
+  const { blocks: list } = await api('blocks');
+  const venues = [...new Map(S.courts.map(c => [c.venue_id, c.venue]))];
+  const add = kind => {
+    const v = select(venues), c = select([]), d = input(S.today, { type: 'date' }), a = times(1080), b = times(1260), all = h('input', { type: 'checkbox' }), rp = select([['', 'Just once'], ['weekly', 'Every week'], ['daily', 'Every day']]), un = input('', { type: 'date' }), why = input('', { placeholder: kind === 'game' ? 'Boys Majors games' : 'School closed' });
+    const fill = () => c.replaceChildren(h('option', { value: 0 }, 'Both courts'), ...S.courts.filter(x => x.venue_id == v.value).map(x => h('option', { value: x.id }, x.name))); v.onchange = fill; fill();
+    const save = async confirm => {
+      if (rp.value && !un.value) throw new Error('Pick the last date it repeats.');
+      try {
+        const r = await api('block_add', { kind, venue: +v.value, court: +c.value, date: d.value, start: all.checked ? 0 : +a.value, end: all.checked ? 1440 : +b.value, repeat: rp.value, until: rp.value ? un.value : '', reason: why.value, confirm });
+        dlg.close(); await draw(); say('Added.' + (r.cancelled ? ' ' + r.cancelled + ' booked practice' + (r.cancelled > 1 ? 's were' : ' was') + ' cancelled and the coaches were emailed.' : ''), 'good');
+      } catch (e) {
+        if (!e.conflicts) throw e;
+        open('Cancel these practices?', h('p', {}, 'They are already booked at that time. Going ahead cancels them and emails the coaches.'), h('ul', { style: 'padding:.6rem 0 1rem 1.2rem' }, e.conflicts.map(x => h('li', {}, x))), h('div.row', {}, go('Go ahead', () => save(true), '.main'), closeBtn('Go back')));
+      }
+    };
+    open(kind === 'game' ? 'Add games' : 'Close a court', field('Gym', v), kind === 'game' ? h('p.muted', { style: 'margin-bottom:.8rem' }, 'Games use both courts.') : field('Court', c), field('Date', d), kind !== 'game' && h('label.check', {}, all, 'All day'),
+      h('div.row', { style: 'margin-bottom:.8rem' }, field('From', a), field('To', b)), field('Repeat', rp), field('Last date (if it repeats)', un), field('What to show on the schedule', why), h('div.row', {}, go('Add', () => save(false), '.main'), closeBtn('Cancel')));
+  };
+  const more = b => list.some(x => x.series === b.series && x.date > b.date);
+  const del = b => open('Remove this?', h('p', { style: 'margin-bottom:1rem' }, niceDate(b.date) + ', ' + b.venue + '. The free hours open up again.'), h('div.row', {}, go('Remove', async () => { await api('block_delete', { id: b.id }); dlg.close(); await draw(); }, '.main'), more(b) && go('Remove this and all later ones', async () => { await api('block_delete', { id: b.id, series: true }); dlg.close(); await draw(); }), closeBtn('Go back')));
+  return [h('div.row.bar', {}, h('h2', { style: 'margin:0' }, 'Games and closures'), h('div.row', {}, h('button.btn.main', { onclick: () => add('game') }, 'Add games'), h('button.btn', { onclick: () => add('closed') }, 'Close a court'))),
+    list.length ? h('div.box', {}, list.map(b => h('div.item', {}, h('div', {}, h('b', {}, (b.kind === 'game' ? 'Game' : 'Closed') + (b.reason ? ': ' + b.reason : '')), h('div.muted', {}, niceDate(b.date) + ', ' + (b.start == 0 && b.end == 1440 ? 'all day' : span(b.start, b.end)) + ', ' + b.venue + ', ' + (b.court || 'both courts'))), h('button.btn.small', { onclick: () => del(b) }, 'Remove'))))
+      : h('div.msg', {}, 'Nothing here yet. Add game times so coaches cannot book over them.')];
+}
+function rules() {
+  const R = S.rules, num = (k, max) => input(R[k], { type: 'number', min: 1, max }), len = num('practice_minutes', 240), win = num('window_days', 120), pw = num('per_week', 7), op = times(R.open_time), pub = h('input', { type: 'checkbox', checked: !!R.public_page });
+  return [h('h2', { style: 'margin-top:0' }, 'Booking rules'), h('div.box.narrow', { style: 'margin-left:0' }, field('Practice length, in minutes', len), field('How many days ahead coaches can book', win), field('Time of day a new day opens for booking', op), field('Practices per team per week, Monday to Sunday', pw), h('label.check', {}, pub, 'Show the public schedule page to everyone'),
+    h('div.row', {}, go('Save rules', async () => { await api('rules_save', { practice_minutes: +len.value, window_days: +win.value, per_week: +pw.value, open_time: +op.value, public_page: pub.checked ? 1 : 0 }); await saved('Rules saved.'); }, '.main'))),
+    h('h2', {}, 'Gyms'), A.venues.map(v => { const n = input(v.name), on = Object.entries(S.sports).map(([k, t]) => [k, t, h('input', { type: 'checkbox', checked: v.sports.split(',').includes(k) })]);
+      return h('div.box.narrow', { style: 'margin-left:0' }, field('Name', n), on.map(([, t, b]) => h('label.check', {}, b, t + ' can practice here')), h('div.row', {}, go('Save gym', async () => { await api('venue_save', { id: v.id, name: n.value, sports: on.filter(x => x[2].checked).map(x => x[0]) }); await saved('Gym saved.'); }))); })];
+}
+async function activity() {
+  await loadAdmin();
+  return [h('h2', { style: 'margin-top:0' }, 'Recent activity'), h('div.box', {}, A.log.map(l => h('div.item', {}, h('div', {}, l.what, h('div.muted', {}, l.who + ', ' + new Date(l.at * 1000).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))))))];
+}
+start().catch(e => app.replaceChildren(h('div.msg.err', {}, e.message)));

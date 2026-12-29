@@ -1,0 +1,371 @@
+<?php
+// Practice scheduler API. GET ?a=public is open to everyone; everything else is a JSON POST.
+// Answers are always HTTP 200 with {ok:true,...} or {ok:false,error}, because IIS replaces error pages.
+header('Content-Type: application/json');
+header('Cache-Control: no-store');
+header('X-Robots-Tag: noindex');
+ini_set('display_errors', '0');
+require __DIR__ . '/lib.php';
+
+function out($data) { echo json_encode(['ok' => true] + $data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
+
+function my_teams($user) {
+    $sql = 'SELECT t.*, s.name season, s.start season_start, s.end season_end FROM teams t JOIN seasons s ON s.id = t.season_id';
+    return $user['role'] === 'admin'
+        ? rows("$sql WHERE s.end >= ? ORDER BY s.start, t.sport, t.name", [date('Y-m-d')])
+        : rows("$sql JOIN team_coaches tc ON tc.team_id = t.id WHERE tc.user_id = ? AND s.end >= ? ORDER BY s.start, t.name", [$user['id'], date('Y-m-d')]);
+}
+function find_team($user, $id) {
+    foreach (my_teams($user) as $t) if ((int)$t['id'] === (int)$id) return $t;
+    bad('That team is not on your list.');
+}
+function find_booking($user, $id) {
+    $b = row('SELECT b.*, t.name team, c.name court, v.name venue FROM bookings b JOIN teams t ON t.id = b.team_id JOIN courts c ON c.id = b.court_id JOIN venues v ON v.id = c.venue_id WHERE b.id = ?', [(int)$id]);
+    if (!$b) bad('That practice is no longer on the schedule.');
+    if ($user['role'] !== 'admin') {
+        find_team($user, $b['team_id']);
+        if (is_past($b['date'], (int)$b['start'])) bad('That practice has already started.');
+    }
+    return $b;
+}
+function clean_ranges($list) {   // [{court, dow, start, end}] with no overlaps on one court and day
+    if (!is_array($list) || count($list) > 500) bad('Bad hours.');
+    $ok = array_map('intval', array_column(courts(), 'id'));
+    $out = [];
+    foreach ($list as $r) {
+        $c = (int)($r['court'] ?? 0); $d = (int)($r['dow'] ?? 0);
+        $s = minutes_in($r['start'] ?? null); $e = minutes_in($r['end'] ?? null);
+        if (!in_array($c, $ok, true) || $d < 1 || $d > 7) bad('Bad hours.');
+        if ($e <= $s) bad('Each closing time must be after its opening time.');
+        foreach ($out as $o) if ($o[0] === $c && $o[1] === $d && $o[2] < $e && $o[3] > $s) bad('Two of the free times overlap on the same court and day.');
+        $out[] = [$c, $d, $s, $e];
+    }
+    return $out;
+}
+
+try {
+    $method = $_SERVER['REQUEST_METHOD'];
+    if ($method === 'GET') {
+        $a = $_GET['a'] ?? '';
+        if ($a === 'health') { db(); out(['php' => PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION, 'private_folder' => dirname(dgp_db_path()) !== __DIR__ . '/data']); }
+        if ($a !== 'public') bad('Not found.');
+        if (!setting('public_page')) out(['on' => false]);
+        $from = date('Y-m-d'); $to = add_days($from, 27);
+        out(['on' => true, 'today' => $from,
+            'teams' => rows('SELECT t.id, t.name, t.sport, t.division FROM teams t JOIN seasons s ON s.id = t.season_id WHERE s.end >= ? AND s.start <= ? ORDER BY t.sport, t.name', [$from, $to]),
+            'practices' => bookings_on($from, $to)]);
+    }
+    if ($method !== 'POST') bad('Not found.');
+    // Another website cannot send this header, so it cannot act with a signed-in coach's cookie.
+    if (($_SERVER['HTTP_X_DG'] ?? '') !== '1') bad('Bad request.');
+    $in = json_decode((string)file_get_contents('php://input'), true);
+    if (!is_array($in)) bad('Bad request.');
+    $a = $in['a'] ?? '';
+
+    /* ----- no sign-in needed ----- */
+    if ($a === 'login') {
+        $email = email_in($in['email'] ?? '');
+        check_fails($email);
+        $u = row('SELECT * FROM users WHERE email = ?', [$email]);
+        $hash = $u['pass_hash'] ?? '$2y$10$usesomesillystringfore7hnbRJHxXVLeakoG8K30oukPsA.ztMG';
+        $good = password_verify(is_string($in['password'] ?? null) ? $in['password'] : '', $hash);
+        if (!$good || !$u || !$u['pass_hash'] || !$u['active']) { add_fail($email); bad('Wrong email or password.'); }
+        q('DELETE FROM fails WHERE who = ?', [$email]);
+        start_session($u['id']);
+        out([]);
+    }
+    if ($a === 'invite_info' || $a === 'invite_accept') {
+        $t = is_string($in['token'] ?? null) ? $in['token'] : '';
+        $u = row('SELECT * FROM users WHERE invite_hash = ? AND invite_expires > ? AND active = 1', [hash('sha256', $t), time()]);
+        if (!$u) bad('This link has expired or was already used. Ask the league for a new one.');
+        if ($a === 'invite_info') out(['name' => $u['name'], 'email' => $u['email']]);
+        $h = password_in($in['password'] ?? null);
+        if (!q('UPDATE users SET pass_hash = ?, invite_hash = NULL, invite_expires = NULL WHERE id = ? AND invite_hash IS NOT NULL', [$h, $u['id']])->rowCount()) bad('This link was already used.');
+        q('DELETE FROM sessions WHERE user_id = ?', [$u['id']]);
+        start_session($u['id']);
+        note($u, 'Set a password from an invite link');
+        out([]);
+    }
+    if ($a === 'setup') {   // first admin, or an admin who is locked out: proves it with the website's admin password
+        check_fails('setup');
+        $expected = dg_admin_password();
+        if ($expected === null) bad('The website admin password is not set up on this server.');
+        if (!is_string($in['site_password'] ?? null) || !hash_equals($expected, $in['site_password'])) { add_fail('setup'); bad('That is not the website admin password.'); }
+        $email = email_in($in['email'] ?? ''); $name = text_in($in['name'] ?? '', 80, 'Name'); $h = password_in($in['password'] ?? null);
+        $id = val('SELECT id FROM users WHERE email = ?', [$email]);
+        if ($id) { q("UPDATE users SET name = ?, role = 'admin', pass_hash = ?, active = 1 WHERE id = ?", [$name, $h, $id]); q('DELETE FROM sessions WHERE user_id = ?', [$id]); }
+        else { q("INSERT INTO users(name, email, role, pass_hash) VALUES(?,?,'admin',?)", [$name, $email, $h]); $id = db()->lastInsertId(); }
+        start_session($id);
+        note(['name' => $name], 'Became an admin using the website admin password');
+        out([]);
+    }
+
+    /* ----- signed in ----- */
+    $me = current_user();
+    if ($a === 'me') {
+        if (!$me) out(['user' => null]);
+        out(['user' => $me, 'teams' => my_teams($me), 'courts' => courts(), 'sports' => DGP_SPORTS, 'today' => date('Y-m-d'), 'last_open' => last_open_date(),
+            'rules' => array_combine(array_keys(DGP_DEFAULTS), array_map('setting', array_keys(DGP_DEFAULTS)))]);
+    }
+    if (!$me) bad('Please sign in again.', ['signin' => true]);
+    $admin = $me['role'] === 'admin';
+
+    if ($a === 'logout') { q('DELETE FROM sessions WHERE token_hash = ?', [hash('sha256', $_COOKIE[DGP_COOKIE])]); set_cookie('', 1); out([]); }
+
+    if ($a === 'day') {
+        $date = date_in($in['date'] ?? null);
+        $team = empty($in['team']) ? null : find_team($me, $in['team']);
+        $season = $team ? (int)$team['season_id'] : ($admin ? (int)($in['season'] ?? 0) : 0);
+        $inSeason = $season && row('SELECT 1 FROM seasons WHERE id = ? AND start <= ? AND end >= ?', [$season, $date, $date]);
+        $free = [];
+        foreach (courts() as $c) {
+            $f = $inSeason ? free_hours($season, $c['id'], $date) : [];
+            $free[$c['id']] = ['free' => $f, 'slots' => slot_starts($f)];
+        }
+        $w = week_of($date);
+        out(['date' => $date, 'courts' => $free, 'bookings' => bookings_on($date, $date, true), 'last_open' => last_open_date(),
+            'blocks' => blocks_on($date, $date),
+            'now' => date('Y-m-d') === $date ? (int)date('G') * 60 + (int)date('i') : (date('Y-m-d') > $date ? 1440 : -1),
+            'in_season' => (bool)$inSeason,
+            'week_used' => $team ? (int)val('SELECT COUNT(*) FROM bookings WHERE team_id = ? AND week = ?', [$team['id'], $w]) : 0]);
+    }
+    if ($a === 'mine') {
+        $ids = array_map('intval', array_column(my_teams($me), 'id'));
+        out(['bookings' => array_values(array_filter(bookings_on(date('Y-m-d'), '9999-12-31', true), function ($b) use ($ids) { return in_array((int)$b['team_id'], $ids, true); }))]);
+    }
+    if ($a === 'openings') {   // every time this team can book right now, day by day
+        $old = empty($in['move']) ? null : find_booking($me, $in['move']);
+        $team = find_team($me, $old ? $old['team_id'] : ($in['team'] ?? 0)); $skip = $old ? (int)$old['id'] : 0;
+        $len = setting('practice_minutes'); $days = [];
+        for ($d = date('Y-m-d'); $d <= last_open_date(); $d = add_days($d, 1)) {
+            $used = (int)val('SELECT COUNT(*) FROM bookings WHERE team_id = ? AND week = ? AND id <> ?', [$team['id'], week_of($d), $skip]) >= setting('per_week');
+            $open = [];
+            foreach ($used ? [] : courts() as $c) foreach (slot_starts(free_hours($team['season_id'], $c['id'], $d)) as $s) {
+                try { check_booking($team, $c['id'], $d, $s, false, $skip); $open[] = ['court' => (int)$c['id'], 'start' => $s, 'end' => $s + $len]; } catch (DgpError $e) {}
+            }
+            $days[] = ['date' => $d, 'used' => $used, 'open' => $open];
+        }
+        out(['days' => $days, 'mine' => array_values(array_filter(bookings_on(date('Y-m-d'), last_open_date(), true), function ($b) use ($team) { return (int)$b['team_id'] === (int)$team['id']; }))]);
+    }
+    if ($a === 'find') {   // Quick Book: open courts on one day, nearest the wanted time first; if none, the next openings
+        $team = find_team($me, $in['team'] ?? 0); $date = date_in($in['date'] ?? null); $near = minutes_in($in['near'] ?? null); $venue = (int)($in['venue'] ?? 0);
+        $why = '';
+        $look = function ($d) use ($team, $venue, &$why) {
+            $found = [];
+            foreach (courts() as $c) {
+                if (($venue && (int)$c['venue_id'] !== $venue) || !in_array($team['sport'], explode(',', $c['sports']), true)) continue;
+                foreach (slot_starts(free_hours($team['season_id'], $c['id'], $d)) as $s) {
+                    try { check_booking($team, $c['id'], $d, $s, false); $found[] = ['court' => (int)$c['id'], 'date' => $d, 'start' => $s, 'end' => $s + setting('practice_minutes'), 'place' => $c['venue'] . ' ' . $c['name']]; }
+                    catch (DgpError $e) { $why = $e->getMessage(); }
+                }
+            }
+            return $found;
+        };
+        $same = $look($date);
+        usort($same, function ($x, $y) use ($near) { return [abs($x['start'] - $near), $x['court']] <=> [abs($y['start'] - $near), $y['court']]; });
+        $why = $same ? '' : ($why ?: 'There are no free practice times that day.');
+        $next = []; $first = $why;
+        for ($d = max(date('Y-m-d'), $date); !$same && $d <= last_open_date() && count($next) < 6; $d = add_days($d, 1)) $next = array_merge($next, $look($d));
+        out(['same' => $same, 'why' => $first, 'next' => array_slice($next, 0, 6)]);
+    }
+    if ($a === 'book') {   // move = id of the practice this one replaces
+        $date = date_in($in['date'] ?? null); $start = minutes_in($in['start'] ?? null); $court = (int)($in['court'] ?? 0); $memo = text_in($in['note'] ?? '', 200);
+        $done = locked(function () use ($me, $admin, $in, $date, $start, $court, $memo) {
+            $old = empty($in['move']) ? null : find_booking($me, $in['move']);
+            $team = find_team($me, $old ? $old['team_id'] : ($in['team'] ?? 0));
+            $end = check_booking($team, $court, $date, $start, $admin, $old ? (int)$old['id'] : 0);
+            if ($old) {
+                q('UPDATE bookings SET court_id = ?, date = ?, week = ?, start = ?, end = ?, note = ?, booked_by = ? WHERE id = ?', [$court, $date, week_of($date), $start, $end, $memo, $me['id'], $old['id']]);
+                $id = $old['id'];
+            } else {
+                q('INSERT INTO bookings(team_id, court_id, date, week, start, end, note, booked_by, created) VALUES(?,?,?,?,?,?,?,?,?)', [$team['id'], $court, $date, week_of($date), $start, $end, $memo, $me['id'], time()]);
+                $id = db()->lastInsertId();
+            }
+            $new = find_booking(['role' => 'admin'], $id);
+            note($me, ($old ? 'Moved ' . describe($old) . ' to ' : 'Booked ') . describe($new));
+            return [$old, $new];
+        });
+        tell_coaches($done[1]['team_id'], $done[0] ? 'Your practice was moved' : 'Your practice is booked',
+            ($done[0] ? 'Was: ' . describe($done[0]) . "\r\nNow: " : '') . describe($done[1]) . ($memo !== '' ? "\r\nNote: $memo" : '') . "\r\n\r\nTo move or cancel it: " . site_url() . 'coach.html');
+        out(['text' => describe($done[1])]);
+    }
+    if ($a === 'cancel') {
+        $b = locked(function () use ($me, $in) {
+            $b = find_booking($me, $in['id'] ?? 0);
+            q('DELETE FROM bookings WHERE id = ?', [$b['id']]);
+            note($me, 'Cancelled ' . describe($b));
+            return $b;
+        });
+        tell_coaches($b['team_id'], 'Your practice was cancelled', 'Cancelled: ' . describe($b));
+        out([]);
+    }
+
+    /* ----- admin only ----- */
+    if (!$admin) bad('Only an admin can do that.');
+
+    switch ($a) {
+    case 'admin':   // everything the admin screens list
+        out(['seasons' => rows('SELECT * FROM seasons ORDER BY start DESC'),
+            'teams' => array_map(function ($t) { $t['coaches'] = array_map('intval', array_column(rows('SELECT user_id FROM team_coaches WHERE team_id = ?', [$t['id']]), 'user_id')); return $t; }, rows('SELECT * FROM teams ORDER BY sport, name')),
+            'users' => rows('SELECT id, name, email, phone, role, active, pass_hash IS NOT NULL joined, invite_expires FROM users ORDER BY name'),
+            'venues' => rows('SELECT * FROM venues ORDER BY id'),
+            'log' => rows('SELECT at, who, what FROM log ORDER BY id DESC LIMIT 60')]);
+
+    case 'season_save':
+        $n = text_in($in['name'] ?? '', 80, 'Season name'); $s = date_in($in['start'] ?? null, 'The start date'); $e = date_in($in['end'] ?? null, 'The end date');
+        if ($e < $s) bad('The season must end after it starts.');
+        $id = (int)($in['id'] ?? 0);
+        locked(function () use ($me, $in, $n, $s, $e, &$id) {
+            if ($id) {
+                $lost = (int)val('SELECT COUNT(*) FROM bookings b JOIN teams t ON t.id = b.team_id WHERE t.season_id = ? AND (b.date < ? OR b.date > ?)', [$id, $s, $e]);
+                if ($lost) bad("$lost booked practices would fall outside those dates. Cancel or move them first.");
+                q('UPDATE seasons SET name = ?, start = ?, end = ? WHERE id = ?', [$n, $s, $e, $id]);
+                return;
+            }
+            q('INSERT INTO seasons(name, start, end) VALUES(?,?,?)', [$n, $s, $e]);
+            $id = db()->lastInsertId();
+            $from = (int)($in['copy_from'] ?? 0);
+            if ($from) {
+                q("INSERT INTO hours(season_id, week, court_id, dow, start, end) SELECT ?, '', court_id, dow, start, end FROM hours WHERE season_id = ? AND week = ''", [$id, $from]);
+                if (!empty($in['copy_teams'])) foreach (rows('SELECT * FROM teams WHERE season_id = ?', [$from]) as $t) {
+                    q('INSERT INTO teams(season_id, name, sport, division) VALUES(?,?,?,?)', [$id, $t['name'], $t['sport'], $t['division']]);
+                    q('INSERT INTO team_coaches SELECT ?, user_id FROM team_coaches WHERE team_id = ?', [db()->lastInsertId(), $t['id']]);
+                }
+            }
+            note($me, "Created season $n");
+        });
+        out(['id' => (int)$id]);
+    case 'season_delete':
+        $s = row('SELECT * FROM seasons WHERE id = ?', [(int)($in['id'] ?? 0)]);
+        if (!$s) bad('That season is already gone.');
+        q('DELETE FROM seasons WHERE id = ?', [$s['id']]);
+        note($me, "Deleted season {$s['name']} with its teams and practices");
+        out([]);
+
+    case 'team_save':
+        $n = text_in($in['name'] ?? '', 80, 'Team name'); $sp = $in['sport'] ?? ''; $div = text_in($in['division'] ?? '', 60);
+        if (!is_string($sp) || !isset(DGP_SPORTS[$sp])) bad('Pick a sport.');
+        $sid = (int)($in['season'] ?? 0);
+        if (!row('SELECT 1 FROM seasons WHERE id = ?', [$sid])) bad('Pick a season.');
+        locked(function () use ($me, $in, $n, $sp, $div, $sid) {
+            $id = (int)($in['id'] ?? 0);
+            if ($id) q('UPDATE teams SET name = ?, sport = ?, division = ? WHERE id = ?', [$n, $sp, $div, $id]);
+            else { q('INSERT INTO teams(season_id, name, sport, division) VALUES(?,?,?,?)', [$sid, $n, $sp, $div]); $id = db()->lastInsertId(); note($me, "Added team $n"); }
+            q('DELETE FROM team_coaches WHERE team_id = ?', [$id]);
+            foreach (array_unique(array_map('intval', (array)($in['coaches'] ?? []))) as $u) if (row('SELECT 1 FROM users WHERE id = ?', [$u])) q('INSERT INTO team_coaches VALUES(?,?)', [$id, $u]);
+        });
+        out([]);
+    case 'team_delete':
+        $t = row('SELECT * FROM teams WHERE id = ?', [(int)($in['id'] ?? 0)]);
+        if (!$t) bad('That team is already gone.');
+        q('DELETE FROM teams WHERE id = ?', [$t['id']]);
+        note($me, "Deleted team {$t['name']} and its practices");
+        out([]);
+
+    case 'user_save':
+        $n = text_in($in['name'] ?? '', 80, 'Name'); $e = email_in($in['email'] ?? ''); $ph = text_in($in['phone'] ?? '', 40);
+        $role = ($in['role'] ?? '') === 'admin' ? 'admin' : 'coach'; $id = (int)($in['id'] ?? 0); $active = empty($in['active']) && $id ? 0 : 1;
+        $other = val('SELECT id FROM users WHERE email = ?', [$e]);
+        if ($other && (int)$other !== $id) bad('Someone with that email is already on the list.');
+        if ($id === (int)$me['id'] && ($role !== 'admin' || !$active)) bad('You cannot remove your own admin access.');
+        if ($id) {
+            q('UPDATE users SET name = ?, email = ?, phone = ?, role = ?, active = ? WHERE id = ?', [$n, $e, $ph, $role, $active, $id]);
+            if (!$active) { q('DELETE FROM sessions WHERE user_id = ?', [$id]); q('UPDATE users SET invite_hash = NULL WHERE id = ?', [$id]); }
+            out(['id' => $id]);
+        }
+        q('INSERT INTO users(name, email, phone, role) VALUES(?,?,?,?)', [$n, $e, $ph, $role]);
+        $id = (int)db()->lastInsertId();
+        note($me, "Added $role $n");
+        out(['id' => $id]);
+    case 'user_invite':   // also the way to reset a forgotten password
+        $u = row('SELECT * FROM users WHERE id = ? AND active = 1', [(int)($in['id'] ?? 0)]);
+        if (!$u) bad('Turn this login on first.');
+        $link = make_invite($u['id']);
+        $sent = !empty($in['send']) && send_mail($u['email'], 'Your Dwarf Giraffe practice schedule login',
+            "Hi {$u['name']},\r\n\r\nUse this link to choose a password and book your team's practices:\r\n$link\r\n\r\nThe link works once and expires in 14 days.");
+        note($me, "Made a login link for {$u['name']}");
+        out(['link' => $link, 'sent' => $sent]);
+
+    case 'hours':
+        $sid = (int)($in['season'] ?? 0); $w = empty($in['week']) ? '' : week_of(date_in($in['week']));
+        $custom = $w !== '' && val('SELECT 1 FROM custom_weeks WHERE season_id = ? AND week = ?', [$sid, $w]);
+        out(['week' => $w, 'custom' => (bool)$custom, 'custom_weeks' => array_column(rows('SELECT week FROM custom_weeks WHERE season_id = ? ORDER BY week', [$sid]), 'week'),
+            'hours' => rows('SELECT court_id court, dow, start, end FROM hours WHERE season_id = ? AND week = ? ORDER BY dow, start, court_id', [$sid, $custom ? $w : ''])]);
+    case 'hours_save':   // reset = drop the one-week change and go back to the normal week
+        $sid = (int)($in['season'] ?? 0); $w = empty($in['week']) ? '' : week_of(date_in($in['week']));
+        if (!row('SELECT 1 FROM seasons WHERE id = ?', [$sid])) bad('Pick a season.');
+        $reset = !empty($in['reset']); if ($reset && $w === '') bad('Pick a week.');
+        $list = $reset ? [] : clean_ranges($in['hours'] ?? null);
+        locked(function () use ($me, $sid, $w, $list, $reset) {
+            q('DELETE FROM hours WHERE season_id = ? AND week = ?', [$sid, $w]);
+            q('DELETE FROM custom_weeks WHERE season_id = ? AND week = ?', [$sid, $w]);
+            if ($w !== '' && !$reset) q('INSERT INTO custom_weeks VALUES(?,?)', [$sid, $w]);
+            foreach ($list as $r) q('INSERT INTO hours(season_id, week, court_id, dow, start, end) VALUES(?,?,?,?,?,?)', array_merge([$sid, $w], $r));
+            note($me, $w === '' ? 'Changed the normal free hours' : ($reset ? 'Put back the normal hours for the week of ' : 'Changed the free hours for the week of ') . nice_date($w));
+        });
+        // Practices already booked stay booked; list the ones now outside the free hours.
+        $out = [];
+        foreach (bookings_on(date('Y-m-d'), '9999-12-31') as $b) {
+            if ((int)val('SELECT season_id FROM teams WHERE id = ?', [$b['team_id']]) !== $sid || ($w !== '' && week_of($b['date']) !== $w)) continue;
+            $in1 = false;
+            foreach (free_hours($sid, $b['court_id'], $b['date']) as $f) if ($f['start'] <= $b['start'] && $f['end'] >= $b['end']) $in1 = true;
+            if (!$in1) $out[] = describe($b);
+        }
+        out(['outside' => $out]);
+
+    case 'blocks':
+        out(['blocks' => blocks_on(date('Y-m-d'), '9999-12-31')]);
+    case 'block_add':
+        $v = (int)($in['venue'] ?? 0); $c = (int)($in['court'] ?? 0); $kind = ($in['kind'] ?? '') === 'game' ? 'game' : 'closed';
+        if (!row('SELECT 1 FROM venues WHERE id = ?', [$v])) bad('Pick a gym.');
+        if ($kind === 'game') $c = 0;   // games use both courts
+        if ($c && !row('SELECT 1 FROM courts WHERE id = ? AND venue_id = ?', [$c, $v])) bad('That court is not in that gym.');
+        $d = date_in($in['date'] ?? null); $until = empty($in['until']) ? $d : date_in($in['until'], 'The last date');
+        $s = minutes_in($in['start'] ?? null); $e = minutes_in($in['end'] ?? null); $why = text_in($in['reason'] ?? '', 80);
+        if ($e <= $s) bad('The end time must be after the start time.');
+        if ($until < $d) bad('The last date must be after the first date.');
+        if ($until > add_days($d, 366)) bad('Repeat for at most one year.');
+        $step = ($in['repeat'] ?? '') === 'daily' ? 1 : 7;
+        $hit = locked(function () use ($me, $in, $v, $c, $kind, $d, $until, $s, $e, $why, $step) {
+            $dates = []; for ($x = $d; $x <= $until; $x = add_days($x, $step)) $dates[] = $x;
+            $hit = [];
+            foreach (bookings_on($d, $until) as $b) {
+                $cv = (int)val('SELECT venue_id FROM courts WHERE id = ?', [$b['court_id']]);
+                if (in_array($b['date'], $dates, true) && $cv === $v && (!$c || $c === (int)$b['court_id']) && $b['start'] < $e && $b['end'] > $s) $hit[] = $b;
+            }
+            if ($hit && empty($in['confirm'])) bad('Practices are already booked then.', ['conflicts' => array_map('describe', $hit)]);
+            foreach ($hit as $b) { q('DELETE FROM bookings WHERE id = ?', [$b['id']]); note($me, 'Cancelled ' . describe($b) . ' for a ' . ($kind === 'game' ? 'game' : 'closed court')); }
+            $series = bin2hex(random_bytes(6));
+            foreach ($dates as $x) q('INSERT INTO blocks(venue_id, court_id, kind, reason, date, start, end, series) VALUES(?,?,?,?,?,?,?,?)', [$v, $c ?: null, $kind, $why, $x, $s, $e, $series]);
+            return $hit;
+        });
+        foreach ($hit as $b) tell_coaches($b['team_id'], 'Your practice was cancelled', 'Cancelled: ' . describe($b) . "\r\nReason: " . ($why ?: ($kind === 'game' ? 'Game' : 'Court closed')) . "\r\n\r\nYou can book another time: " . site_url() . 'coach.html');
+        out(['cancelled' => count($hit)]);
+    case 'block_delete':
+        $b = row('SELECT * FROM blocks WHERE id = ?', [(int)($in['id'] ?? 0)]);
+        if ($b) !empty($in['series']) ? q('DELETE FROM blocks WHERE series = ? AND date >= ?', [$b['series'], $b['date']]) : q('DELETE FROM blocks WHERE id = ?', [$b['id']]);
+        out([]);
+
+    case 'rules_save':
+        $r = [];
+        foreach (['practice_minutes' => [15, 240], 'window_days' => [1, 120], 'open_time' => [0, 1439], 'per_week' => [1, 7], 'public_page' => [0, 1]] as $k => $lim) {
+            $x = $in[$k] ?? null;
+            if (!is_int($x) || $x < $lim[0] || $x > $lim[1]) bad("Check the rules: one of the numbers must be between {$lim[0]} and {$lim[1]}.");
+            $r[$k] = $x;
+        }
+        foreach ($r as $k => $x) q('INSERT OR REPLACE INTO settings VALUES(?,?)', [$k, $x]);
+        note($me, 'Changed the booking rules');
+        out([]);
+    case 'venue_save':
+        $n = text_in($in['name'] ?? '', 60, 'Gym name'); $sp = array_values(array_intersect(array_keys(DGP_SPORTS), (array)($in['sports'] ?? [])));
+        if (!$sp) bad('Pick at least one sport for this gym.');
+        q('UPDATE venues SET name = ?, sports = ? WHERE id = ?', [$n, implode(',', $sp), (int)($in['id'] ?? 0)]);
+        out([]);
+    }
+    bad('Not found.');
+} catch (DgpError $e) {
+    echo json_encode(['ok' => false, 'error' => $e->getMessage()] + $e->extra, JSON_UNESCAPED_UNICODE);
+} catch (Throwable $e) {
+    error_log('practices: ' . $e->getMessage());
+    echo json_encode(['ok' => false, 'error' => 'Something went wrong on the server. Please try again.']);
+}
