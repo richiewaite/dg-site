@@ -36,6 +36,8 @@ function form(title, label, save, ...fields) {
   scrollTo(0, 0); app.querySelector('.sheet input,.sheet select')?.focus();
 }
 // "Boys Minors" beside a team name, unless the name already says it.
+// Who has a court: the coach, unless the team is named after them, and the division.
+const whoOf = b => [...(b.coaches || '').split('\n').filter(n => n && !b.team.toLowerCase().includes(n.toLowerCase())), divOf(b)].filter(Boolean).join(', ');
 const divOf = x => x.division && !x.team?.toLowerCase().includes(x.division.toLowerCase()) ? x.division : '';
 function confirmBox(title, text, label, fn) { open(title, h('p', { style: 'margin-bottom:1rem' }, text), h('div.row', {}, go(label, async () => { await fn(); dlg.close(); }, '.main'), closeBtn('Go back'))); }
 
@@ -162,16 +164,18 @@ async function openTimes() {
   let day = r.days.find(d => d.date === date) || r.days[0];
   if ((!day.open.length || day.used) && !openTimes.touched) day = r.days.find(d => d.open.length && !d.used) || day;
   date = day.date;
-  const wk = r.mine.find(b => mondayOf(b.date) === mondayOf(date)), startsAt = [...new Set(day.open.map(o => o.start))].sort((a, b) => a - b);
+  const mine = r.booked.filter(b => b.team_id == teamId), taken = r.booked.filter(b => b.date === date);
+  const wk = mine.find(b => mondayOf(b.date) === mondayOf(date)), startsAt = [...new Set([...day.open, ...taken].map(o => +o.start))].sort((a, b) => a - b);
   return [ruleLine(), moveBar(),
     h('div.row.end.bar', {}, S.teams.length > 1 ? field('Team', select(S.teams.map(t => [t.id, teamLabel(t)]), teamId, { disabled: !!moving, onchange: e => { teamId = e.target.value; draw(); } })) : h('b', {}, teamLabel(team), ' ', tag(team.sport)), viewPick()),
     h('div.strip', {}, r.days.map(d => h('button' + (d === day ? '.on' : ''), { 'aria-pressed': String(d === day), onclick: () => { date = d.date; openTimes.touched = true; draw(); } },
-      h('span', {}, d.date === S.today ? 'Today' : toDate(d.date).toLocaleDateString('en-US', { weekday: 'short' })), h('b', {}, String(toDate(d.date).getDate())), h('small', {}, r.mine.some(b => b.date === d.date) ? 'Yours' : d.open.length ? d.open.length + ' open' : d.used && !d.swap?.length ? 'Booked' : 'None')))),
+      h('span', {}, d.date === S.today ? 'Today' : toDate(d.date).toLocaleDateString('en-US', { weekday: 'short' })), h('b', {}, String(toDate(d.date).getDate())), h('small', {}, mine.some(b => b.date === d.date) ? 'Yours' : d.open.length ? d.open.length + ' open' : d.used && !d.swap?.length ? 'Booked' : 'None')))),
     h('h2', {}, niceDate(date, true)),
-    wk && !moving && h('div.msg.good', {}, h('b', {}, 'Your practice this week: '), `${niceDate(wk.date)}, ${span(wk.start, wk.end)}, ${wk.venue}, ${wk.court}.` + (day.swap?.length && startsAt.length ? ' To move it, pick a new time below.' : ''), h('div.row', { style: 'margin-top:.5rem' }, h('button.btn.small', { onclick: () => startMove(wk) }, 'Move'), h('button.btn.small.danger', { onclick: () => askCancel(wk) }, 'Cancel practice'))),
-    startsAt.length ? startsAt.map(s => h('div.box', {}, h('b', { style: 'font-size:1.05rem' }, span(s, s + S.rules.practice_minutes)), h('div.picks', {}, day.open.filter(o => o.start === s).map(o => { const c = S.courts.find(x => x.id == o.court);
-      return h('button.pick', { onclick: () => reserve({ date, court: c, start: s, swap: day.swap }) }, h('b', {}, c.venue), h('span', {}, c.name)); }))))
-      : !wk && h('div.msg', {}, 'No open times this day. Try a day with a number under it.')];
+    wk && !moving && h('div.msg.good', {}, h('b', {}, 'Your practice this week: '), `${niceDate(wk.date)}, ${span(wk.start, wk.end)}, ${wk.venue}, ${wk.court}.` + (day.swap?.length && day.open.length ? ' To move it, pick a new time below.' : ''), h('div.row', { style: 'margin-top:.5rem' }, h('button.btn.small', { onclick: () => startMove(wk) }, 'Move'), h('button.btn.small.danger', { onclick: () => askCancel(wk) }, 'Cancel practice'))),
+    !day.open.length && !wk && h('div.msg', {}, 'No open times this day. Try a day with a number under it.'),
+    startsAt.map(s => h('div.box', {}, h('b', { style: 'font-size:1.05rem' }, span(s, s + S.rules.practice_minutes)), h('div.picks', {}, day.open.filter(o => o.start === s).map(o => { const c = S.courts.find(x => x.id == o.court);
+      return h('button.pick', { onclick: () => reserve({ date, court: c, start: s, swap: day.swap }) }, h('b', {}, c.venue), h('span', {}, c.name)); }),
+      taken.filter(b => b.start == s).map(b => h('button.pick.taken', { onclick: () => details(b) }, h('b', {}, b.venue), h('span', {}, b.court), h('span.who', {}, (b.team_id == teamId ? 'Yours: ' : 'Booked: ') + [b.team, whoOf(b)].filter(Boolean).join(', ')))))))];
 }
 async function schedule() {
   if (isAdmin() ? !A.seasons.length : !S.teams.length) return noTeam();
@@ -215,7 +219,7 @@ function grid(d, team, canBook) {
   const top = Math.floor(Math.max(0, Math.min(...all.map(x => x.start)) - 30) / 30) * 30, end = Math.min(1440, Math.ceil((Math.max(...all.map(x => x.end)) + 30) / 30) * 30);
   const px = 38 / 30, height = (end - top) * px, at = (a, b) => `top:${(a - top) * px}px;height:${(b - a) * px}px`;
   const hit = (list, a, b) => list.some(x => x.start < b && x.end > a);
-  const len = S.rules.practice_minutes, mine = new Set(S.teams.map(t => +t.id));
+  const len = S.rules.practice_minutes;
   const rowsT = []; for (let m = top; m < end; m += 30) rowsT.push(h('span', { style: `top:${(m - top) * px}px` }, clock(m)));
   return h('div.day', { style: `grid-template-columns:52px repeat(${courts.length},minmax(66px,1fr))` }, h('div.head', { style: 'border-left:0' }), courts.map(c => h('div.head', {}, c.venue, h('br'), c.name)),
     h('div.times', { style: `height:${height}px` }, rowsT), courts.map(c => {
@@ -230,8 +234,8 @@ function grid(d, team, canBook) {
         : h('div.slot.off', { style: at(s, s + len) }, s <= d.now ? '' : 'Open'));
     });
     bl.forEach(b => col.append(h('div.block', { style: at(Math.max(b.start, top), Math.min(b.end, end)) }, h('b', {}, 'Closed'), b.reason)));
-    bk.forEach(b => { const own = isAdmin() || mine.has(+b.team_id), kids = [h('span', {}, span(b.start, b.end)), h('b', {}, b.team), divOf(b)];
-      col.append(own ? h('button.bk.' + b.sport, { style: at(b.start, b.end), onclick: () => details(b) }, kids) : h('div.bk.' + b.sport, { style: at(b.start, b.end), title: b.note || null }, kids)); });
+    bk.forEach(b => { const kids = [h('span', {}, span(b.start, b.end)), h('b', {}, b.team), whoOf(b)];
+      col.append(h('button.bk.' + b.sport, { style: at(b.start, b.end), onclick: () => details(b) }, kids)); });
     return col;
   }));
 }
@@ -271,8 +275,9 @@ function reserve({ date: d, court, start, swap, team }) {
     h('p.muted', { style: 'margin-bottom:.9rem' }, 'Practice is ' + S.rules.practice_minutes + ' minutes.' + (S.mail ? ' The team’s coaches get an email.' : '')));
 }
 function details(b) {
-  open(b.team, h('p', { style: 'margin-bottom:1rem' }, tag(b.sport), ' ', divOf(b), h('br'), niceDate(b.date, true), h('br'), span(b.start, b.end) + ', ' + b.venue + ', ' + b.court, b.note && [h('br'), 'Note: ' + b.note]),
-    h('div.row', {}, h('button.btn', { onclick: () => startMove(b) }, 'Move'), h('button.btn.danger', { onclick: () => askCancel(b) }, 'Cancel practice'), closeBtn()));
+  const own = isAdmin() || S.teams.some(t => t.id == b.team_id);
+  open(b.team, h('p', { style: 'margin-bottom:1rem' }, tag(b.sport), ' ', whoOf(b), h('br'), niceDate(b.date, true), h('br'), span(b.start, b.end) + ', ' + b.venue + ', ' + b.court, b.note && [h('br'), 'Note: ' + b.note]),
+    h('div.row', {}, own && h('button.btn', { onclick: () => startMove(b) }, 'Move'), own && h('button.btn.danger', { onclick: () => askCancel(b) }, 'Cancel practice'), closeBtn()));
 }
 function startMove(b) { dlg.close(); moving = b; if (isAdmin()) seasonId = S.teams.find(t => t.id == b.team_id)?.season_id ?? seasonId; else teamId = b.team_id; date = b.date; tab = 'schedule'; say(''); draw(); }
 const askCancel = b => confirmBox('Cancel this practice?', `${b.team}, ${niceDate(b.date)}, ${span(b.start, b.end)}. Someone else can then book the time. Remember to tell your team.`, 'Cancel practice', async () => { await api('cancel', { id: +b.id }); say('Practice cancelled.', 'good'); await draw(); });
