@@ -59,9 +59,9 @@ function signIn() {
   const em = input('', { type: 'email', autocomplete: 'username' }), pw = input('', { type: 'password', autocomplete: 'current-password' });
   const b = go('Sign in', async () => { await api('login', { email: em.value, password: pw.value }); say(''); await start(); }, '.main');
   pw.onkeydown = e => { if (e.key === 'Enter') b.click(); };
-  app.replaceChildren(h('div.box.narrow', {}, h('h1', {}, 'Coach sign-in'), h('p.sub', { style: 'margin-bottom:1rem' }, 'Coaches are invited by the league. Forgot your password? Ask the league for a new link.'),
+  app.replaceChildren(h('div.box.narrow', {}, h('h1', {}, 'Coach and admin sign-in'), h('p.sub', { style: 'margin-bottom:1rem' }, 'Coaches are invited by the league. Forgot your password? Ask the league for a new link.'),
     field('Email', em), field('Password', pw), h('div.row', {}, b)),
-    h('p.narrow', { style: 'text-align:center' }, h('button.plain', { onclick: setup }, 'League admin: first-time setup')));
+    S?.setup ? h('p.narrow', { style: 'text-align:center' }, h('button.plain', { onclick: setup }, 'League admin: first-time setup')) : '');
 }
 function setup() {
   const sp = input('', { type: 'password', autocomplete: 'off' }), n = input('', { autocomplete: 'name' }), em = input('', { type: 'email', autocomplete: 'username' }), pw = input('', { type: 'password', autocomplete: 'new-password' });

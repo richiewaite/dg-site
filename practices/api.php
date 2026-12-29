@@ -86,7 +86,8 @@ try {
         note($u, 'Set a password from an invite link');
         out([]);
     }
-    if ($a === 'setup') {   // first admin, or an admin who is locked out: proves it with the website's admin password
+    if ($a === 'setup') {   // first admin: proves it with the website's admin password
+        if (!setup_open()) bad('Setup is already done. Please sign in.');
         check_fails('setup');
         $expected = dg_admin_password();
         if ($expected === null) bad('The website admin password is not set up on this server.');
@@ -95,6 +96,7 @@ try {
         $id = val('SELECT id FROM users WHERE email = ?', [$email]);
         if ($id) { q("UPDATE users SET name = ?, role = 'admin', pass_hash = ?, active = 1 WHERE id = ?", [$name, $h, $id]); q('DELETE FROM sessions WHERE user_id = ?', [$id]); }
         else { q("INSERT INTO users(name, email, role, pass_hash) VALUES(?,?,'admin',?)", [$name, $email, $h]); $id = db()->lastInsertId(); }
+        @unlink(DGP_SETUP_FILE);
         start_session($id);
         note(['name' => $name], 'Became an admin using the website admin password');
         out([]);
@@ -103,7 +105,7 @@ try {
     /* ----- signed in ----- */
     $me = current_user();
     if ($a === 'me') {
-        if (!$me) out(['user' => null]);
+        if (!$me) out(['user' => null, 'setup' => setup_open()]);
         out(['user' => $me, 'idle' => idle_limit($me['role']), 'teams' => my_teams($me), 'courts' => courts(), 'sports' => DGP_SPORTS, 'today' => date('Y-m-d'), 'last_open' => last_open_date(),
             'rules' => array_combine(array_keys(DGP_DEFAULTS), array_map('setting', array_keys(DGP_DEFAULTS)))]);
     }
