@@ -177,8 +177,8 @@ async function openTimes() {
     startsAt.length > 0 && gymKey(courtsFor(team)),
     startsAt.map(s => h('div.box', {}, h('b', { style: 'font-size:1.05rem' }, span(s, s + S.rules.practice_minutes)), h('div.picks', {}, S.courts.flatMap(c => [   // always in court order, open or booked
       ...day.open.filter(o => o.start === s && o.court == c.id).map(() => h('button.pick.' + gymClass(c.venue_id), { onclick: () => reserve({ date, court: c, start: s, swap: day.swap }) }, h('b', {}, c.venue), h('span', {}, c.name))),
-      ...taken.filter(b => b.start == s && b.court_id == c.id).map(b => h('button.pick.taken.' + gymClass(c.venue_id), { 'aria-label': `Booked, ${c.venue} ${c.name}, ${b.team}, ${whoOf(b)}`, onclick: () => details(b) },
-        h('b', {}, c.venue), h('span', {}, c.name + (b.team_id == teamId ? ' (yours)' : '')), h('span.who', {}, b.team), whoList(b).map(x => h('span', {}, x))))]))))];
+      ...taken.filter(b => b.start == s && b.court_id == c.id).map(b => h('button.pick.taken.' + gymClass(c.venue_id), { 'aria-label': `Booked, ${c.venue} ${c.name}, ${b.team}, ${whoOf(b)}${+b.extra ? ', extra practice' : ''}`, onclick: () => details(b) },
+        h('b', {}, c.venue), h('span', {}, c.name + (b.team_id == teamId ? ' (yours)' : '')), h('span.who', {}, b.team), whoList(b).map(x => h('span', {}, x)), extraTag(b)))]))))];
 }
 async function schedule() {
   if (isAdmin() ? !A.seasons.length : !S.teams.length) return noTeam();
@@ -238,7 +238,7 @@ function grid(d, team, canBook) {
         : h('div.slot.off', { style: at(s, s + len) }, s <= d.now ? '' : 'Open'));
     });
     bl.forEach(b => col.append(h('div.block', { style: at(Math.max(b.start, top), Math.min(b.end, end)) }, h('b', {}, 'Closed'), b.reason)));
-    bk.forEach(b => { const kids = [h('span', {}, span(b.start, b.end)), h('b', {}, b.team), whoList(b).map(x => h('div', {}, x))];
+    bk.forEach(b => { const kids = [h('span', {}, span(b.start, b.end)), h('b', {}, b.team), whoList(b).map(x => h('div' + (+b.extra && x !== divOf(b) ? '.wide' : ''), {}, x, x === divOf(b) ? [' ', extraTag(b, 'Extra')] : null)), !divOf(b) && extraTag(b, 'Extra')];
       col.append(h('button.bk.' + b.sport, { style: at(b.start, b.end), onclick: () => details(b) }, kids)); });
     return col;
   }));
@@ -252,8 +252,21 @@ function askMove(list, d, court, start) {
     h('p', { style: 'margin-bottom:1rem' }, h('b', {}, `Do you want to move ${list.length > 1 ? 'one' : 'it'} to ${niceDate(d)}, ${clock(start)} at ${court.venue}, ${court.name}?`)),
     h('div.row', {}, list.map(b => go(list.length > 1 ? 'Move ' + at(b) : 'Move it', () => moveTo(b, d, court, start), '.main')), closeBtn('Keep it')));
 }
+// The server names the rules an admin is about to go past; it books only after a yes, and Activity shows the override.
+async function book(data) {
+  try { return await api('book', data); } catch (e) {
+    if (!e.over) throw e;
+    const yes = await new Promise(done => {
+      open('Go past the rules?', h('p', { style: 'margin-bottom:.6rem' }, e.over.join(' ')), h('p', { style: 'margin-bottom:1rem' }, 'Coaches can’t do this, but you can as an admin. It will be marked as an admin override in Activity' + (/already has/.test(e.over.join()) ? ', and the schedule will say “Extra practice”.' : '.')),
+        h('div.row', {}, h('button.btn.main', { type: 'button', onclick: () => { done(true); dlg.close(); } }, data.move ? 'Move it anyway' : 'Book it anyway'), closeBtn('Go back')));
+      dlg.addEventListener('close', () => done(false), { once: true });
+    });
+    if (!yes) throw new Error('Nothing was changed.');
+    return api('book', { ...data, over: true });
+  }
+}
 async function moveTo(b, d, court, start) {
-  const r = await api('book', { move: b.id, court: +court.id, date: d, start, note: b.note });
+  const r = await book({ move: b.id, court: +court.id, date: d, start, note: b.note });
   dlg.close(); moving = null; say('Moved: ' + r.text, 'good'); if (tab === 'quick') tab = 'mine'; await draw();
 }
 function reserve({ date: d, court, start, swap, team }) {
@@ -271,16 +284,16 @@ function reserve({ date: d, court, start, swap, team }) {
   const dt = court ? null : input(d, { type: 'date' }), st = court ? null : times(1080);
   form(court ? 'Book ' + court.venue + ', ' + court.name : 'Add a practice', isAdmin() ? 'Save practice' : 'Reserve', async () => {
     if (!t.value) throw new Error('Choose a team.');
-    const r = await api('book', { team: +t.value, court: +(court ? court.id : c.value), date: court ? d : dt.value, start: court ? start : +st.value, note: note.value });
+    const r = await book({ team: +t.value, court: +(court ? court.id : c.value), date: court ? d : dt.value, start: court ? start : +st.value, note: note.value });
     if (tab === 'quick') tab = 'mine'; await draw(); say('Booked: ' + r.text, 'good');
   }, court && h('p', { style: 'margin-bottom:1rem' }, h('b', {}, niceDate(d, true)), h('br'), span(start, start + S.rules.practice_minutes)),
-    !court && [field('Team', t), field('Court', c), field('Date', dt), field('Start time', st), h('p.muted', { style: 'margin-bottom:.8rem' }, 'As an admin you can book outside the free hours and go past the weekly limit. You cannot double-book a court.')],
+    !court && [field('Team', t), field('Court', c), field('Date', dt), field('Start time', st), h('p.muted', { style: 'margin-bottom:.8rem' }, 'As an admin you can book outside the free hours and go past the weekly limit. You are asked first, and it is marked in Activity. You cannot double-book a court.')],
     court && field('Team', t), field('Note', note),
     h('p.muted', { style: 'margin-bottom:.9rem' }, 'Practice is ' + S.rules.practice_minutes + ' minutes.' + (S.mail ? ' The team’s coaches get an email.' : '')));
 }
 function details(b) {
   const own = isAdmin() || S.teams.some(t => t.id == b.team_id);
-  open(b.team, h('p', { style: 'margin-bottom:1rem' }, tag(b.sport), ' ', whoOf(b), h('br'), niceDate(b.date, true), h('br'), span(b.start, b.end), h('br'), gymTag(b.venue_id, b.venue + ', ' + b.court), b.note && [h('br'), 'Note: ' + b.note]),
+  open(b.team, h('p', { style: 'margin-bottom:1rem' }, tag(b.sport), ' ', whoOf(b), ' ', extraTag(b), h('br'), niceDate(b.date, true), h('br'), span(b.start, b.end), h('br'), gymTag(b.venue_id, b.venue + ', ' + b.court), b.note && [h('br'), 'Note: ' + b.note]),
     h('div.row', {}, own && h('button.btn', { onclick: () => startMove(b) }, 'Move'), own && h('button.btn.danger', { onclick: () => askCancel(b) }, 'Cancel practice'), closeBtn()));
 }
 function startMove(b) { dlg.close(); moving = b; if (isAdmin()) seasonId = S.teams.find(t => t.id == b.team_id)?.season_id ?? seasonId; else teamId = b.team_id; date = b.date; tab = 'schedule'; say(''); draw(); }
@@ -289,7 +302,7 @@ const askCancel = b => confirmBox('Cancel this practice?', `${b.team}, ${niceDat
 async function mine() {
   const { bookings } = await api('mine');
   return [h('h2', { style: 'margin-top:0' }, isAdmin() ? 'All upcoming practices' : 'My upcoming practices'),
-    bookings.length ? h('div.box', {}, bookings.map(b => h('div.item', {}, h('div', {}, h('b', {}, b.team), ' ', tag(b.sport), ' ', divOf(b), h('div', {}, niceDate(b.date) + ', ' + span(b.start, b.end)), h('div.muted', {}, gymTag(b.venue_id, b.venue + ', ' + b.court), b.note && ' Note: ' + b.note)),
+    bookings.length ? h('div.box', {}, bookings.map(b => h('div.item', {}, h('div', {}, h('b', {}, b.team), ' ', tag(b.sport), ' ', divOf(b), ' ', extraTag(b), h('div', {}, niceDate(b.date) + ', ' + span(b.start, b.end)), h('div.muted', {}, gymTag(b.venue_id, b.venue + ', ' + b.court), b.note && ' Note: ' + b.note)),
       h('div.row', {}, h('button.btn.small', { onclick: () => startMove(b) }, 'Move'), h('button.btn.small.danger', { onclick: () => askCancel(b) }, 'Cancel')))))
       : h('div.msg', {}, 'Nothing booked yet.')];
 }
@@ -593,6 +606,6 @@ function rules() {
 }
 async function activity() {
   await loadAdmin();
-  return [h('h2', { style: 'margin-top:0' }, 'Recent activity'), h('div.box', {}, A.log.map(l => h('div.item', {}, h('div', {}, l.what, h('div.muted', {}, l.who + ', ' + new Date(l.at * 1000).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))))))];
+  return [h('h2', { style: 'margin-top:0' }, 'Recent activity'), h('div.box', {}, A.log.map(l => [l, ...l.what.split(' | Admin override: ')]).map(([l, what, why]) => h('div.item', {}, h('div', {}, what, why && h('div', {}, h('b.st.old', {}, 'Admin override: '), why), h('div.muted', {}, l.who + ', ' + new Date(l.at * 1000).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))))))];
 }
 start().catch(e => app.replaceChildren(h('div.msg.err', {}, e.message)));

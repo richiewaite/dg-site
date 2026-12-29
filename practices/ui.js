@@ -22,6 +22,8 @@ const niceDate = (s, long) => toDate(s).toLocaleDateString('en-US', long ? { wee
 const clock = m => ((Math.floor(m / 60) + 11) % 12 + 1) + ':' + String(m % 60).padStart(2, '0') + (m % 1440 < 720 ? ' AM' : ' PM');
 const span = (a, b) => clock(a).replace(/ [AP]M$/, x => (a % 1440 < 720) === (b % 1440 < 720) ? '' : x) + '–' + clock(b);
 
+// A practice past the weekly limit, which only an admin can add.
+const extraTag = (b, text = 'Extra practice') => +b.extra ? h('span.extra', { title: 'Extra practice added by the league' }, text) : null;
 // Each gym has its own color (.gym1, .gym2, .gym3 in style.css), the same on every screen.
 const gymClass = venueId => 'gym' + ((venueId - 1) % 3 + 1);
 const gymTag = (venueId, text) => h('span.gym.' + gymClass(venueId), {}, text);

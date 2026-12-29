@@ -251,7 +251,8 @@ function slot_starts($free) {
 // Notes are for signed-in coaches; the public page never asks for them.
 // $notes adds what only signed-in people see: the note and the coaches' names.
 function bookings_on($from, $to, $notes = false) {
-    return rows('SELECT ' . ($notes ? "b.note, (SELECT GROUP_CONCAT(u.name, char(10)) FROM team_coaches tc JOIN users u ON u.id = tc.user_id WHERE tc.team_id = b.team_id) coaches, " : '') . 'b.id, b.team_id, b.court_id, b.date, b.start, b.end, t.name team, t.sport, t.division, c.name court, c.venue_id, v.name venue
+    return rows('SELECT ' . ($notes ? "b.note, (SELECT GROUP_CONCAT(u.name, char(10)) FROM team_coaches tc JOIN users u ON u.id = tc.user_id WHERE tc.team_id = b.team_id) coaches, " : '') . 'b.id, b.team_id, b.court_id, b.date, b.start, b.end, t.name team, t.sport, t.division, c.name court, c.venue_id, v.name venue,
+        (SELECT COUNT(*) FROM bookings x WHERE x.team_id = b.team_id AND x.week = b.week AND x.id <= b.id) > ' . setting('per_week') . ' extra 
         FROM bookings b JOIN teams t ON t.id = b.team_id JOIN courts c ON c.id = b.court_id JOIN venues v ON v.id = c.venue_id
         WHERE b.date BETWEEN ? AND ? ORDER BY b.date, b.start, b.court_id', [$from, $to]);
 }
@@ -274,7 +275,7 @@ function week_swaps($team, $date) {
     if (count($mine) < setting('per_week')) return null;
     return array_values(array_filter($mine, function ($b) { return !is_past($b['date'], (int)$b['start']); }));
 }
-function check_booking($team, $courtId, $date, $start, $admin, $ignoreId = 0) {
+function check_booking($team, $courtId, $date, $start, $admin, $ignoreId = 0, $over = false, &$broken = []) {
     $court = row('SELECT c.*, v.name venue, v.sports FROM courts c JOIN venues v ON v.id = c.venue_id WHERE c.id = ?', [$courtId]);
     if (!$court) bad('That court does not exist.');
     $end = $start + setting('practice_minutes');
@@ -287,16 +288,20 @@ function check_booking($team, $courtId, $date, $start, $admin, $ignoreId = 0) {
     $bl = row('SELECT * FROM blocks WHERE venue_id = ? AND (court_id IS NULL OR court_id = ?) AND date = ? AND start < ? AND end > ?', [$court['venue_id'], $courtId, $date, $end, $start]);
     if ($bl) bad('The court is closed at that time' . ($bl['reason'] !== '' ? ": {$bl['reason']}." : '.'));
 
-    if (!$admin) {
-        if (is_past($date, $start)) bad('That time has already passed.');
-        if ($date > last_open_date()) bad('That date is not open yet. Practices can be booked up to ' . setting('window_days') . ' days ahead, starting at ' . clock(setting('open_time')) . '.');
-        if (!in_array($start, slot_starts(free_hours($team['season_id'], $courtId, $date)), true)) bad('That time is not one of the free practice times.');
-        $n = (int)val('SELECT COUNT(*) FROM bookings WHERE team_id = ? AND week = ? AND id <> ?', [$team['id'], week_of($date), $ignoreId]);
-        if ($n >= setting('per_week')) bad($team['name'] . ' already has ' . (setting('per_week') === 1 ? 'a practice' : "$n practices") . ' that week.');
-    }
+    // A coach is stopped by any of these. An admin may go past them, but only after being told which ($over), and it is logged.
+    $broken = [];
+    $n = (int)val('SELECT COUNT(*) FROM bookings WHERE team_id = ? AND week = ? AND id <> ?', [$team['id'], week_of($date), $ignoreId]);
+    if (is_past($date, $start)) $broken[] = 'That time has already passed.';
+    if ($date > last_open_date()) $broken[] = 'That date is not open yet. Practices can be booked up to ' . setting('window_days') . ' days ahead, starting at ' . clock(setting('open_time')) . '.';
+    if (!in_array($start, slot_starts(free_hours($team['season_id'], $courtId, $date)), true)) $broken[] = 'That time is not one of the free practice times.';
+    // Moving within its own week never adds a practice, even for a team that was given an extra one.
+    $stays = $ignoreId && val('SELECT 1 FROM bookings WHERE id = ? AND team_id = ? AND week = ?', [$ignoreId, $team['id'], week_of($date)]);
+    if ($n >= setting('per_week') && !$stays) $broken[] = $team['name'] . ' already has ' . (setting('per_week') === 1 ? 'a practice' : "$n practices") . ' that week.';
+    if ($broken && !$admin) bad($broken[0]);
     $clash = row('SELECT t.name FROM bookings b JOIN teams t ON t.id = b.team_id JOIN team_coaches a ON a.team_id = b.team_id JOIN team_coaches m ON m.user_id = a.user_id AND m.team_id = ?
         WHERE b.date = ? AND b.start < ? AND b.end > ? AND b.id <> ?', [$team['id'], $date, $end, $start, $ignoreId]);
     if ($clash) bad("The coach already has a practice at that time with {$clash['name']}.");
+    if ($broken && !$over) bad(implode(' ', $broken), ['over' => $broken]);
     return $end;
 }
 
