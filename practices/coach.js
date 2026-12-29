@@ -37,7 +37,8 @@ function form(title, label, save, ...fields) {
 }
 // "Boys Minors" beside a team name, unless the name already says it.
 // Who has a court: the coach, unless the team is named after them, and the division.
-const whoOf = b => [...(b.coaches || '').split('\n').filter(n => n && !b.team.toLowerCase().includes(n.toLowerCase())), divOf(b)].filter(Boolean).join(', ');
+const whoList = b => [...(b.coaches || '').split('\n').filter(n => n && !b.team.toLowerCase().includes(n.toLowerCase())), divOf(b)].filter(Boolean);
+const whoOf = b => whoList(b).join(', ');
 const divOf = x => x.division && !x.team?.toLowerCase().includes(x.division.toLowerCase()) ? x.division : '';
 function confirmBox(title, text, label, fn) { open(title, h('p', { style: 'margin-bottom:1rem' }, text), h('div.row', {}, go(label, async () => { await fn(); dlg.close(); }, '.main'), closeBtn('Go back'))); }
 
@@ -174,9 +175,10 @@ async function openTimes() {
     wk && !moving && h('div.msg.good', {}, h('b', {}, 'Your practice this week: '), `${niceDate(wk.date)}, ${span(wk.start, wk.end)}, ${wk.venue}, ${wk.court}.` + (day.swap?.length && day.open.length ? ' To move it, pick a new time below.' : ''), h('div.row', { style: 'margin-top:.5rem' }, h('button.btn.small', { onclick: () => startMove(wk) }, 'Move'), h('button.btn.small.danger', { onclick: () => askCancel(wk) }, 'Cancel practice'))),
     !day.open.length && !wk && h('div.msg', {}, 'No open times this day. Try a day with a number under it.'),
     startsAt.length > 0 && gymKey(courtsFor(team)),
-    startsAt.map(s => h('div.box', {}, h('b', { style: 'font-size:1.05rem' }, span(s, s + S.rules.practice_minutes)), h('div.picks', {}, day.open.filter(o => o.start === s).map(o => { const c = S.courts.find(x => x.id == o.court);
-      return h('button.pick.' + gymClass(c.venue_id), { onclick: () => reserve({ date, court: c, start: s, swap: day.swap }) }, h('b', {}, c.venue), h('span', {}, c.name)); }),
-      taken.filter(b => b.start == s).map(b => h('button.pick.taken.' + gymClass(b.venue_id), { onclick: () => details(b) }, h('b', {}, b.venue), h('span', {}, b.court), h('span.who', {}, (b.team_id == teamId ? 'Yours: ' : 'Booked: ') + [b.team, whoOf(b)].filter(Boolean).join(', ')))))))];
+    startsAt.map(s => h('div.box', {}, h('b', { style: 'font-size:1.05rem' }, span(s, s + S.rules.practice_minutes)), h('div.picks', {}, S.courts.flatMap(c => [   // always in court order, open or booked
+      ...day.open.filter(o => o.start === s && o.court == c.id).map(() => h('button.pick.' + gymClass(c.venue_id), { onclick: () => reserve({ date, court: c, start: s, swap: day.swap }) }, h('b', {}, c.venue), h('span', {}, c.name))),
+      ...taken.filter(b => b.start == s && b.court_id == c.id).map(b => h('button.pick.taken.' + gymClass(c.venue_id), { 'aria-label': `Booked, ${c.venue} ${c.name}, ${b.team}, ${whoOf(b)}`, onclick: () => details(b) },
+        h('b', {}, c.venue), h('span', {}, c.name + (b.team_id == teamId ? ' (yours)' : '')), h('span.who', {}, b.team), whoList(b).map(x => h('span', {}, x))))]))))];
 }
 async function schedule() {
   if (isAdmin() ? !A.seasons.length : !S.teams.length) return noTeam();
@@ -236,7 +238,7 @@ function grid(d, team, canBook) {
         : h('div.slot.off', { style: at(s, s + len) }, s <= d.now ? '' : 'Open'));
     });
     bl.forEach(b => col.append(h('div.block', { style: at(Math.max(b.start, top), Math.min(b.end, end)) }, h('b', {}, 'Closed'), b.reason)));
-    bk.forEach(b => { const kids = [h('span', {}, span(b.start, b.end)), h('b', {}, b.team), whoOf(b)];
+    bk.forEach(b => { const kids = [h('span', {}, span(b.start, b.end)), h('b', {}, b.team), whoList(b).map(x => h('div', {}, x))];
       col.append(h('button.bk.' + b.sport, { style: at(b.start, b.end), onclick: () => details(b) }, kids)); });
     return col;
   }));
