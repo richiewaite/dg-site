@@ -7,6 +7,8 @@ date_default_timezone_set('America/New_York');
 
 const DGP_SPORTS  = ['basketball' => 'Basketball', 'volleyball' => 'Girls Volleyball'];
 const DGP_COOKIE  = 'dgp';
+const DGP_IDLE     = ['admin' => 1200, 'coach' => 3600];   // seconds without activity before sign-out: admins 20 minutes, coaches 60
+const DGP_IDLE_GRACE = 120;         // the page reports activity about once a minute, so the server waits a little longer
 const DGP_MAX_FAILS = 10;           // wrong passwords allowed per account in 15 minutes
 const DGP_DEFAULTS = [
     'practice_minutes' => 60,       // length of every practice
@@ -144,9 +146,15 @@ function nice_date($d) { return (new DateTime($d))->format('D, M j'); }
 function current_user() {
     $t = $_COOKIE[DGP_COOKIE] ?? '';
     if (!is_string($t) || $t === '') return null;
-    return row('SELECT u.id, u.name, u.email, u.role FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires > ? AND u.active = 1',
+    $u = row('SELECT u.id, u.name, u.email, u.role, s.expires FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires > ? AND u.active = 1',
         [hash('sha256', $t), time()]);
+    if (!$u) return null;
+    $exp = time() + idle_limit($u['role']) + DGP_IDLE_GRACE; $was = (int)$u['expires']; unset($u['expires']);
+    if ($was > $exp) return null;   // made before idle sign-out existed
+    if ($was < $exp - 15) q('UPDATE sessions SET expires = ? WHERE token_hash = ?', [$exp, hash('sha256', $t)]);   // every request keeps it alive
+    return $u;
 }
+function idle_limit($role) { return DGP_IDLE[$role === 'admin' ? 'admin' : 'coach']; }
 function set_cookie($value, $expires) {
     $local = in_array(explode(':', $_SERVER['HTTP_HOST'] ?? '')[0], ['localhost', '127.0.0.1'], true);
     $dir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME']));
@@ -154,10 +162,10 @@ function set_cookie($value, $expires) {
 }
 function start_session($userId) {
     $t = bin2hex(random_bytes(32));
-    $exp = time() + 30 * 86400;
+    $exp = time() + idle_limit(val('SELECT role FROM users WHERE id = ?', [$userId])) + DGP_IDLE_GRACE;
     q('DELETE FROM sessions WHERE expires < ?', [time()]);
     q('INSERT INTO sessions VALUES(?,?,?)', [hash('sha256', $t), $userId, $exp]);
-    set_cookie($t, $exp);
+    set_cookie($t, 0);   // the server decides when it ends
 }
 function check_fails($who) {
     q('DELETE FROM fails WHERE at < ?', [time() - 900]);
