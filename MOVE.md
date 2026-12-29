@@ -94,6 +94,16 @@ The site creates its own folders (`photos`, `flyers`, `sport-photos`, `uploads`)
 - [ ] Make sure the site has an **SSL certificate** and opens with `https://`. Check whether it is included in the plan. Don't log in to the admin area until it does, because the password would be sent unprotected.
 - [ ] If the address is not `dwarfgiraffe.com`, the search-engine links in the pages, `robots.txt` and `sitemap.xml` still name it and need updating.
 
+### Email for the practice scheduler (Resend)
+
+Do this after the domain's DNS has settled in its new place. Until then the scheduler sends no email, and admins copy each coach's link.
+
+- [ ] Make an account at resend.com and add the domain `mail.dwarfgiraffe.com`. Use that subdomain, not `dwarfgiraffe.com`, so the league's own email is not affected.
+- [ ] Resend shows a few DNS records. **Add** them where the domain's DNS is now managed. Don't change or delete any record that is already there.
+- [ ] When Resend says the domain is verified, make an API key that can only send.
+- [ ] In `dg-config.php` on the server, fill in `resend_key` and `mail_from` (see `dg-config.sample.php`). Never put the key in GitHub or in a chat.
+- [ ] On the scheduler's sign-in page, use **Forgot password?** with your own email and check that it arrives.
+
 ## 9. Test the new site
 
 - [ ] The home page opens at the plain web address with its pictures.

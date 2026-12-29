@@ -9,15 +9,17 @@ require __DIR__ . '/lib.php';
 
 function out($data) { echo json_encode(['ok' => true, 'v' => @filemtime(__DIR__ . '/coach.js')] + $data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
 
+// A coach's teams stop counting the day after their season ends, which also ends all booking and moving for them.
+// Admins get every team, so they can still fix practices in a season that is over.
 function my_teams($user) {
     $sql = 'SELECT t.*, s.name season, s.start season_start, s.end season_end FROM teams t JOIN seasons s ON s.id = t.season_id';
     return $user['role'] === 'admin'
-        ? rows("$sql WHERE s.end >= ? ORDER BY s.start, t.sport, t.name", [date('Y-m-d')])
+        ? rows("$sql ORDER BY s.start, t.sport, t.name")
         : rows("$sql JOIN team_coaches tc ON tc.team_id = t.id WHERE tc.user_id = ? AND s.end >= ? ORDER BY s.start, t.name", [$user['id'], date('Y-m-d')]);
 }
 function find_team($user, $id) {
     foreach (my_teams($user) as $t) if ((int)$t['id'] === (int)$id) return $t;
-    bad('That team is not on your list.');
+    bad($user['role'] === 'admin' ? 'That team is no longer here.' : 'You are not a coach of that team in a current season.');
 }
 function find_booking($user, $id) {
     $b = row('SELECT b.*, t.name team, t.division, c.name court, v.name venue FROM bookings b JOIN teams t ON t.id = b.team_id JOIN courts c ON c.id = b.court_id JOIN venues v ON v.id = c.venue_id WHERE b.id = ?', [(int)$id]);
@@ -27,6 +29,42 @@ function find_booking($user, $id) {
         if (is_past($b['date'], (int)$b['start'])) bad('That practice has already started.');
     }
     return $b;
+}
+// One spreadsheet row: adds the coach if the email is new, the team if it is new, and puts the coach on the team.
+// Nothing already in the scheduler is changed. A row with a problem is left out whole.
+function import_row($x, $season) {
+    try {
+        $name = text_in($x['name'] ?? '', 80); $r = ['name' => $name, 'email' => text_in($x['email'] ?? '', 200), 'team' => text_in($x['team'] ?? '', 80), 'say' => ''];
+        if ($r['email'] === '') bad('The email is missing.');
+        $email = $r['email'] = email_in($r['email']);
+        $u = row('SELECT * FROM users WHERE email = ?', [$email]);
+        if (!$u && $name === '') bad('The name is missing.');
+        $team = null; $sport = $x['sport'] ?? ''; $div = text_in($x['division'] ?? '', 60);
+        if ($r['team'] !== '') {
+            if ($sport !== '' && (!is_string($sport) || !isset(DGP_SPORTS[$sport]))) bad('The sport must be Basketball or Volleyball.');
+            $same = array_values(array_filter(rows('SELECT * FROM teams WHERE season_id = ?', [$season]), function ($t) use ($r, $sport, $div) {
+                return mb_strtolower($t['name']) === mb_strtolower($r['team']) && ($sport === '' || $t['sport'] === $sport) && ($div === '' || mb_strtolower($t['division']) === mb_strtolower($div));
+            }));
+            if (count($same) > 1) bad('More than one team has that name. Add the sport and division.');
+            $team = $same[0] ?? null;
+            if (!$team && $sport === '') bad('This is a new team, so it needs a sport.');
+            if (!$team && $div === '') bad('This is a new team, so it needs a division.');
+        }
+        if (!$u) {
+            q("INSERT INTO users(name, email, phone, role) VALUES(?,?,?,'coach')", [$name, $email, text_in($x['phone'] ?? '', 40)]);
+            $r['coach_new'] = true; $uid = (int)db()->lastInsertId();
+        } else { $uid = (int)$u['id']; $r['name'] = $u['name']; if (!$u['active']) $r['say'] = 'Login is turned off'; }
+        if ($r['team'] !== '') {
+            if (!$team) { q('INSERT INTO teams(season_id, name, sport, division) VALUES(?,?,?,?)', [$season, $r['team'], $sport, $div]); $r['team_new'] = true; $team = ['id' => db()->lastInsertId(), 'name' => $r['team'], 'sport' => $sport, 'division' => $div]; }
+            $r['linked'] = q('INSERT OR IGNORE INTO team_coaches VALUES(?,?)', [$team['id'], $uid])->rowCount() > 0;
+            $r['team'] = $team['name']; $r['sport'] = $team['sport']; $r['division'] = $team['division'];
+        }
+        return $r;
+    } catch (DgpError $e) { return ['name' => $r['name'] ?? '', 'email' => $r['email'] ?? '', 'team' => $r['team'] ?? '', 'bad' => $e->getMessage()]; }
+}
+function send_invite($u, $link) {
+    return send_mail($u['email'], 'Your Dwarf Giraffe practice schedule login',
+        "Hi {$u['name']},\r\n\r\nUse this link to choose a password and book your team's practices:\r\n$link\r\n\r\nThe link works once and expires in 14 days.");
 }
 function clean_ranges($list) {   // [{court, dow, start, end}] with no overlaps on one court and day
     if (!is_array($list) || count($list) > 500) bad('Bad hours.');
@@ -75,6 +113,7 @@ try {
         out([]);
     }
     if ($a === 'forgot') {   // the answer is the same whether or not the email has a login
+        if (!mail_on()) bad('Ask the league to send you a new link.');
         $began = microtime(true); $email = email_in($in['email'] ?? ''); $wait = 'Too many requests. Please wait 15 minutes, or ask the league for a link.';
         check_fails('reset', 40, $wait); check_fails("reset:$email", 3, $wait);
         $link = site_url();   // refuses an unknown host name before anything is sent
@@ -125,8 +164,10 @@ try {
     /* ----- signed in ----- */
     $me = current_user();
     if ($a === 'me') {
-        if (!$me) out(['user' => null, 'setup' => setup_open()]);
-        out(['user' => $me, 'idle' => idle_limit($me['role']), 'teams' => my_teams($me), 'courts' => courts(), 'sports' => DGP_SPORTS, 'today' => date('Y-m-d'), 'last_open' => last_open_date(),
+        if (!$me) out(['user' => null, 'setup' => setup_open(), 'mail' => mail_on()]);
+        $teams = my_teams($me);
+        $ended = $teams || $me['role'] === 'admin' ? null : (val('SELECT s.name FROM team_coaches tc JOIN teams t ON t.id = tc.team_id JOIN seasons s ON s.id = t.season_id WHERE tc.user_id = ? AND s.end < ? ORDER BY s.end DESC LIMIT 1', [$me['id'], date('Y-m-d')]) ?: null);
+        out(['user' => $me, 'ended' => $ended, 'mail' => mail_on(), 'idle' => idle_limit($me['role']), 'teams' => $teams, 'courts' => courts(), 'sports' => DGP_SPORTS, 'today' => date('Y-m-d'), 'last_open' => last_open_date(),
             'rules' => array_combine(array_keys(DGP_DEFAULTS), array_map('setting', array_keys(DGP_DEFAULTS)))]);
     }
     if (!$me) bad('Please sign in again.', ['signin' => true]);
@@ -301,12 +342,37 @@ try {
         $id = (int)db()->lastInsertId();
         note($me, "Added $role $n");
         out(['id' => $id]);
+    case 'invite_many':   // links for up to 10 coaches at a time; the page repeats this for the whole list
+        $done = [];
+        foreach (array_slice(array_unique(array_map('intval', (array)($in['ids'] ?? []))), 0, 10) as $id) {
+            $u = row('SELECT * FROM users WHERE id = ? AND active = 1 AND pass_hash IS NULL', [$id]);
+            if (!$u) continue;
+            $link = make_invite($id);
+            $done[] = ['id' => $id, 'link' => $link, 'sent' => !empty($in['send']) && send_invite($u, $link)];
+        }
+        if ($done) note($me, (!empty($in['send']) ? 'Emailed' : 'Made') . ' invite links for ' . count($done) . (count($done) === 1 ? ' coach' : ' coaches'));
+        out(['done' => $done]);
+    case 'import':   // coaches and teams from a spreadsheet; with check = true it only reports what would happen
+        $list = $in['rows'] ?? null; $sid = (int)($in['season'] ?? 0); $check = !empty($in['check']);
+        if (!is_array($list) || !$list) bad('There are no rows to import.');
+        if (count($list) > 500) bad('Please import at most 500 rows at a time.');
+        if (!row('SELECT 1 FROM seasons WHERE id = ?', [$sid])) bad('Pick a season.');
+        $res = [];
+        db()->exec('BEGIN IMMEDIATE');
+        try {
+            foreach ($list as $x) $res[] = import_row(is_array($x) ? $x : [], $sid);
+            $n = function ($k) use ($res) { return count(array_filter($res, function ($r) use ($k) { return !empty($r[$k]); })); };
+            $sum = ['coaches' => $n('coach_new'), 'teams' => $n('team_new'), 'joined' => $n('linked'), 'bad' => $n('bad')];
+            if (!$check) note($me, "Imported {$sum['coaches']} new coaches and {$sum['teams']} new teams");
+            db()->exec($check ? 'ROLLBACK' : 'COMMIT');
+        } catch (Throwable $e) { db()->exec('ROLLBACK'); throw $e; }
+        out(['rows' => $res, 'sum' => $sum]);
+
     case 'user_invite':   // also the way to reset a forgotten password
         $u = row('SELECT * FROM users WHERE id = ? AND active = 1', [(int)($in['id'] ?? 0)]);
         if (!$u) bad('Turn this login on first.');
         $link = make_invite($u['id']);
-        $sent = !empty($in['send']) && send_mail($u['email'], 'Your Dwarf Giraffe practice schedule login',
-            "Hi {$u['name']},\r\n\r\nUse this link to choose a password and book your team's practices:\r\n$link\r\n\r\nThe link works once and expires in 14 days.");
+        $sent = !empty($in['send']) && send_invite($u, $link);
         note($me, "Made a login link for {$u['name']}");
         out(['link' => $link, 'sent' => $sent]);
 

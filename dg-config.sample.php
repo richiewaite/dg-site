@@ -4,4 +4,9 @@
 // A copy next to admin-auth.php also works; dg-config.php is gitignored.
 return [
     'admin_password' => 'change-me',
+
+    // Practice scheduler email (invites, new passwords, booking notices). It stays off until both lines are filled in.
+    // Get the key from resend.com. The address must be on the domain verified there.
+    // 'resend_key' => '',
+    // 'mail_from'  => 'Dwarf Giraffe Practices <no-reply@mail.dwarfgiraffe.com>',
 ];
