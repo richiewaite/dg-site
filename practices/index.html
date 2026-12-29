@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Practice Schedule | Dwarf Giraffe</title>
+<link rel="icon" href="../favicon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<header class="top"><div class="wrap"><img src="../img/dg-logo.png" alt=""><b>Dwarf Giraffe Practices</b><a href="coach.html">Coach sign-in</a></div></header>
+<main class="wrap">
+  <h1>Practice schedule</h1>
+  <p class="sub">Pick a team to see only its practices. Times can change, so check back before you head out.</p>
+  <div id="app" style="margin-top:1rem"><p class="muted">Loading…</p></div>
+</main>
+<script src="ui.js?v=1"></script>
+<script>
+let D, week, team = '', gym = '', list = false;
+const SPORT = { basketball: 'Basketball', volleyball: 'Girls Volleyball' };
+function draw() {
+  const last = addDays(D.today, 27), names = [...new Set(D.practices.map(p => p.venue))].sort();
+  const show = D.practices.filter(p => (!team || p.team_id == team) && (!gym || p.venue === gym));
+  const days = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(week, i));
+  const pick = (label, val, opts, set) => h('label', {}, label, h('select', { onchange: e => { set(e.target.value); draw(); } }, opts.map(([v, t]) => h('option', { value: v, selected: v == val }, t))));
+  $('app').replaceChildren(
+    h('div.row.end.bar', {},
+      h('div.row.end', {},
+        pick('Team', team, [['', 'All teams'], ...D.teams.map(t => [t.id, t.name + (t.division ? ' (' + t.division + ')' : '') + ', ' + SPORT[t.sport]])], v => team = v),
+        pick('Gym', gym, [['', 'All gyms'], ...names.map(n => [n, n])], v => gym = v)),
+      h('div.row', {},
+        h('button.btn', { onclick: () => { list = !list; draw(); } }, list ? 'Calendar view' : 'List view'),
+        h('button.btn', { onclick: () => print() }, 'Print'))),
+    h('div.row.bar', {},
+      h('div.row', {},
+        h('button.btn', { 'aria-label': 'Previous week', disabled: week <= D.today, onclick: () => { week = addDays(week, -7); draw(); } }, '‹'),
+        h('button.btn', { 'aria-label': 'Next week', disabled: addDays(week, 7) > last, onclick: () => { week = addDays(week, 7); draw(); } }, '›'),
+        h('button.btn', { onclick: () => { week = sundayOf(D.today); draw(); } }, 'This week')),
+      h('b', { 'aria-live': 'polite' }, niceDate(days[0]) + ' – ' + niceDate(days[6]))),
+    h('div.week' + (list ? '.list' : ''), {}, days.map(d => {
+      const on = show.filter(p => p.date === d);
+      return h('div' + (d === D.today ? '.today' : ''), {}, h('h3', {}, niceDate(d)),
+        on.length ? on.map(p => h('div.card.' + p.sport, {}, h('b', {}, p.team), h('div', {}, span(p.start, p.end)), h('div', {}, p.venue + ', ' + p.court)))
+          : h('p.muted', { style: 'font-size:.78rem' }, d < D.today ? '' : 'No practices'));
+    })));
+}
+fetch('api.php?a=public').then(r => r.json()).then(r => {
+  if (!r.ok) throw 0;
+  if (!r.on) return $('app').replaceChildren(h('div.msg', {}, 'The practice schedule is not public right now. Please ask your coach.'));
+  D = r; week = sundayOf(D.today); draw();
+}).catch(() => $('app').replaceChildren(h('div.msg.err', {}, 'The schedule could not be loaded. Please try again in a minute.')));
+</script>
+</body>
+</html>

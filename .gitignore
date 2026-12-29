@@ -21,3 +21,6 @@ sport-notices.json.tmp
 /uploads/*.json
 /uploads/*.tmp
 /uploads/*.lock
+
+# Practice scheduler database (when it cannot live outside the web root)
+/practices/data/
