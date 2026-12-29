@@ -16,7 +16,35 @@ function fail($msg, $code = 400) {
     exit;
 }
 
+const BOARD_CATS = ['Officers', 'Commissioners', 'Coordinators & Directors'];
+
+// Boards saved before Dec 29, 2026 lost their groups and open positions. Such a board has no "cat"
+// on any row: put the groups back by role and re-add the positions that were open. Once the board
+// is saved again every row has a "cat", so this no longer applies.
+function repair_board($rows) {
+    foreach ($rows as $r) if (isset($r['cat'])) return $rows;
+    $roles = [
+        'President' => 0, 'Vice President' => 0, 'Second Vice President' => 0, 'Treasurer' => 0,
+        'Corresponding Secretary' => 0, 'Recording Secretary' => 0,
+        'Baseball Commissioner' => 1, 'Basketball Commissioner' => 1, 'Girls Basketball Commissioner' => 1, 'Volleyball Commissioner' => 1,
+        'Website Coordinator' => 2, 'Sponsor Coordinator' => 2, 'Grant Coordinator' => 2, 'Purchasing Coordinator' => 2,
+        'Store Room Coordinator' => 2, 'Board of Directors' => 2,
+    ];
+    $wasOpen = ['Vice President', 'Treasurer', 'Store Room Coordinator'];
+    foreach ($wasOpen as $role) {
+        if (!in_array($role, array_column($rows, 'role'), true)) $rows[] = ['name' => '', 'role' => $role];
+    }
+    $order = array_flip(array_keys($roles));
+    usort($rows, fn($a, $b) => ($order[$a['role'] ?? ''] ?? 99) <=> ($order[$b['role'] ?? ''] ?? 99));
+    foreach ($rows as $i => $r) {
+        $rows[$i]['id'] = $i + 1;
+        $rows[$i]['cat'] = BOARD_CATS[$roles[$r['role'] ?? ''] ?? 0];
+    }
+    return $rows;
+}
+
 $content = dg_read_json(CONTENT_FILE, []);
+if (!empty($content['board']) && is_array($content['board'])) $content['board'] = repair_board($content['board']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     echo json_encode((object)$content);
@@ -60,8 +88,10 @@ switch ($key) {
     case 'board':
         $clean = clean_list($data, 100, function ($r) {
             $name = dg_clean_text($r['name'] ?? '', 80);
-            if ($name === '') return null;
-            return ['name' => $name, 'role' => dg_clean_text($r['role'] ?? '', 80)];
+            $role = dg_clean_text($r['role'] ?? '', 80);
+            if ($name === '' && $role === '') return null;   // no name = open position
+            $cat = in_array($r['cat'] ?? '', BOARD_CATS, true) ? $r['cat'] : BOARD_CATS[0];
+            return ['name' => $name, 'role' => $role, 'cat' => $cat];
         });
         break;
     case 'sponsors':

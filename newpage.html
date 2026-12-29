@@ -1174,8 +1174,8 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
 
 <!-- Registration Modal -->
 <!-- CONTACT MODAL -->
-<div id="contact-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(7,13,24,.82);backdrop-filter:blur(6px);align-items:center;justify-content:center;padding:1rem" onclick="if(event.target===this)closeContactModal()">
-  <div style="background:var(--bg);border-radius:1.5rem;padding:2.5rem;max-width:460px;width:100%;box-shadow:0 24px 64px rgba(0,0,0,.45)">
+<div id="contact-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(7,13,24,.82);backdrop-filter:blur(6px);align-items:flex-start;justify-content:center;overflow-y:auto;padding:1rem" onclick="if(event.target===this)closeContactModal()">
+  <div style="background:var(--bg);border-radius:1.5rem;padding:2.5rem;margin:auto;max-width:460px;width:100%;box-shadow:0 24px 64px rgba(0,0,0,.45)">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.25rem">
       <div style="font-family:'Space Grotesk',sans-serif;font-size:1.3rem;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--fg)">Contact Us</div>
       <button onclick="closeContactModal()" style="background:none;border:none;font-size:1.6rem;line-height:1;cursor:pointer;color:var(--muted);padding:.1rem .4rem">&times;</button>
@@ -1200,8 +1200,8 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
   </div>
 </div>
 
-<div id="reg-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(7,13,24,.82);backdrop-filter:blur(6px);align-items:center;justify-content:center;padding:1rem" onclick="if(event.target===this)closeRegModal()">
-  <div style="background:var(--bg);border-radius:1.5rem;padding:2.5rem;max-width:420px;width:100%;box-shadow:0 24px 64px rgba(0,0,0,.45);text-align:center">
+<div id="reg-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(7,13,24,.82);backdrop-filter:blur(6px);align-items:flex-start;justify-content:center;overflow-y:auto;padding:1rem" onclick="if(event.target===this)closeRegModal()">
+  <div style="background:var(--bg);border-radius:1.5rem;padding:2.5rem;margin:auto;max-width:420px;width:100%;box-shadow:0 24px 64px rgba(0,0,0,.45);text-align:center">
     <div style="display:flex;justify-content:flex-end;margin-bottom:.5rem">
       <button onclick="closeRegModal()" style="background:none;border:none;font-size:1.6rem;line-height:1;cursor:pointer;color:var(--muted);padding:.1rem .4rem" aria-label="Close">&times;</button>
     </div>
@@ -1262,7 +1262,7 @@ const DGData = {
     basketball: {fallWinter:"October – March", spring:"April – June"},
     volleyball: {season:"Fall, Winter & Spring"}
   },
-  sponsors: [{name:"Arthur DiBiase Mason Contracting",url:"https://www.google.com/maps/search/Arthur+DiBiase+Mason+Contracting+Whitestone+NY"},{name:"Baschnagel Brothers Inc.",url:"https://www.baschnagel.com"},{name:"Bonardi Construction",url:"https://bonardiconstruction.com"},{name:"Caldwell Music Connection",url:"https://www.google.com/maps/search/Caldwell+Connection+14-20+150th+St+Whitestone+NY"},{name:"Capital One Bank",url:"https://www.capitalone.com"},{name:"Cascarino's",url:"https://www.google.com/maps/search/Cascarinos+152-59+10th+Ave+Whitestone+NY"},{name:"Cascon Cheesecake",url:"https://www.casconcheesecakes.com"},{name:"Cherry Valley",url:"https://www.cherryvalleydeli.net"},{name:"Doggy Be Good",url:"https://doggybegood.com"},{name:"Edward M. McKee Post 131 American Legion",url:"https://www.google.com/maps/search/American+Legion+Post+131+1020+Clintonville+St+Whitestone+NY"},{name:"Frederick Funeral Home",url:"https://www.dignitymemorial.com/funeral-homes/new-york/flushing/frederick-funeral-home/5095"},{name:"Golden Auto Body",url:"https://www.google.com/maps/search/Golden+Auto+Body+131-09+14th+Avenue+College+Point+NY"},{name:"Greater Whitestone Taxpayers Civic Association",url:"https://www.google.com/maps/search/?api=1&query=Greater%20Whitestone%20Taxpayers%20Civic%20Association"},{name:"Gus Pools",url:"https://www.guspools.com"},{name:"Harpell Chemists",url:"https://www.harpells.com"},{name:"Island Photography",url:"https://www.islandphoto.com"},{name:"J.D. Opticians",url:"https://www.google.com/maps/search/JD+Opticians+152-55+10th+Ave+Whitestone+NY"},{name:"Jemco Electric",url:""},{name:"Jiffy Jeff",url:"https://www.google.com/maps/place/Whitestone+Car+Wash/@40.7875214,-73.8113776,17z/data=!3m1!4b1!4m6!3m5!1s0x89c28b5095162b6d:0x2318fc6e25f77d5d!8m2!3d40.7875214!4d-73.8113776!16s%2Fg%2F11ltp6_456?entry=ttu&g_ep=EgoyMDI2MTIwOS4wIKXMDSoASAFQAw%3D%3D"},{name:"Larry's Auto Collision",url:"https://www.google.com/maps/search/Larrys+Auto+Collision+150-54+12th+Ave+Whitestone+NY"},{name:"Lee's Jewel Box",url:"https://www.google.com/maps/search/Lees+Jewel+Box+153-77+Cross+Island+Pkwy+Whitestone+NY"},{name:"Lucky Stars Roofing",url:"https://callluckystars.com"},{name:"Pizza Chef",url:"https://www.pizzachef-whitestone.com"},{name:"Preferred Floors of Whitestone",url:"https://www.google.com/maps/search/Preferred+Floors+of+Whitestone+1268+150th+St+Whitestone+NY"},{name:"Ranshaw Plumbing and Heating",url:"https://www.ranshaw.com"},{name:"Reaction Auto Service Center",url:"https://www.google.com/maps/search/Re-Action+Auto+Service+Center+12-30+Clintonville+St+Whitestone+NY"},{name:"Reliance Lodge 776 F. & A.M.",url:"https://www.google.com/maps/search/Whitestone+Masonic+Hall+149-39+11th+Ave+Whitestone+NY"},{name:"Ridgewood Savings Bank",url:"https://www.ridgewoodbank.com"},{name:"Stitches",url:"https://stitches1985.squarespace.com"},{name:"TMT Tire",url:"https://www.google.com/maps/search/TM+T+Tire+41-15+Northern+Blvd+Long+Island+City+NY"},{name:"Varsi Deli",url:"https://www.google.com/maps/search/Varsi+Deli+1572+149th+St+Whitestone+NY"},{name:"Verdi's",url:"https://www.verdis.com"},{name:"Vito G. Clarizio DMD & Associates",url:"https://www.google.com/maps/search/Vito+Clarizio+DMD+149-21+14th+Ave+Whitestone+NY"},{name:"Whitestone Auto Center",url:"https://www.google.com/maps/search/Whitestone+Auto+Center+14934+Cross+Island+Pkwy+Whitestone+NY"},{name:"Whitestone Car Wash",url:"https://www.google.com/maps/search/Whitestone+Car+Wash+15055+Cross+Island+Pkwy+Whitestone+NY"},{name:"Whitestone Hardware",url:"https://whitestonehardware.com"},{name:"Whitestone Pharmacy",url:"https://www.google.com/maps/search/Whitestone+Pharmacy+150-43+14th+Ave+Whitestone+NY"},{name:"Whitestone V.F.W. Post 4787",url:"https://www.post4787.com"}]
+  sponsors: [{name:"Arthur DiBiase Mason Contracting",url:"https://www.google.com/maps/search/Arthur+DiBiase+Mason+Contracting+Whitestone+NY"},{name:"Baschnagel Brothers Inc.",url:"https://www.baschnagel.com"},{name:"Bonardi Construction",url:"https://bonardiconstruction.com"},{name:"Caldwell Music Connection",url:"https://www.google.com/maps/search/Caldwell+Connection+14-20+150th+St+Whitestone+NY"},{name:"Capital One Bank",url:"https://www.capitalone.com"},{name:"Cascarino's",url:"https://www.google.com/maps/search/Cascarinos+152-59+10th+Ave+Whitestone+NY"},{name:"Cascon Cheesecake",url:"https://www.yelp.com/biz/cascon-cheesecakes-whitestone"},{name:"Cherry Valley",url:"https://www.cherryvalleydeli.net"},{name:"Doggy Be Good",url:"https://doggybegood.com"},{name:"Edward M. McKee Post 131 American Legion",url:"https://www.google.com/maps/search/American+Legion+Post+131+1020+Clintonville+St+Whitestone+NY"},{name:"Frederick Funeral Home",url:"https://www.dignitymemorial.com/funeral-homes/new-york/flushing/frederick-funeral-home/5095"},{name:"Golden Auto Body",url:"https://www.google.com/maps/search/Golden+Auto+Body+131-09+14th+Avenue+College+Point+NY"},{name:"Greater Whitestone Taxpayers Civic Association",url:"https://www.google.com/maps/search/?api=1&query=Greater%20Whitestone%20Taxpayers%20Civic%20Association"},{name:"Gus Pools",url:"https://www.guspools.com"},{name:"Harpell Chemists",url:"https://www.harpells.com"},{name:"Island Photography",url:"https://www.islandphoto.com"},{name:"J.D. Opticians",url:"https://www.google.com/maps/search/JD+Opticians+152-55+10th+Ave+Whitestone+NY"},{name:"Jemco Electric",url:""},{name:"Jiffy Jeff",url:"https://www.google.com/maps/place/Whitestone+Car+Wash/@40.7875214,-73.8113776,17z/data=!3m1!4b1!4m6!3m5!1s0x89c28b5095162b6d:0x2318fc6e25f77d5d!8m2!3d40.7875214!4d-73.8113776!16s%2Fg%2F11ltp6_456?entry=ttu&g_ep=EgoyMDI2MTIwOS4wIKXMDSoASAFQAw%3D%3D"},{name:"Larry's Auto Collision",url:"https://www.google.com/maps/search/Larrys+Auto+Collision+150-54+12th+Ave+Whitestone+NY"},{name:"Lee's Jewel Box",url:"https://www.google.com/maps/search/Lees+Jewel+Box+153-77+Cross+Island+Pkwy+Whitestone+NY"},{name:"Lucky Stars Roofing",url:"https://callluckystars.com"},{name:"Pizza Chef",url:"https://pizzachefwhitestone.com/"},{name:"Preferred Floors of Whitestone",url:"https://www.google.com/maps/search/Preferred+Floors+of+Whitestone+1268+150th+St+Whitestone+NY"},{name:"Ranshaw Plumbing and Heating",url:"https://www.ranshaw.com"},{name:"Reaction Auto Service Center",url:"https://www.google.com/maps/search/Re-Action+Auto+Service+Center+12-30+Clintonville+St+Whitestone+NY"},{name:"Reliance Lodge 776 F. & A.M.",url:"https://www.google.com/maps/search/Whitestone+Masonic+Hall+149-39+11th+Ave+Whitestone+NY"},{name:"Ridgewood Savings Bank",url:"https://www.ridgewoodbank.com"},{name:"Stitches",url:"https://stitches1985.squarespace.com"},{name:"TMT Tire",url:"https://www.google.com/maps/search/TM+T+Tire+41-15+Northern+Blvd+Long+Island+City+NY"},{name:"Varsi Deli",url:"https://www.google.com/maps/search/Varsi+Deli+1572+149th+St+Whitestone+NY"},{name:"Verdi's",url:"https://www.verdis.com"},{name:"Vito G. Clarizio DMD & Associates",url:"https://www.google.com/maps/search/Vito+Clarizio+DMD+149-21+14th+Ave+Whitestone+NY"},{name:"Whitestone Auto Center",url:"https://www.google.com/maps/search/Whitestone+Auto+Center+14934+Cross+Island+Pkwy+Whitestone+NY"},{name:"Whitestone Car Wash",url:"https://www.google.com/maps/search/Whitestone+Car+Wash+15055+Cross+Island+Pkwy+Whitestone+NY"},{name:"Whitestone Hardware",url:"https://whitestonehardware.com"},{name:"Whitestone Pharmacy",url:"https://www.google.com/maps/search/Whitestone+Pharmacy+150-43+14th+Ave+Whitestone+NY"},{name:"Whitestone V.F.W. Post 4787",url:"https://www.post4787.com"}]
 };
 
 let sports = [
@@ -1331,10 +1331,20 @@ function routeStandingsHash(h) {
   else { _pendingStandingsSport = m[1]; navigate('standings'); }
   return true;
 }
+// newpage.html#register (the Register button on the other pages) opens the sign-up pop-up.
+function routeRegisterHash(h) {
+  if (h !== 'register') return false;
+  history.replaceState(null, '', location.pathname + location.search);   // so a refresh doesn't open it again
+  openRegModal();
+  return true;
+}
 window.addEventListener('hashchange', () => {
   const h = location.hash.replace('#','');
-  if (routeStandingsHash(h)) return;
-  if(PAGES.includes(h) && h !== currentPage) navigate(h);
+  closeRegModal(); closeContactModal(); closeLightbox();
+  if (routeRegisterHash(h) || routeStandingsHash(h)) return;
+  if (h === 'sports') { if (currentPage !== 'home') goSports(); return; }
+  const page = h || 'home';   // no hash = home, so the Back button returns there
+  if(PAGES.includes(page) && page !== currentPage) navigate(page);
 });
 
 // --- TABS ---
@@ -1764,11 +1774,13 @@ function renderAdminEvents() {
     </div>`).join('');
 }
 function renderAdminPhotos() {
+  // Only for a logged-in admin: otherwise every visitor would download every album photo.
+  if (document.getElementById('admin-panel').style.display === 'none') return;
   document.getElementById('admin-photo-list').innerHTML = DGData.photos.map(p => {
     const imgs = p.images||[];
     const thumbs = imgs.map((img,i)=>`
       <div style="position:relative;display:inline-block">
-        <img class="admin-photo-thumb" src="${img.src}" alt="">
+        <img class="admin-photo-thumb" loading="lazy" src="${img.src}" alt="">
         <button onclick="delPhotoImg(${p.id},${i})" title="Remove" style="position:absolute;top:-5px;right:-5px;background:#ef4444;border:none;color:#fff;border-radius:50%;width:18px;height:18px;font-size:.7rem;cursor:pointer;line-height:1;padding:0;display:flex;align-items:center;justify-content:center">×</button>
       </div>`).join('');
     const uploadBtn = p.dir
@@ -2192,7 +2204,7 @@ loadRegPopup();
 // --- REGISTRATION MODAL ---
 function openRegModal() {
   const m = document.getElementById('reg-modal');
-  m.style.display = 'flex';
+  m.style.display = 'flex'; m.scrollTop = 0;
   document.body.style.overflow = 'hidden';
 }
 function closeRegModal() {
@@ -2327,7 +2339,7 @@ renderBoard();
 loadServerPhotos();
 
 const h = location.hash.replace('#','');
-if(!routeStandingsHash(h) && PAGES.includes(h)) navigate(h);
+if(!routeRegisterHash(h) && !routeStandingsHash(h) && PAGES.includes(h)) navigate(h);
 
 
 // --- SPORT PAGE STATUS BOXES (admin) ---
