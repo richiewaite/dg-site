@@ -107,10 +107,12 @@ a.sport-badge:hover{opacity:.85;transform:translateY(-1px)}
 
 /* ---- HERO ---- */
 .hero{--photo-h:max(min(72vw,300px),19.5vw);position:relative;min-height:65vh;display:flex;align-items:flex-end;overflow:hidden;background:var(--ink)}
-/* The photo's sign area is --photo-h tall; below it the wall is extended (img/hero-building-tall.webp) so the photo fills the whole hero. It sits behind the text, so keep the opacity low. */
-.hero-bg{position:absolute;top:0;left:min(0px,calc(50vw - 1.98*var(--photo-h)));width:calc(5.136*var(--photo-h));max-width:none;height:auto;min-height:100%;object-fit:cover;object-position:0 0;opacity:.35;z-index:0}
+/* The photo's sign area is --photo-h tall; below it the wall is extended (img/hero-building-wide.webp) so the photo fills the whole hero. It sits behind the text, so keep the opacity low. */
+.hero-bg{position:absolute;top:0;left:min(0px,calc(50vw - 1.98*var(--photo-h)));width:calc(8.006*var(--photo-h));max-width:none;height:auto;min-height:100%;object-fit:cover;object-position:0 0;opacity:.35;z-index:0}
 /* Wider screens: size and shift the photo so the building's DG logo lands in the open space beside "Play hard". */
 @media(min-width:680px){.hero{--photo-h:max(560px,19.5vw)}.hero-bg{left:min(0px,calc(78vw - 1.93*var(--photo-h)))}}
+/* Desktop: fit the building's sign (1.18 photo-heights wide, starting 1.39 in from the photo's left edge) into the space left of the yellow DG logo, whose left edge is at 50vw - 356px. */
+@media(min-width:1240px){.hero{--photo-h:calc((50vw - 384px)/1.18)}.hero-bg{left:calc(12px - 1.39*var(--photo-h))}}
 .hero-gradient{position:absolute;inset:0;background:linear-gradient(to top,var(--ink) 0%,rgba(7,13,24,.5) 55%,transparent 100%);z-index:1}
 .hero-body{position:relative;z-index:2;padding-block:2.5rem 7rem}
 .hero-badge{display:inline-block;border:1px solid rgba(255,214,10,.6);border-radius:9999px;padding:.25rem 1rem;font-size:.7rem;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--brand);margin-bottom:1rem}
@@ -424,7 +426,7 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
 
 
 <section class="hero">
-    <img class="hero-bg" src="img/hero-building-tall.webp" alt="The Dwarf Giraffe Athletic League building in Whitestone">
+    <img class="hero-bg" src="img/hero-building-wide.webp" alt="The Dwarf Giraffe Athletic League building in Whitestone">
     <div class="hero-gradient"></div>
     <div class="hero-body wrap">
       <div class="hero-logo-wrap">
