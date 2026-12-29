@@ -116,9 +116,9 @@ a.sport-badge:hover{opacity:.85;transform:translateY(-1px)}
 /* The photo's sign area is --photo-h tall; below it the wall is extended (img/hero-building-v2.webp) so the photo fills the whole hero. It sits behind the text, so keep the opacity low. */
 .hero-bg{position:absolute;top:0;left:min(0px,calc(50vw - 1.98*var(--photo-h)));width:calc(8.006*var(--photo-h));max-width:none;height:auto;min-height:100%;object-fit:cover;object-position:0 0;opacity:.35;z-index:0}
 /* Wider screens: size and shift the photo so the building's DG logo lands in the open space beside "Play hard". */
-@media(min-width:680px){.hero{--photo-h:max(560px,19.5vw)}.hero-bg{left:min(0px,calc(78vw - 1.93*var(--photo-h)))}}
+@media(min-width:680px){.hero{--photo-h:max(490px,19.5vw)}.hero-bg{left:min(0px,calc(78vw - 1.93*var(--photo-h)))}}
 /* Desktop: "DWARF GIRAFFE" on the building's sign ends just left of the yellow DG logo (logo's left edge is at 50vw - 356px; the word ends 1.89 photo-heights in). The navy glow keeps the right side from going black. */
-@media(min-width:1120px){.hero{--photo-h:min(34.5vw,660px)}.hero-bg{left:calc(50vw - 370px - 1.89*var(--photo-h))}.hero-gradient{background:radial-gradient(ellipse 60% 95% at 100% 45%,rgba(44,72,160,.42),transparent),linear-gradient(to top,var(--ink) 0%,rgba(7,13,24,.5) 55%,transparent 100%)}}
+@media(min-width:1120px){.hero{--photo-h:min(29.5vw,565px)}.hero-bg{left:min(0px,calc(50vw - 370px - 1.89*var(--photo-h)))}.hero-gradient{background:radial-gradient(ellipse 60% 95% at 100% 45%,rgba(44,72,160,.42),transparent),linear-gradient(to top,var(--ink) 0%,rgba(7,13,24,.5) 55%,transparent 100%)}}
 .hero-gradient{position:absolute;inset:0;background:linear-gradient(to top,var(--ink) 0%,rgba(7,13,24,.5) 55%,transparent 100%);z-index:1}
 .hero-body{position:relative;z-index:2;padding-block:2.5rem 7rem}
 .hero-badge{display:inline-block;border:1px solid rgba(255,214,10,.6);border-radius:9999px;padding:.25rem 1rem;font-size:.7rem;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--brand);margin-bottom:1rem}
