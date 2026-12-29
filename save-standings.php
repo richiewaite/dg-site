@@ -12,9 +12,11 @@ $keys = ['baseball', 'basketball', 'volleyball'];
 $clean = [];
 foreach ($keys as $k) {
     $val = trim($data[$k] ?? '');
-    // Accept empty or valid https URLs only
+    // Accept empty or valid https URLs only; anything else saves nothing
     if ($val !== '' && (!filter_var($val, FILTER_VALIDATE_URL) || stripos($val, 'https://') !== 0)) {
-        $val = '';
+        http_response_code(400);
+        echo json_encode(['ok' => false, 'error' => 'The ' . $k . ' link is not a full web address starting with https://']);
+        exit;
     }
     $clean[$k] = substr($val, 0, 500);
 }
