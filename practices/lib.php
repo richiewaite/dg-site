@@ -167,6 +167,10 @@ function start_session($userId) {
     q('INSERT INTO sessions VALUES(?,?,?)', [hash('sha256', $t), $userId, $exp]);
     set_cookie($t, 0);   // the server decides when it ends
 }
+// First-time setup works only until there is an admin who can sign in. If every admin is ever locked out,
+// put a file named allow-setup.txt in this folder on the server: setup opens again, once, and removes the file.
+const DGP_SETUP_FILE = __DIR__ . '/allow-setup.txt';
+function setup_open() { return !row("SELECT 1 FROM users WHERE role = 'admin' AND active = 1 AND pass_hash IS NOT NULL") || is_file(DGP_SETUP_FILE); }
 function check_fails($who) {
     q('DELETE FROM fails WHERE at < ?', [time() - 900]);
     if ((int)val('SELECT COUNT(*) FROM fails WHERE who = ?', [$who]) >= DGP_MAX_FAILS) bad('Too many wrong tries. Please wait 15 minutes.');
