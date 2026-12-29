@@ -178,7 +178,8 @@ async function openTimes() {
     startsAt.map(s => h('div.box', {}, h('b', { style: 'font-size:1.05rem' }, span(s, s + S.rules.practice_minutes)), h('div.picks', {}, S.courts.flatMap(c => [   // always in court order, open or booked
       ...day.open.filter(o => o.start === s && o.court == c.id).map(() => h('button.pick.' + gymClass(c.venue_id), { onclick: () => reserve({ date, court: c, start: s, swap: day.swap }) }, h('b', {}, c.venue), h('span', {}, c.name))),
       ...taken.filter(b => b.start == s && b.court_id == c.id).map(b => h('button.pick.taken.' + gymClass(c.venue_id), { 'aria-label': `Booked, ${c.venue} ${c.name}, ${b.team}, ${whoOf(b)}${+b.extra ? ', extra practice' : ''}`, onclick: () => details(b) },
-        h('b', {}, c.venue), h('span', {}, c.name + (b.team_id == teamId ? ' (yours)' : '')), h('span.who', {}, b.team), whoList(b).map(x => h('span', {}, x)), extraTag(b)))]))))];
+        h('b', {}, c.venue), h('span', {}, c.name + (b.team_id == teamId ? ' (yours)' : '')), h('span.who', {}, b.team), whoList(b).map(x => h('span', {}, x)), extraTag(b)))])))),
+    date === S.today && h('p.muted', { style: 'margin-top:.6rem' }, STARTED)];
 }
 async function schedule() {
   if (isAdmin() ? !A.seasons.length : !S.teams.length) return noTeam();
@@ -208,8 +209,10 @@ async function schedule() {
     h('h2', { style: 'margin-top:0' }, niceDate(date, true)), h('p.sub', { style: 'margin-bottom:.8rem' }, info),
     gymKey(courtsFor(team), shown > 0 && [h('span.muted', {}, 'Booked:'), [...new Set(courtsFor(team).flatMap(c => c.sports.split(',')))].map(tag)]),
     grid(d, team, canBook),
+    !isAdmin() && date === S.today && h('p.muted', { style: 'margin-top:.6rem' }, STARTED),
     h('p.muted', { style: 'margin-top:.6rem' }, shown + (shown === 1 ? ' practice' : ' practices') + ' this day')];
 }
+const STARTED = 'Times that have already started can’t be booked.';
 // Only the courts this team's sport can use: volleyball never sees P.S. 209.
 function courtsFor(team) {
   const sport = (team || S.teams.find(t => t.id == moving?.team_id))?.sport;
@@ -235,7 +238,7 @@ function grid(d, team, canBook) {
       if (hit(bk, s, s + len) || hit(bl, s, s + len)) return;
       const ok = canBook && (isAdmin() || s > d.now);
       col.append(ok ? h('button.slot.' + gymClass(c.venue_id), { style: at(s, s + len), 'aria-label': `Open, ${c.venue} ${c.name}, ${span(s, s + len)}`, onclick: () => reserve({ date, court: c, start: s, swap: moving ? null : d.swap }) }, 'Open')
-        : h('div.slot.off', { style: at(s, s + len) }, s <= d.now ? '' : 'Open'));
+        : h('div.slot.off' + (s <= d.now ? '.gone' : ''), { style: at(s, s + len) }, s > d.now ? 'Open' : s + len > d.now ? 'Started' : 'Past'));
     });
     bl.forEach(b => col.append(h('div.block', { style: at(Math.max(b.start, top), Math.min(b.end, end)) }, h('b', {}, 'Closed'), b.reason)));
     bk.forEach(b => { const kids = [h('span', {}, span(b.start, b.end)), h('b', {}, b.team), whoList(b).map(x => h('div' + (+b.extra && x !== divOf(b) ? '.wide' : ''), {}, x, x === divOf(b) ? [' ', extraTag(b, 'Extra')] : null)), !divOf(b) && extraTag(b, 'Extra')];
@@ -318,7 +321,7 @@ function quick() {
   return [!isAdmin() && h('div.narrow', {}, ruleLine()), h('div.box.narrow', {}, h('h2', { style: 'margin-top:0' }, 'Quick Book'), field('Team', t), field('Which gym?', v), field('When?', d), field('Around what time?', tm),
     h('div.row', {}, go('Find open courts', async () => {
       res.replaceChildren(); const r = await api('find', { team: +t.value, venue: +v.value, date: d.value, near: +tm.value });
-      res.replaceChildren(h('div.box', {}, r.same.length ? [h('h3', { style: 'margin-top:0' }, 'Open on ' + niceDate(d.value)), r.same.map(line)] : [h('p', {}, r.why), r.next.length ? [h('h3', {}, 'Next open times'), r.next.map(line)] : null]));
+      res.replaceChildren(h('div.box', {}, r.same.length ? [h('h3', { style: 'margin-top:0' }, 'Open on ' + niceDate(d.value)), r.same.map(line), d.value === S.today && h('p.muted', { style: 'margin-top:.6rem' }, STARTED)] : [h('p', {}, r.why), r.next.length ? [h('h3', {}, 'Next open times'), r.next.map(line)] : null]));
     }, '.main'))), h('div.narrow', {}, res)];
 }
 
