@@ -404,7 +404,7 @@ function importer() {
   };
   say(''); app.replaceChildren(h('div.box.sheet', {}, h('h1', {}, 'Import coaches'), h('p', { style: 'margin-bottom:.8rem' }, 'Choose a CSV file, or copy the cells from a spreadsheet and paste them. The first row must be the column names. You see everything before it is saved, and nothing is sent to the coaches yet.'),
     h('p.muted', { style: 'margin-bottom:.8rem' }, 'Email and Name are needed. Phone, Sport, Team and Division are optional, but a new team needs its sport and division. For a coach with two teams, use two rows. ', h('button.plain', { type: 'button', onclick: () => download('coaches-sample.csv', SAMPLE) }, 'Download a sample file')),
-    field('Season for the teams', season), field('CSV file', file), field('Or paste your list here', text),
+    field('Which season are these teams playing in?', season), h('p.muted', { style: 'margin:-.4rem 0 .8rem' }, 'Every team in the list is added to this season. Its coaches can book practices only until the season ends.'), field('CSV file', file), field('Or paste your list here', text),
     h('div.row.foot', {}, go('Check the list', async () => { const rows = readCoaches(text.value), r = await api('import', { season: +season.value, rows, check: true }); preview(rows, r, +season.value); }, '.main'), back())));
   scrollTo(0, 0);
 }
