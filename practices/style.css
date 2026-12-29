@@ -71,9 +71,12 @@ nav.tabs button[aria-current=page]{color:var(--primary-text);border-color:var(--
 .week.list{display:block}.week.list>div{min-height:0;border-left:0;border-top:1px solid var(--border);padding:.7rem}
 .week.list h3{text-align:left;font-size:.95rem}.week.list>div:first-child{border-top:0}
 @media(max-width:760px){.week{display:block}.week>div{min-height:0;border-left:0;border-top:1px solid var(--border);padding:.7rem}.week h3{text-align:left;font-size:.95rem}}
-dialog{margin:auto;border:1px solid var(--border);border-radius:.9rem;background:var(--bg);color:var(--fg);padding:1.2rem;width:min(460px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto}
+dialog{margin:auto;border:1px solid var(--border);border-radius:.9rem;background:var(--bg);color:var(--fg);padding:1.2rem 1.2rem 0;width:min(460px,calc(100vw - 24px));max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow:auto}
 dialog::backdrop{background:rgba(7,13,24,.6)}
 dialog h2{margin-top:0}
+/* Save and Cancel stay in view however long the form is */
+dialog>div>.row:last-child,.foot{position:sticky;bottom:0;z-index:2;background:var(--bg);border-top:1px solid var(--border);padding:.8rem 0}
+dialog>div>.row:last-child{margin-inline:-1.2rem;padding-inline:1.2rem}
 .hrs{display:grid;gap:.4rem;margin:.4rem 0}
 .hrs .row select{flex:0 1 auto;width:auto}
 @media print{header.top a,.bar .btn,.noprint,nav.tabs{display:none!important}.card,.day *{print-color-adjust:exact;-webkit-print-color-adjust:exact}}

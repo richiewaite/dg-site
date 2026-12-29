@@ -18,7 +18,8 @@ function go(label, fn, cls = '') {
     try { await fn(); } catch (e) {
       if (e.signin) { dlg.close(); await start(); return; }
       const where = b.closest('dialog,.box') || app; where.querySelector('.msg.err.here')?.remove();
-      (b.closest('.row') || b).before(h('div.msg.err.here', { role: 'alert' }, e.message || String(e)));
+      const m = h('div.msg.err.here', { role: 'alert' }, e.message || String(e));
+      (b.closest('.row') || b).before(m); m.scrollIntoView({ block: 'center' });
     } finally { b.disabled = false; }
   } }, label);
   return b;
@@ -288,7 +289,7 @@ async function hours() {
     h('h2', { style: 'margin-top:0' }, hoursWeek ? 'Week of ' + niceDate(r.week) : 'Normal week, ' + season.name),
     h('p.sub', { style: 'margin-bottom:.8rem' }, hoursWeek ? (r.custom ? 'This week has its own hours.' : 'This week uses the normal hours. Change anything here and save to give only this week its own hours.') : 'These hours repeat every week of the season. To change one week only, pick a date in it above.' + (r.custom_weeks.length ? ' Weeks with their own hours: ' + r.custom_weeks.map(w => niceDate(w)).join('; ') + '.' : '')),
     h('p.sub', { style: 'margin-bottom:.8rem' }, 'Practices start at the opening time and run back to back, so 3:30 to 5:30 gives 3:30 and 4:30.'), box,
-    h('div.row', {}, go('Save hours', async () => {
+    h('div.row.foot', {}, go('Save hours', async () => {
       const list = lines.flatMap(l => (l.where[0] === 'v' ? ofVenue(l.where.slice(1)) : [+l.where.slice(1)]).map(court => ({ court, dow: l.dow, start: l.start, end: l.end })));
       await after(await api('hours_save', { season: +seasonId, week: hoursWeek, hours: list }), 'Hours saved.');
     }, '.main'), r.custom && go('Go back to normal hours', async () => after(await api('hours_save', { season: +seasonId, week: hoursWeek, reset: true }), 'This week uses the normal hours again.')))];
