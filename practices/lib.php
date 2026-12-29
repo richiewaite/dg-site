@@ -223,6 +223,13 @@ function is_past($date, $start) { return strtotime("$date 00:00") + $start * 60 
 
 // Throws with a plain reason if this practice is not allowed. $admin may go past the weekly limit,
 // the booking window and the free hours, but never double-book a court or use the wrong gym.
+// When a team has used up its week: the practices that could still be moved to make room. Null if the week has room.
+function week_swaps($team, $date) {
+    $mon = week_of($date);
+    $mine = array_values(array_filter(bookings_on($mon, add_days($mon, 6), true), function ($b) use ($team) { return (int)$b['team_id'] === (int)$team['id']; }));
+    if (count($mine) < setting('per_week')) return null;
+    return array_values(array_filter($mine, function ($b) { return !is_past($b['date'], (int)$b['start']); }));
+}
 function check_booking($team, $courtId, $date, $start, $admin, $ignoreId = 0) {
     $court = row('SELECT c.*, v.name venue, v.sports FROM courts c JOIN venues v ON v.id = c.venue_id WHERE c.id = ?', [$courtId]);
     if (!$court) bad('That court does not exist.');
