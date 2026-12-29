@@ -2,11 +2,13 @@
 
 Work from top to bottom. Leave the old site running until the tests at the end pass.
 
+**Folder names:** the public website folder is `httpdocs` on Plesk and `public_html` on cPanel. The steps say "the web folder" for both.
+
 ## 1. Check the hosting
 
-- [ ] The new account needs GoDaddy **Web Hosting (cPanel)**, or any hosting that runs PHP. The drag-and-drop website builder will not work, because it can't run this site's PHP files. A Managed WordPress plan is not the right fit either.
-- [ ] Set PHP to **8.3** (hosting **Manage > Settings > PHP Version**).
-- [ ] In **cPanel Admin > Select PHP Version**, check that these extensions are ticked: `gd`, `exif`, `fileinfo`, `mbstring`, `zip`.
+- [ ] The new account needs hosting that runs PHP: GoDaddy hosting with **Plesk** or **cPanel** both work. The drag-and-drop website builder will not work, because it can't run this site's PHP files. A Managed WordPress plan is not the right fit either.
+- [ ] Set PHP to **8.3** (Plesk: **PHP Settings** for the domain. cPanel: **Manage > Settings > PHP Version**).
+- [ ] Check that these PHP extensions are on (cPanel: **cPanel Admin > Select PHP Version**): `gd`, `exif`, `fileinfo`, `mbstring`, `zip`.
 - [ ] In the PHP options, set `upload_max_filesize` to at least `16M`, `post_max_size` to at least `20M`, and `memory_limit` to `384M` if the plan allows it. Phone photos are large.
 
 ## 2. Save the data from the old site
@@ -26,13 +28,15 @@ These files are made by the admin area and are **not in GitHub**. If they are no
 
 ## 3. Put the site files on the new host
 
-The website folder on cPanel is `public_html`. Pick one way:
+- [ ] **First check whether the web folder already holds another website.** If it does, don't copy this site on top of it, because files such as `robots.txt`, `sitemap.xml` and `favicon.png` would be replaced. Use a separate domain or subdomain with its own folder.
+
+Then pick one way:
 
 **A. File Manager or FTP (simplest)**
 
 - [ ] On GitHub, choose **Code > Download ZIP**.
-- [ ] Upload it to `public_html` in File Manager and extract it.
-- [ ] Move everything out of the `dg-site-main` folder, so `newpage.html` sits directly in `public_html`. Turn on **Show Hidden Files** first so `uploads/.htaccess` moves too.
+- [ ] Upload it to the web folder in File Manager and extract it.
+- [ ] Move everything out of the `dg-site-main` folder, so `newpage.html` sits directly in the web folder. On cPanel, turn on **Show Hidden Files** first so `uploads/.htaccess` moves too.
 - [ ] For later changes, upload the changed files again. Nothing updates by itself.
 
 **B. cPanel Git Version Control (easier for later updates, if the plan has it)**
@@ -41,16 +45,24 @@ The website folder on cPanel is `public_html`. Pick one way:
 - [ ] Choose **Create**, turn on **Clone a Repository**, and enter `https://github.com/richiewaite/dg-site.git` with `public_html` as the path. The repository is public, so no GitHub login is needed.
 - [ ] For later changes, open the repository there and click **Update from Remote**. It does not update by itself after a change on GitHub.
 
+**C. Plesk Git (if the plan shows a Git button for the domain)**
+
+- [ ] Add a remote repository with `https://github.com/richiewaite/dg-site.git`, branch `main`, and this site's own web folder as the deployment path.
+- [ ] For updates to arrive by themselves, choose automatic deployment and add the webhook address Plesk shows to the GitHub repository (**Settings > Webhooks**). Otherwise click **Pull** after each change.
+
 ## 4. Put the data back
 
-- [ ] Upload the backup zip to `public_html`, extract it there, then **delete the zip** from the server.
+- [ ] Upload the backup zip to the web folder, extract it there, then **delete the zip** from the server.
 - [ ] If you copied parent photos by hand, put them back in `uploads/`.
 
 ## 5. Set the home page
 
 The site has no `index.html`; its home page is `newpage.html`.
 
-- [ ] In `public_html`, create a file named `.htaccess` (or add to the one already there) with this line:
+- [ ] If the old host has an `index.html` in the site's folder, don't copy it over. It is an old version of the page (November 2026) that is not in GitHub, and it would show instead of `newpage.html`.
+
+- [ ] **Plesk on Windows:** in the domain's hosting or IIS settings, add `newpage.html` to the top of the **default documents** list. (`.htaccess` files do nothing on Windows.)
+- [ ] **cPanel or other Linux hosting:** in the web folder, create a file named `.htaccess` (or add to the one already there) with this line:
 
   ```
   DirectoryIndex newpage.html
@@ -58,8 +70,12 @@ The site has no `index.html`; its home page is `newpage.html`.
 
 ## 6. Set a new admin password
 
+- [ ] If this site sits in a subfolder, such as `httpdocs/dg`, then "the web folder" below means that subfolder.
 - [ ] Copy `dg-config.sample.php`, name the copy `dg-config.php`, and replace `change-me` with a **brand-new password**. Do not reuse the old one.
-- [ ] Put it one folder **above** `public_html`, so it can never be opened from the web.
+- [ ] Put it in **one** of these places:
+  - **Best: outside the public folder.** On Plesk, that is the **Home directory**, in the same list as `httpdocs`, `logs` and `tmp`, but not inside any of them. It can't be opened from the web there. This works whether the site is in `httpdocs` or in a folder directly inside it, such as `httpdocs/dg`.
+  - **Also works: inside the web folder**, next to `admin-auth.php`. Use this if login says the password is not configured.
+- [ ] Keep only one copy. If there are two, the one outside the web folder is used.
 - [ ] Never add `dg-config.php` to GitHub.
 
 ## 7. Folder permissions
