@@ -321,7 +321,7 @@ window.addEventListener('hashchange', () => {
         if view != "contact":
             s = s[:m.start()] + canon + s[m.end():]
     # Remove ties to the old WordPress site; add favicon + twitter card
-    s = s.replace("https://dwarfgiraffe.com/wp-content/uploads/2016/05/slide-01.jpg", "img/hero-building-wide.webp")
+    s = s.replace("https://dwarfgiraffe.com/wp-content/uploads/2016/05/slide-01.jpg", "img/hero-building-v2.webp")
     s = s.replace('const IMG = "https://dwarfgiraffe.com/wp-content/uploads/2016";\n', "")
     s = s.replace('<link rel="canonical" href="https://dwarfgiraffe.com/">',
         '<link rel="canonical" href="https://dwarfgiraffe.com/">\n<link rel="icon" type="image/png" href="favicon.png">\n<link rel="apple-touch-icon" href="apple-touch-icon.png">\n'
