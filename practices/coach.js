@@ -1,7 +1,7 @@
 // Coach booking and admin portal. api.php checks every rule again; this page only shows them.
 let S = null, A = null;                  // S: signed-in user, teams, courts, rules. A: admin lists.
 let tab = 'schedule', date, teamId = '', seasonId = '', moving = null, hoursWeek = '';
-let view = localStorage.getItem('dgp-view') || 'grid';   // coaches: 'simple' (open times by day) or 'grid' (all courts)
+let view = 'grid';   // coaches start here every visit: 'simple' (open times by day) or 'grid' (all courts)
 const app = $('app'), dlg = $('dlg');
 const isAdmin = () => S.user.role === 'admin';
 const say = (text, kind) => { $('note').replaceChildren(text ? h('div.msg' + (kind ? '.' + kind : ''), {}, text) : ''); if (text) scrollTo({ top: 0, behavior: 'smooth' }); };
@@ -154,7 +154,7 @@ const noTeam = () => isAdmin() ? h('div.msg', {}, 'There is no team in a current
     h('p.muted', {}, 'Once the league adds you to a team, you can book practices here. If you should be on one now, please contact the league.'));
 
 /* ---------- schedule ---------- */
-const viewPick = () => h('div.row', { role: 'group', 'aria-label': 'View' }, [['grid', 'All courts'], ['simple', 'Open times']].map(([k, t]) => h('button.btn' + (view === k ? '.main' : ''), { 'aria-pressed': String(view === k), onclick: () => { view = k; localStorage.setItem('dgp-view', k); draw(); } }, t)));
+const viewPick = () => h('div.row', { role: 'group', 'aria-label': 'View' }, [['grid', 'All courts'], ['simple', 'Open times']].map(([k, t]) => h('button.btn' + (view === k ? '.main' : ''), { 'aria-pressed': String(view === k), onclick: () => { view = k; draw(); } }, t)));
 const moveBar = () => moving && h('div.msg.move', {}, h('div.row.bar', { style: 'margin:0' }, h('span', {}, 'Moving ', h('b', {}, moving.team), ' from ' + niceDate(moving.date) + ', ' + clock(moving.start) + '. Pick the new time.'), h('button.btn.small', { onclick: () => { moving = null; draw(); } }, 'Stop moving')));
 // Phone-first view: tap a day, then tap a court.
 // The weekly rule, from the Rules tab, so coaches are reminded before they pick a time.
