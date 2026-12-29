@@ -7,50 +7,73 @@
 <title>Practice Schedule | Dwarf Giraffe</title>
 <link rel="icon" href="../favicon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <header class="top"><div class="wrap"><img src="../img/dg-logo.png" alt=""><b>Dwarf Giraffe Practices</b><a href="coach.html">Coach sign-in</a></div></header>
 <main class="wrap">
   <h1>Practice schedule</h1>
-  <p class="sub">Pick a team to see only its practices. Times can change, so check back before you head out.</p>
+  <p class="sub">Choose a sport, division or team to narrow it down. Times can change, so check back before you head out.</p>
   <div id="app" style="margin-top:1rem"><p class="muted">Loading…</p></div>
 </main>
 <script src="ui.js?v=3"></script>
 <script>
-let D, week, team = '', gym = '', list = false;
+let D, week, month, day, team = '', gym = '', sport = '', division = '', view = localStorage.getItem('dgp-public') || 'week';
 const SPORT = { basketball: 'Basketball', volleyball: 'Girls Volleyball' };
+const nextMonth = (m, n) => { const d = toDate(m); d.setMonth(d.getMonth() + n, 1); return iso(d); };
+const card = p => h('div.card.' + p.sport, {}, h('b', {}, p.team), p.division && !p.team.toLowerCase().includes(p.division.toLowerCase()) && h('div', {}, p.division), h('div', {}, span(p.start, p.end)), h('div', {}, gymTag(p.venue_id, p.venue + ', ' + p.court)));
+const short = m => clock(m).replace(':00', '').replace(/ ([AP])M/, (x, c) => c.toLowerCase());
+const uniq = list => [...new Set(list.filter(Boolean))].sort();
 function draw() {
-  const last = addDays(D.today, 27), names = [...new Set(D.practices.map(p => p.venue))].sort();
-  const show = D.practices.filter(p => (!team || p.team_id == team) && (!gym || p.venue === gym));
-  const days = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(week, i));
+  const fits = t => (!sport || t.sport === sport) && (!division || t.division === division);
+  const divisions = uniq(D.teams.filter(t => !sport || t.sport === sport).map(t => t.division)); if (!divisions.includes(division)) division = '';
+  const teams = D.teams.filter(fits); if (!teams.some(t => t.id == team)) team = '';
+  const show = D.practices.filter(p => fits(p) && (!team || p.team_id == team) && (!gym || p.venue === gym));
   const pick = (label, val, opts, set) => h('label', {}, label, h('select', { onchange: e => { set(e.target.value); draw(); } }, opts.map(([v, t]) => h('option', { value: v, selected: v == val }, t))));
+  const isMonth = view === 'month', days = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(week, i));
+  const step = isMonth ? n => { month = nextMonth(month, n); day = month.slice(0, 7) === D.today.slice(0, 7) ? D.today : ''; } : n => { week = addDays(week, 7 * n); };
+  const name = isMonth ? 'month' : 'week', first = isMonth ? month <= D.from : week <= D.today, last = isMonth ? nextMonth(month, 1) > D.to : addDays(week, 7) > D.to;
   $('app').replaceChildren(
-    h('div.row.end.bar', {},
-      h('div.row.end', {},
-        pick('Team', team, [['', 'All teams'], ...D.teams.map(t => [t.id, t.name + (t.division ? ' (' + t.division + ')' : '') + ', ' + SPORT[t.sport]])], v => team = v),
-        pick('Gym', gym, [['', 'All gyms'], ...names.map(n => [n, n])], v => gym = v)),
-      h('div.row', {},
-        h('button.btn', { onclick: () => { list = !list; draw(); } }, list ? 'Calendar view' : 'List view'),
-        h('button.btn', { onclick: () => print() }, 'Print'))),
+    h('div.filters', {},
+      pick('Sport', sport, [['', 'All sports'], ...uniq(D.teams.map(t => t.sport)).map(k => [k, SPORT[k]])], v => sport = v),
+      pick('Division', division, [['', 'All divisions'], ...divisions.map(d => [d, d])], v => division = v),
+      pick('Team', team, [['', 'All teams'], ...teams.map(t => [t.id, t.name + (t.division ? ' (' + t.division + ')' : '') + ', ' + SPORT[t.sport]])], v => team = v),
+      pick('Gym', gym, [['', 'All gyms'], ...uniq(D.practices.map(p => p.venue)).map(n => [n, n])], v => gym = v)),
     h('div.row.bar', {},
+      h('div.row', { role: 'group', 'aria-label': 'View' }, [['month', 'Month'], ['week', 'Week'], ['list', 'List']].map(([k, t]) => h('button.btn' + (view === k ? '.main' : ''), { 'aria-pressed': String(view === k), onclick: () => { view = k; localStorage.setItem('dgp-public', k); draw(); } }, t)),
+        h('button.btn', { onclick: () => print() }, 'Print')),
       h('div.row', {},
-        h('button.btn', { 'aria-label': 'Previous week', disabled: week <= D.today, onclick: () => { week = addDays(week, -7); draw(); } }, '‹'),
-        h('button.btn', { 'aria-label': 'Next week', disabled: addDays(week, 7) > last, onclick: () => { week = addDays(week, 7); draw(); } }, '›'),
-        h('button.btn', { onclick: () => { week = sundayOf(D.today); draw(); } }, 'This week')),
-      h('b', { 'aria-live': 'polite' }, niceDate(days[0]) + ' – ' + niceDate(days[6]))),
-    gymKey(D.practices, Object.entries(SPORT).filter(([k]) => D.teams.some(t => t.sport === k)).map(([k, t]) => h('span.tag.' + k, {}, t))),
-    h('div.week' + (list ? '.list' : ''), {}, days.map(d => {
+        h('button.btn', { 'aria-label': 'Previous ' + name, disabled: first, onclick: () => { step(-1); draw(); } }, '‹'),
+        h('b', { 'aria-live': 'polite' }, isMonth ? toDate(month).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : niceDate(days[0]) + ' – ' + niceDate(days[6])),
+        h('button.btn', { 'aria-label': 'Next ' + name, disabled: last, onclick: () => { step(1); draw(); } }, '›'),
+        h('button.btn', { onclick: () => { goToday(); draw(); } }, 'Today'))),
+    gymKey(D.practices, Object.entries(SPORT).filter(([k]) => !isMonth && D.teams.some(t => t.sport === k)).map(([k, t]) => h('span.tag.' + k, {}, t))) || '',
+    ...(isMonth ? monthView(show) : [h('div.week' + (view === 'list' ? '.list' : ''), {}, days.map(d => {
       const on = show.filter(p => p.date === d);
-      return h('div' + (d === D.today ? '.today' : ''), {}, h('h3', {}, niceDate(d)),
-        on.length ? on.map(p => h('div.card.' + p.sport, {}, h('b', {}, p.team), p.division && !p.team.toLowerCase().includes(p.division.toLowerCase()) && h('div', {}, p.division), h('div', {}, span(p.start, p.end)), h('div', {}, gymTag(p.venue_id, p.venue + ', ' + p.court))))
-          : h('p.muted', { style: 'font-size:.78rem' }, d < D.today ? '' : 'No practices'));
-    })));
+      return h('div' + (d === D.today ? '.today' : ''), {}, h('h3', {}, niceDate(d)), on.length ? on.map(card) : h('p.muted', { style: 'font-size:.78rem' }, d < D.today ? '' : 'No practices'));
+    }))]));
 }
+// One box a day. Wide screens name the practices; phones show how many at each gym. Choosing a day lists it below.
+function monthView(show) {
+  const cells = [], end = nextMonth(month, 1);
+  for (let d = sundayOf(month); d < end || toDate(d).getDay(); d = addDays(d, 1)) {
+    if (d < month || d >= end) { cells.push(h('div.off')); continue; }
+    const on = show.filter(p => p.date === d), gyms = new Map(); on.forEach(p => gyms.set(p.venue_id, [...(gyms.get(p.venue_id) || []), p]));
+    cells.push(h('button' + (d === D.today ? '.today' : '') + (d === day ? '.on' : ''), { 'data-d': d, 'aria-pressed': String(d === day), 'aria-label': niceDate(d, true) + ', ' + (on.length ? on.length + (on.length === 1 ? ' practice' : ' practices') : 'no practices'),
+      onclick: () => { day = d; draw(); document.querySelector(`[data-d="${d}"]`).focus({ preventScroll: true }); $('daylist').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } },
+      h('b', {}, String(toDate(d).getDate())),
+      h('span.names', {}, on.slice(0, on.length > 4 ? 3 : 4).map(p => h('span.gym.' + gymClass(p.venue_id), {}, short(p.start) + ' ' + p.team)), on.length > 4 && h('span.more', {}, '+' + (on.length - 3) + ' more')),
+      h('span.counts', {}, [...gyms].sort((a, b) => a[0] - b[0]).map(([v, l]) => gymTag(v, String(l.length))))));
+  }
+  const on = show.filter(p => p.date === day);
+  return [h('div.month', {}, ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(n => h('div.dow', {}, n)), cells),
+    h('div', { id: 'daylist', role: 'status' }, day ? [h('h2', {}, niceDate(day, true)), on.length ? h('div.cards', {}, on.map(card)) : h('p.muted', {}, 'No practices this day.')] : h('p.muted', { style: 'margin-top:.8rem' }, 'Choose a day to see its practices.'))];
+}
+function goToday() { week = sundayOf(D.today); month = D.today.slice(0, 8) + '01'; day = D.today; }
 fetch('api.php?a=public').then(r => r.json()).then(r => {
   if (!r.ok) throw 0;
   if (!r.on) return $('app').replaceChildren(h('div.msg', {}, 'The practice schedule is not public right now. Please ask your coach.'));
-  D = r; week = sundayOf(D.today); draw();
+  D = r; if (!['month', 'week', 'list'].includes(view)) view = 'week'; goToday(); draw();
 }).catch(() => $('app').replaceChildren(h('div.msg.err', {}, 'The schedule could not be loaded. Please try again in a minute.')));
 </script>
 </body>

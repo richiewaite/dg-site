@@ -88,10 +88,10 @@ try {
         if ($a === 'health') { db(); out(['php' => PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION, 'private_folder' => dirname(dgp_db_path()) !== __DIR__ . '/data']); }
         if ($a !== 'public') bad('Not found.');
         if (!setting('public_page')) out(['on' => false]);
-        $from = date('Y-m-d'); $to = add_days($from, 27);
-        out(['on' => true, 'today' => $from,
+        $today = date('Y-m-d'); $from = date('Y-m-01'); $to = date('Y-m-t', strtotime("$from +1 month"));   // this month and next
+        out(['on' => true, 'today' => $today, 'from' => $from, 'to' => $to,
             'teams' => rows('SELECT t.id, t.name, t.sport, t.division FROM teams t JOIN seasons s ON s.id = t.season_id WHERE s.end >= ? AND s.start <= ? ORDER BY t.sport, t.name', [$from, $to]),
-            'practices' => bookings_on($from, $to)]);
+            'practices' => bookings_on(add_days($from, -6), add_days($to, 6))]);   // and the rest of the weeks at both ends
     }
     if ($method !== 'POST') bad('Not found.');
     // Another website cannot send this header, so it cannot act with a signed-in coach's cookie.
