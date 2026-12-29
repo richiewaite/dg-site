@@ -7,7 +7,7 @@ header('X-Robots-Tag: noindex');
 ini_set('display_errors', '0');
 require __DIR__ . '/lib.php';
 
-function out($data) { echo json_encode(['ok' => true] + $data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
+function out($data) { echo json_encode(['ok' => true, 'v' => @filemtime(__DIR__ . '/coach.js')] + $data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
 
 function my_teams($user) {
     $sql = 'SELECT t.*, s.name season, s.start season_start, s.end season_end FROM teams t JOIN seasons s ON s.id = t.season_id';
@@ -20,7 +20,7 @@ function find_team($user, $id) {
     bad('That team is not on your list.');
 }
 function find_booking($user, $id) {
-    $b = row('SELECT b.*, t.name team, c.name court, v.name venue FROM bookings b JOIN teams t ON t.id = b.team_id JOIN courts c ON c.id = b.court_id JOIN venues v ON v.id = c.venue_id WHERE b.id = ?', [(int)$id]);
+    $b = row('SELECT b.*, t.name team, t.division, c.name court, v.name venue FROM bookings b JOIN teams t ON t.id = b.team_id JOIN courts c ON c.id = b.court_id JOIN venues v ON v.id = c.venue_id WHERE b.id = ?', [(int)$id]);
     if (!$b) bad('That practice is no longer on the schedule.');
     if ($user['role'] !== 'admin') {
         find_team($user, $b['team_id']);

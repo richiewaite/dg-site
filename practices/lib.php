@@ -252,4 +252,7 @@ function check_booking($team, $courtId, $date, $start, $admin, $ignoreId = 0) {
 function tell_coaches($teamId, $subject, $body) {
     foreach (rows('SELECT u.email FROM team_coaches tc JOIN users u ON u.id = tc.user_id WHERE tc.team_id = ? AND u.active = 1', [$teamId]) as $u) send_mail($u['email'], $subject, $body);
 }
-function describe($b) { return "{$b['team']}, " . nice_date($b['date']) . ' ' . clock((int)$b['start']) . ", {$b['venue']} {$b['court']}"; }
+function describe($b) {
+    $div = $b['division'] !== '' && stripos($b['team'], $b['division']) === false ? " ({$b['division']})" : '';
+    return "{$b['team']}$div, " . nice_date($b['date']) . ' ' . clock((int)$b['start']) . ", {$b['venue']} {$b['court']}";
+}
