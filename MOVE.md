@@ -57,9 +57,9 @@ Then pick one way:
 
 ## 5. Set the home page
 
-The site has no `index.html`; its home page is `newpage.html`.
+The home page is `newpage.html`. `index.html` only sends visitors there.
 
-- [ ] If the old host has an `index.html` in the site's folder, don't copy it over. It is an old version of the page (November 2026) that is not in GitHub, and it would show instead of `newpage.html`.
+- [ ] If the new host already has its own `index.html` in the site's folder, delete it so the one from GitHub is used.
 
 - [ ] **Plesk on Windows:** in the domain's hosting or IIS settings, add `newpage.html` to the top of the **default documents** list. (`.htaccess` files do nothing on Windows.)
 - [ ] **cPanel or other Linux hosting:** in the web folder, create a file named `.htaccess` (or add to the one already there) with this line:
