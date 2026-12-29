@@ -63,6 +63,10 @@ function db() {
     ]);
     $db->exec('PRAGMA foreign_keys = ON');
     if ((int)$db->query('PRAGMA user_version')->fetchColumn() < 1) dgp_create($db);
+    if ((int)$db->query('PRAGMA user_version')->fetchColumn() < 2) {   // added after the first version: "Forgot password?" links
+        $db->exec('CREATE TABLE IF NOT EXISTS resets(token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires INTEGER NOT NULL)');
+        $db->exec('PRAGMA user_version = 2');
+    }
     if ($lock) { flock($lock, LOCK_UN); fclose($lock); }
     return $db;
 }
@@ -171,9 +175,9 @@ function start_session($userId) {
 // put a file named allow-setup.txt in this folder on the server: setup opens again, once, and removes the file.
 const DGP_SETUP_FILE = __DIR__ . '/allow-setup.txt';
 function setup_open() { return !row("SELECT 1 FROM users WHERE role = 'admin' AND active = 1 AND pass_hash IS NOT NULL") || is_file(DGP_SETUP_FILE); }
-function check_fails($who) {
+function check_fails($who, $max = DGP_MAX_FAILS, $msg = 'Too many wrong tries. Please wait 15 minutes.') {
     q('DELETE FROM fails WHERE at < ?', [time() - 900]);
-    if ((int)val('SELECT COUNT(*) FROM fails WHERE who = ?', [$who]) >= DGP_MAX_FAILS) bad('Too many wrong tries. Please wait 15 minutes.');
+    if ((int)val('SELECT COUNT(*) FROM fails WHERE who = ?', [$who]) >= $max) bad($msg);
 }
 function add_fail($who) { q('INSERT INTO fails VALUES(?,?)', [$who, time()]); usleep(300000); }
 function password_in($v) {
@@ -186,9 +190,17 @@ function make_invite($userId) {
     q('UPDATE users SET invite_hash = ?, invite_expires = ? WHERE id = ?', [hash('sha256', $t), time() + 14 * 86400, $userId]);
     return site_url() . 'coach.html#invite=' . $t;
 }
+// A shorter-lived link the person asks for on the sign-in page. Kept apart from invites, so asking for one never breaks an invite.
+function make_reset($userId) {
+    $t = bin2hex(random_bytes(24));
+    q('DELETE FROM resets WHERE expires < ?', [time()]);
+    q('INSERT INTO resets VALUES(?,?,?)', [hash('sha256', $t), $userId, time() + 3600]);
+    return site_url() . 'coach.html#invite=' . $t;
+}
+// Links in emails must point at our own site, so the address the browser sent is checked against this list.
 function site_url() {
     $host = $_SERVER['HTTP_HOST'] ?? '';
-    if (!preg_match('/^[a-z0-9.-]+(:\d+)?$/i', $host)) bad('Bad host name.');
+    if (!preg_match('/^(([a-z0-9-]+\.)?(25-18|dwarfgiraffe)\.com|localhost(:\d+)?|127\.0\.0\.1(:\d+)?)$/i', $host)) bad('Bad host name.');
     $http = preg_match('/^(localhost|127\.0\.0\.1)(:|$)/', $host) ? 'http' : 'https';
     return "$http://$host" . rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'])), '/') . '/';
 }
