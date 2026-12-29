@@ -280,6 +280,19 @@ try {
             'venues' => rows('SELECT * FROM venues ORDER BY id'),
             'log' => rows('SELECT at, who, what FROM log ORDER BY id DESC LIMIT 60')]);
 
+    case 'backup':   // the whole database as one file, without sign-ins and reset links
+        $tmp = tempnam(sys_get_temp_dir(), 'dgp');
+        try {
+            note($me, 'Downloaded a backup');
+            locked(function () use ($tmp) { if (!copy(dgp_db_path(), $tmp)) bad('The backup could not be made. Please try again.'); });   // nobody can save while it copies
+            $c = new PDO('sqlite:' . $tmp, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+            $c->exec('DELETE FROM sessions; DELETE FROM resets; DELETE FROM fails'); $c->exec('VACUUM');
+            if ($c->query('PRAGMA integrity_check')->fetchColumn() !== 'ok') bad('The backup could not be checked. Please try again.');
+            $c = null; $data = file_get_contents($tmp);
+        } finally { @unlink($tmp); }
+        header('Content-Type: application/octet-stream'); header('Content-Length: ' . strlen($data));
+        echo $data; exit;
+
     case 'season_save':
         $n = text_in($in['name'] ?? '', 80, 'Season name'); $s = date_in($in['start'] ?? null, 'The start date'); $e = date_in($in['end'] ?? null, 'The end date');
         if ($e < $s) bad('The season must end after it starts.');
