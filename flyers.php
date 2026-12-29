@@ -24,6 +24,11 @@ function fail($msg, $code = 400) {
 $items = is_file(FLYER_FILE) ? dg_read_json(FLYER_FILE) : dg_read_json(FLYER_DEFAULT);
 $items = array_values(array_filter($items, 'is_array'));
 
+// Built-in flyers (pictures in img/flyers/) come down everywhere once they leave flyers.default.json,
+// even on a server that already has its own flyers.json.
+$builtIn = array_column(dg_read_json(FLYER_DEFAULT), 'id');
+$items = array_values(array_filter($items, fn($f) => strpos($f['src'] ?? '', 'img/flyers/') !== 0 || in_array($f['id'] ?? '', $builtIn, true)));
+
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     echo json_encode(array_values(array_filter($items, 'dg_is_active')));
     exit;
