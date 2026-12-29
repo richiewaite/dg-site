@@ -45,6 +45,7 @@ async function start() {
   S = await api('me');
   $('out').hidden = !S.user;
   if (!S.user) return signIn();
+  active(true);
   date = date || S.today;
   if (!S.teams.some(t => t.id == teamId)) teamId = isAdmin() ? '' : (S.teams[0]?.id ?? '');
   if (isAdmin()) await loadAdmin();
@@ -78,7 +79,41 @@ async function invite(token) {
       h('div.row', {}, go('Save and continue', async () => { await api('invite_accept', { token, password: pw.value }); leave(); await start(); }, '.main'))));
   } catch (e) { leave(); await start(); say(e.message, 'err'); }
 }
-$('out').onclick = async () => { await api('logout').catch(() => {}); teamId = ''; tab = 'schedule'; moving = null; say(''); start(); };
+async function signOut(why) {
+  await api('logout').catch(() => {});
+  S = null; dlg.close(); idle.close(); teamId = ''; tab = 'schedule'; moving = null; say(''); $('out').hidden = true;
+  await start().catch(signIn);
+  if (why) say(why);
+}
+$('out').onclick = () => signOut();
+
+/* ---------- sign out when idle ---------- */
+// The server ends the sign-in too (current_user in lib.php). Tabs share the last activity, so one busy tab keeps the others in.
+const idle = $('idle'), WARN = 60;
+let pinged = 0;
+function active(sure) {
+  if (!S?.user || (idle.open && !sure)) return;
+  const now = Date.now(); localStorage.setItem('dgp-seen', now);
+  if (sure === true) { pinged = now; return; }
+  if (now - pinged > 60000) { pinged = now; api('ping').catch(e => { if (e.signin) signOut('You were signed out. Please sign in again.'); }); }
+}
+for (const e of ['pointerdown', 'keydown', 'wheel', 'touchmove']) addEventListener(e, () => active(), { passive: true, capture: true });
+function stay() { pinged = 0; idle.close(); active(); }
+idle.addEventListener('cancel', e => { e.preventDefault(); stay(); });
+function checkIdle() {
+  if (!S?.user) return;
+  const left = Math.ceil(S.idle - (Date.now() - Number(localStorage.getItem('dgp-seen'))) / 1000);
+  if (left <= 0) return signOut(`You were signed out because nothing happened for ${S.idle / 60} minutes.`);
+  if (left > WARN) { if (idle.open) idle.close(); return; }
+  if (!idle.open) {
+    idle.replaceChildren(h('div', {}, h('h2', { id: 'idle-t' }, 'Are you still there?'), h('p', { style: 'margin-bottom:1rem' }, 'You will be signed out in ', h('b', { id: 'idle-n' }), '. Anything you have not saved will be lost.'),
+      h('div.row', {}, h('button.btn.main', { type: 'button', onclick: stay }, 'Stay signed in'), h('button.btn', { type: 'button', onclick: () => signOut() }, 'Sign out'))));
+    idle.showModal();
+  }
+  $('idle-n').textContent = left + (left === 1 ? ' second' : ' seconds');
+}
+setInterval(checkIdle, 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkIdle(); });
 addEventListener('hashchange', () => { if (location.hash.startsWith('#invite=')) start(); });
 
 /* ---------- layout ---------- */

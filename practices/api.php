@@ -104,12 +104,13 @@ try {
     $me = current_user();
     if ($a === 'me') {
         if (!$me) out(['user' => null]);
-        out(['user' => $me, 'teams' => my_teams($me), 'courts' => courts(), 'sports' => DGP_SPORTS, 'today' => date('Y-m-d'), 'last_open' => last_open_date(),
+        out(['user' => $me, 'idle' => idle_limit($me['role']), 'teams' => my_teams($me), 'courts' => courts(), 'sports' => DGP_SPORTS, 'today' => date('Y-m-d'), 'last_open' => last_open_date(),
             'rules' => array_combine(array_keys(DGP_DEFAULTS), array_map('setting', array_keys(DGP_DEFAULTS)))]);
     }
     if (!$me) bad('Please sign in again.', ['signin' => true]);
     $admin = $me['role'] === 'admin';
 
+    if ($a === 'ping') out([]);   // someone is using the page: current_user() has just extended the sign-in
     if ($a === 'logout') { q('DELETE FROM sessions WHERE token_hash = ?', [hash('sha256', $_COOKIE[DGP_COOKIE])]); set_cookie('', 1); out([]); }
 
     if ($a === 'day') {
