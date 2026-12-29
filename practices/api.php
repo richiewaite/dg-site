@@ -127,7 +127,8 @@ try {
             'blocks' => blocks_on($date, $date),
             'now' => date('Y-m-d') === $date ? (int)date('G') * 60 + (int)date('i') : (date('Y-m-d') > $date ? 1440 : -1),
             'in_season' => (bool)$inSeason,
-            'week_used' => $team ? (int)val('SELECT COUNT(*) FROM bookings WHERE team_id = ? AND week = ?', [$team['id'], $w]) : 0]);
+            'week_used' => $team ? (int)val('SELECT COUNT(*) FROM bookings WHERE team_id = ? AND week = ?', [$team['id'], $w]) : 0,
+            'swap' => $team ? week_swaps($team, $date) : null]);
     }
     if ($a === 'mine') {
         $ids = array_map('intval', array_column(my_teams($me), 'id'));
@@ -139,11 +140,11 @@ try {
         $len = setting('practice_minutes'); $days = [];
         for ($d = date('Y-m-d'); $d <= last_open_date(); $d = add_days($d, 1)) {
             $used = (int)val('SELECT COUNT(*) FROM bookings WHERE team_id = ? AND week = ? AND id <> ?', [$team['id'], week_of($d), $skip]) >= setting('per_week');
-            $open = [];
-            foreach ($used ? [] : courts() as $c) foreach (slot_starts(free_hours($team['season_id'], $c['id'], $d)) as $s) {
-                try { check_booking($team, $c['id'], $d, $s, false, $skip); $open[] = ['court' => (int)$c['id'], 'start' => $s, 'end' => $s + $len]; } catch (DgpError $e) {}
+            $swap = $used && !$old ? week_swaps($team, $d) : null; $open = [];   // week is full: list the times its practice could move to
+            foreach ($used && !$swap ? [] : courts() as $c) foreach (slot_starts(free_hours($team['season_id'], $c['id'], $d)) as $s) {
+                try { check_booking($team, $c['id'], $d, $s, false, $swap ? (int)$swap[0]['id'] : $skip); $open[] = ['court' => (int)$c['id'], 'start' => $s, 'end' => $s + $len]; } catch (DgpError $e) {}
             }
-            $days[] = ['date' => $d, 'used' => $used, 'open' => $open];
+            $days[] = ['date' => $d, 'used' => $used, 'swap' => $swap, 'open' => $open];
         }
         out(['days' => $days, 'mine' => array_values(array_filter(bookings_on(date('Y-m-d'), last_open_date(), true), function ($b) use ($team) { return (int)$b['team_id'] === (int)$team['id']; }))]);
     }
@@ -151,11 +152,11 @@ try {
         $team = find_team($me, $in['team'] ?? 0); $date = date_in($in['date'] ?? null); $near = minutes_in($in['near'] ?? null); $venue = (int)($in['venue'] ?? 0);
         $why = '';
         $look = function ($d) use ($team, $venue, &$why) {
-            $found = [];
+            $found = []; $swap = week_swaps($team, $d);
             foreach (courts() as $c) {
                 if (($venue && (int)$c['venue_id'] !== $venue) || !in_array($team['sport'], explode(',', $c['sports']), true)) continue;
                 foreach (slot_starts(free_hours($team['season_id'], $c['id'], $d)) as $s) {
-                    try { check_booking($team, $c['id'], $d, $s, false); $found[] = ['court' => (int)$c['id'], 'date' => $d, 'start' => $s, 'end' => $s + setting('practice_minutes'), 'place' => $c['venue'] . ' ' . $c['name']]; }
+                    try { check_booking($team, $c['id'], $d, $s, false, $swap ? (int)$swap[0]['id'] : 0); $found[] = ['swap' => $swap, 'court' => (int)$c['id'], 'date' => $d, 'start' => $s, 'end' => $s + setting('practice_minutes'), 'place' => $c['venue'] . ' ' . $c['name']]; }
                     catch (DgpError $e) { $why = $e->getMessage(); }
                 }
             }
