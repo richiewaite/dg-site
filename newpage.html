@@ -1674,7 +1674,7 @@ function renderPhotos() {
     if(parts.length===0){ ungrouped.push(p); }
     else if(parts.length===1){
       if(!sports[parts[0]]) sports[parts[0]]={__flat:[]};
-      sports[parts[0]].__flat.push(p);
+      (sports[parts[0]].__flat = sports[parts[0]].__flat || []).push(p);
     } else {
       const [sport,season]=parts;
       if(!sports[sport]) sports[sport]={};

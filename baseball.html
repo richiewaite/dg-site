@@ -460,7 +460,7 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
         <button class="nav-close-btn" onclick="this.parentNode.classList.remove('open');document.body.style.overflow=''" aria-label="Close menu">✕</button>
       </nav>
       <button class="nav-toggle" onclick="var n=this.closest('header').querySelector('.main-nav');n.classList.toggle('open');document.body.style.overflow=n.classList.contains('open')?'hidden':''" aria-label="Open menu">☰</button>
-      <a href="newpage.html#sports" class="btn-register" id="hdr-register">Register</a>
+      <a href="newpage.html#register" class="btn-register" id="hdr-register">Register</a>
     </div>
   </header>
 <main class="sp">
@@ -559,7 +559,7 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
       if (open) { b.setAttribute('target', '_blank'); b.setAttribute('rel', 'noopener'); } else { b.removeAttribute('target'); }
     });
     var h = document.getElementById('hdr-register');
-    if (h) { h.setAttribute('href', open ? x.regUrl : '#register'); if (open) h.setAttribute('target', '_blank'); else h.removeAttribute('target'); }
+    if (h) { h.setAttribute('href', open ? x.regUrl : 'newpage.html#register'); if (open) h.setAttribute('target', '_blank'); else h.removeAttribute('target'); }
     document.querySelectorAll('[data-reg-open-text]').forEach(function (p) {
       if (!open) return;
       p.textContent = 'Registration is open. Sign up online through ';
