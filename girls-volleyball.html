@@ -592,7 +592,7 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
       if (open) { b.setAttribute('target', '_blank'); b.setAttribute('rel', 'noopener'); } else { b.removeAttribute('target'); }
     });
     var h = document.getElementById('hdr-register');
-    if (h) { h.setAttribute('href', open ? x.regUrl : '#register'); if (open) h.setAttribute('target', '_blank'); else h.removeAttribute('target'); }
+    if (h) { h.setAttribute('href', open ? x.regUrl : 'newpage.html#register'); if (open) h.setAttribute('target', '_blank'); else h.removeAttribute('target'); }
     document.querySelectorAll('[data-reg-open-text]').forEach(function (p) {
       if (!open) return;
       p.textContent = 'Registration is open. Sign up online through ';

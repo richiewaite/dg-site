@@ -17,13 +17,15 @@ function getImages($dir, $path) {
 function scanLeaves($dir, $relPath, &$out, $depth = 0) {
     if ($depth > 2) return; // max 3 levels: sport/season/game
     $subdirs = glob($dir . '/*', GLOB_ONLYDIR) ?: [];
-    if (empty($subdirs)) {
-        $out[] = ['path' => $relPath, 'dir' => $relPath, 'files' => getImages($dir, $relPath)];
-    } else {
-        foreach ($subdirs as $sub) {
-            $name = basename($sub);
-            scanLeaves($sub, "$relPath/$name", $out, $depth + 1);
-        }
+    // A folder with photos of its own stays an album even when newer albums sit inside it
+    // (photos/basketball/ next to photos/basketball/spring-2027/game-1/).
+    $files = getImages($dir, $relPath);
+    if ($files || empty($subdirs)) {
+        $out[] = ['path' => $relPath, 'dir' => $relPath, 'files' => $files];
+    }
+    foreach ($subdirs as $sub) {
+        $name = basename($sub);
+        scanLeaves($sub, "$relPath/$name", $out, $depth + 1);
     }
 }
 
