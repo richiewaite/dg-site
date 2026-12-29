@@ -35,7 +35,7 @@ $index = array_intersect_key($index, array_flip(SPORTS));
 
 function save_index($index) {
     $tmp = INDEX_FILE . '.tmp';
-    if (file_put_contents($tmp, json_encode($index, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)) === false || !rename($tmp, INDEX_FILE)) {
+    if (@file_put_contents($tmp, json_encode($index, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)) === false || !@rename($tmp, INDEX_FILE)) {
         fail('Could not write sport-photos.json — check folder permissions', 500);
     }
 }

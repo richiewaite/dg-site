@@ -42,7 +42,7 @@ function ok($data = []) {
 
 // Runs $fn with an exclusive lock so two uploads can't overwrite each other's log entries.
 function pu_locked($fn) {
-    if (!is_dir(dirname(PU_LOG)) && !mkdir(dirname(PU_LOG), 0755, true)) fail('Could not create uploads folder', 500);
+    if (!dg_ensure_private_uploads()) fail('Could not create uploads folder', 500);
     $h = fopen(PU_LOG . '.lock', 'c');
     if (!$h || !flock($h, LOCK_EX)) fail('Server busy, please try again', 503);
     try { return $fn(); } finally { flock($h, LOCK_UN); fclose($h); }
@@ -103,7 +103,7 @@ if ($action === 'submit') {
 
     $id = bin2hex(random_bytes(16));
     [$full, $th] = pu_paths($sport, $id);
-    if (!is_dir(dirname($th)) && !mkdir(dirname($th), 0755, true)) fail('Could not create uploads folder', 500);
+    if (!dg_ensure_dir(dirname($th))) fail('Could not create uploads folder', 500);
     // Re-encoding writes a brand-new file: no EXIF, no GPS location, nothing hidden inside.
     if (!imagejpeg($big, $full, 86) || !imagejpeg($thumb, $th, 78)) fail('Could not save the photo', 500);
     $w = imagesx($big); $h = imagesy($big);

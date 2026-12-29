@@ -3,6 +3,8 @@
 // fix phone (EXIF) rotation, and save a clean re-encoded JPEG.
 // Callers must define fail($msg, $code) before using these.
 
+require_once __DIR__ . '/storage.php';
+
 const DG_IMG_MAX_BYTES  = 15 * 1024 * 1024;
 const DG_IMG_MAX_PIXELS = 40000000; // ~40 MP
 
@@ -53,7 +55,7 @@ function dg_resample($src, $sx, $sy, $sw, $sh, $ow, $oh) {
 
 // Saves $img as a JPEG named "<prefix>-<random>.jpg" in $dir. Returns the file name.
 function dg_save_jpeg($img, $dir, $prefix) {
-    if (!is_dir($dir) && !mkdir($dir, 0755, true)) fail('Could not create ' . basename($dir) . ' folder', 500);
+    if (!dg_ensure_dir($dir)) fail('Could not create ' . basename($dir) . ' folder', 500);
     $name = $prefix . '-' . bin2hex(random_bytes(6)) . '.jpg';
     if (!imagejpeg($img, $dir . '/' . $name, 85)) fail('Could not save image', 500);
     return $name;
@@ -68,9 +70,10 @@ function dg_read_json($file, $default = []) {
 
 // Writes JSON atomically (temp file + rename).
 function dg_write_json($file, $data) {
+    if (!dg_ensure_dir(dirname($file))) fail('Could not create the folder for ' . basename($file), 500);
     $tmp = $file . '.tmp';
     $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-    if (file_put_contents($tmp, $json, LOCK_EX) === false || !rename($tmp, $file)) {
+    if (@file_put_contents($tmp, $json, LOCK_EX) === false || !@rename($tmp, $file)) {
         fail('Could not write ' . basename($file) . ' — check folder permissions', 500);
     }
 }
