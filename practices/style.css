@@ -80,6 +80,7 @@ dialog>div>.row:last-child{margin-inline:-1.2rem;padding-inline:1.2rem}
 .hrs{display:grid;gap:.4rem;margin:.4rem 0}
 .hrs .row select{flex:0 1 auto;width:auto}
 @media print{header.top a,.bar .btn,.noprint,nav.tabs{display:none!important}.card,.day *{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+.sheet{max-width:620px;margin-inline:auto}[hidden]{display:none!important}
 /* phone-first booking */
 .strip{display:flex;gap:.4rem;overflow-x:auto;padding:2px 2px .5rem}
 .strip button{flex:0 0 62px;border:1px solid var(--border);border-radius:.7rem;background:var(--card);padding:.4rem .2rem;text-align:center;line-height:1.25}

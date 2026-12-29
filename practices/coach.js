@@ -19,13 +19,23 @@ function go(label, fn, cls = '') {
       if (e.signin) { dlg.close(); await start(); return; }
       const where = b.closest('dialog,.box') || app; where.querySelector('.msg.err.here')?.remove();
       const m = h('div.msg.err.here', { role: 'alert' }, e.message || String(e));
-      (b.closest('.row') || b).before(m); m.scrollIntoView({ block: 'center' });
+      const sheet = b.closest('.sheet');
+      if (sheet) sheet.firstChild.after(m); else (b.closest('.row') || b).before(m);
+      m.scrollIntoView({ block: 'center' });
     } finally { b.disabled = false; }
   } }, label);
   return b;
 }
 function open(title, ...body) { dlg.replaceChildren(h('div', {}, h('h2', {}, title), body)); if (!dlg.open) dlg.showModal(); }
 const closeBtn = (t = 'Close') => h('button.btn', { type: 'button', onclick: () => dlg.close() }, t);
+// Add and edit forms open as a page of their own, with Save at the top and the bottom.
+function form(title, label, save, ...fields) {
+  const bar = () => h('div.row', {}, go(label, save, '.main'), h('button.btn', { type: 'button', onclick: () => { say(''); draw(); } }, 'Cancel'));
+  say(''); app.replaceChildren(h('div.box.sheet', {}, h('div.row.bar', {}, h('h1', { style: 'margin:0' }, title), bar()), fields, bar()));
+  scrollTo(0, 0); app.querySelector('.sheet input,.sheet select')?.focus();
+}
+// "Boys Minors" beside a team name, unless the name already says it.
+const divOf = x => x.division && !x.team?.toLowerCase().includes(x.division.toLowerCase()) ? x.division : '';
 function confirmBox(title, text, label, fn) { open(title, h('p', { style: 'margin-bottom:1rem' }, text), h('div.row', {}, go(label, async () => { await fn(); dlg.close(); }, '.main'), closeBtn('Go back'))); }
 
 /* ---------- sign-in ---------- */
@@ -85,7 +95,7 @@ async function draw() {
   }
   catch (e) { if (e.signin) return start(); box.replaceChildren(h('div.msg.err', {}, e.message)); }
 }
-const teamLabel = t => t.name + (t.division ? ' (' + t.division + ')' : '');
+const teamLabel = t => t.name + (t.division && !t.name.toLowerCase().includes(t.division.toLowerCase()) ? ' (' + t.division + ')' : '');
 const noTeam = () => h('div.msg', {}, isAdmin() ? 'Add a season and a team first, using the tabs above.' : 'You have no team this season yet. Ask the league to add you to one.');
 
 /* ---------- schedule ---------- */
@@ -99,7 +109,7 @@ async function openTimes() {
   date = day.date;
   const wk = r.mine.find(b => mondayOf(b.date) === mondayOf(date)), startsAt = [...new Set(day.open.map(o => o.start))].sort((a, b) => a - b);
   return [moveBar(),
-    h('div.row.end.bar', {}, S.teams.length > 1 ? field('Team', select(S.teams.map(t => [t.id, teamLabel(t)]), teamId, { disabled: !!moving, onchange: e => { teamId = e.target.value; draw(); } })) : h('b', {}, team.name, ' ', tag(team.sport)), viewPick()),
+    h('div.row.end.bar', {}, S.teams.length > 1 ? field('Team', select(S.teams.map(t => [t.id, teamLabel(t)]), teamId, { disabled: !!moving, onchange: e => { teamId = e.target.value; draw(); } })) : h('b', {}, teamLabel(team), ' ', tag(team.sport)), viewPick()),
     h('div.strip', {}, r.days.map(d => h('button' + (d === day ? '.on' : ''), { 'aria-pressed': String(d === day), onclick: () => { date = d.date; openTimes.touched = true; draw(); } },
       h('span', {}, d.date === S.today ? 'Today' : toDate(d.date).toLocaleDateString('en-US', { weekday: 'short' })), h('b', {}, String(toDate(d.date).getDate())), h('small', {}, r.mine.some(b => b.date === d.date) ? 'Yours' : d.used ? 'Booked' : d.open.length ? d.open.length + ' open' : 'None')))),
     h('h2', {}, niceDate(date, true)),
@@ -158,7 +168,7 @@ function grid(d, team, canBook) {
         : h('div.slot.off', { style: at(s, s + len) }, s <= d.now ? '' : 'Open'));
     });
     bl.forEach(b => col.append(h('div.block', { style: at(Math.max(b.start, top), Math.min(b.end, end)) }, h('b', {}, b.kind === 'game' ? 'Game' : 'Closed'), b.reason)));
-    bk.forEach(b => { const own = isAdmin() || mine.has(+b.team_id), kids = [h('span', {}, span(b.start, b.end)), h('b', {}, b.team)];
+    bk.forEach(b => { const own = isAdmin() || mine.has(+b.team_id), kids = [h('span', {}, span(b.start, b.end)), h('b', {}, b.team), divOf(b)];
       col.append(own ? h('button.bk.' + b.sport, { style: at(b.start, b.end), onclick: () => details(b) }, kids) : h('div.bk.' + b.sport, { style: at(b.start, b.end), title: b.note || null }, kids)); });
     return col;
   }));
@@ -187,7 +197,7 @@ function reserve({ date: d, court, start }) {
     }, '.main'), closeBtn('Cancel')));
 }
 function details(b) {
-  open(b.team, h('p', { style: 'margin-bottom:1rem' }, tag(b.sport), h('br'), niceDate(b.date, true), h('br'), span(b.start, b.end) + ', ' + b.venue + ', ' + b.court, b.note && [h('br'), 'Note: ' + b.note]),
+  open(b.team, h('p', { style: 'margin-bottom:1rem' }, tag(b.sport), ' ', divOf(b), h('br'), niceDate(b.date, true), h('br'), span(b.start, b.end) + ', ' + b.venue + ', ' + b.court, b.note && [h('br'), 'Note: ' + b.note]),
     h('div.row', {}, h('button.btn', { onclick: () => startMove(b) }, 'Move'), h('button.btn.danger', { onclick: () => askCancel(b) }, 'Cancel practice'), closeBtn()));
 }
 function startMove(b) { dlg.close(); moving = b; if (isAdmin()) seasonId = S.teams.find(t => t.id == b.team_id)?.season_id ?? seasonId; else teamId = b.team_id; date = b.date; tab = 'schedule'; say(''); draw(); }
@@ -196,7 +206,7 @@ const askCancel = b => confirmBox('Cancel this practice?', `${b.team}, ${niceDat
 async function mine() {
   const { bookings } = await api('mine');
   return [h('h2', { style: 'margin-top:0' }, isAdmin() ? 'All upcoming practices' : 'My upcoming practices'),
-    bookings.length ? h('div.box', {}, bookings.map(b => h('div.item', {}, h('div', {}, h('b', {}, b.team), ' ', tag(b.sport), h('div', {}, niceDate(b.date) + ', ' + span(b.start, b.end)), h('div.muted', {}, b.venue + ', ' + b.court + (b.note ? '. Note: ' + b.note : ''))),
+    bookings.length ? h('div.box', {}, bookings.map(b => h('div.item', {}, h('div', {}, h('b', {}, b.team), ' ', tag(b.sport), ' ', divOf(b), h('div', {}, niceDate(b.date) + ', ' + span(b.start, b.end)), h('div.muted', {}, b.venue + ', ' + b.court + (b.note ? '. Note: ' + b.note : ''))),
       h('div.row', {}, h('button.btn.small', { onclick: () => startMove(b) }, 'Move'), h('button.btn.small.danger', { onclick: () => askCancel(b) }, 'Cancel')))))
       : h('div.msg', {}, 'Nothing booked yet.')];
 }
@@ -222,9 +232,9 @@ function seasons() {
   const edit = s => {
     const n = input(s?.name, { placeholder: 'Spring 2027' }), a = input(s?.start, { type: 'date' }), b = input(s?.end, { type: 'date' });
     const cp = select([['', 'Start empty'], ...A.seasons.map(x => [x.id, x.name])]), ct = h('input', { type: 'checkbox' });
-    open(s ? 'Edit season' : 'New season', field('Name', n), field('First day', a), field('Last day', b),
-      !s && A.seasons.length > 0 && [field('Copy free hours from', cp), h('label.check', {}, ct, 'Copy its teams and coaches too')],
-      h('div.row', {}, go('Save', async () => { await api('season_save', { id: s?.id, name: n.value, start: a.value, end: b.value, copy_from: +cp.value, copy_teams: ct.checked }).then(r => { if (!s) seasonId = r.id; }); await saved('Season saved.'); }, '.main'), closeBtn('Cancel')));
+    form(s ? 'Edit season' : 'New season', 'Save season', async () => { await api('season_save', { id: s?.id, name: n.value, start: a.value, end: b.value, copy_from: +cp.value, copy_teams: ct.checked }).then(r => { if (!s) seasonId = r.id; }); await saved('Season saved.'); },
+      field('Name', n), field('First day', a), field('Last day', b),
+      !s && A.seasons.length > 0 && [field('Copy free hours from', cp), h('label.check', {}, ct, 'Copy its teams and coaches too')]);
   };
   return [h('div.row.bar', {}, h('h2', { style: 'margin:0' }, 'Seasons'), h('button.btn.main', { onclick: () => edit() }, 'New season')),
     A.seasons.length ? h('div.box', {}, A.seasons.map(s => h('div.item', {}, h('div', {}, h('b', {}, s.name), h('div.muted', {}, niceDate(s.start) + ' to ' + niceDate(s.end) + ', ' + A.teams.filter(t => t.season_id == s.id).length + ' teams')),
@@ -232,13 +242,28 @@ function seasons() {
       : h('div.msg', {}, 'Start here: make a season, set its free hours, add coaches, then add teams.')];
 }
 const seasonPick = () => field('Season', select(A.seasons.map(s => [s.id, s.name]), seasonId, { onchange: e => { seasonId = e.target.value; draw(); } }));
+const DIVISIONS = {   // as on the site's sport pages
+  basketball: ['Instructional', 'Mites', 'Boys Bantam', 'Boys Minors', 'Boys Majors', 'Boys High School', 'Girls Minors', 'Girls Majors'],
+  volleyball: ['Minors', 'Majors', 'High School'],
+};
 function teams() {
   if (!A.seasons.length) return h('div.msg', {}, 'Make a season first.');
   const edit = t => {
-    const n = input(t?.name), sp = select(Object.entries(S.sports), t?.sport), dv = input(t?.division, { placeholder: 'Minors, Majors, High School…' });
+    const n = input(t?.name), sp = select(Object.entries(S.sports), t?.sport), dv = select([]), other = input('', { maxlength: 60 }), otherRow = field('Division name', other);
+    const showOther = () => { otherRow.hidden = dv.value !== '*'; };
+    const fill = keep => {   // the list follows the sport; a division that is not on it goes under Other
+      const list = DIVISIONS[sp.value], own = keep && !list.includes(keep);
+      dv.replaceChildren(...[['', 'Choose a division'], ...list.map(x => [x, x]), ['*', 'Other…']].map(([v, x]) => h('option', { value: v, selected: v === (own ? '*' : keep || '') }, x)));
+      if (own) other.value = keep; showOther();
+    };
+    sp.onchange = () => fill(''); dv.onchange = showOther; fill(t?.division);
     const boxes = A.users.filter(u => u.active || t?.coaches.includes(+u.id)).map(u => [u, h('input', { type: 'checkbox', checked: !!t?.coaches.includes(+u.id) })]);
-    open(t ? 'Edit team' : 'New team', field('Team name', n), field('Sport', sp), field('Division', dv), h('h3', {}, 'Coaches'), boxes.length ? boxes.map(([u, b]) => h('label.check', {}, b, u.name)) : h('p.muted', { style: 'margin-bottom:1rem' }, 'Add coaches in the Coaches tab first.'),
-      h('div.row', {}, go('Save', async () => { await api('team_save', { id: t?.id, season: +seasonId, name: n.value, sport: sp.value, division: dv.value, coaches: boxes.filter(x => x[1].checked).map(x => +x[0].id) }); await saved('Team saved.'); }, '.main'), closeBtn('Cancel')));
+    form(t ? 'Edit team' : 'New team', 'Save team', async () => {
+      const division = dv.value === '*' ? other.value.trim() : dv.value;
+      if (!n.value.trim()) throw new Error('Give the team a name.');
+      if (!division) throw new Error('Choose a division.');
+      await api('team_save', { id: t?.id, season: +seasonId, name: n.value, sport: sp.value, division, coaches: boxes.filter(x => x[1].checked).map(x => +x[0].id) }); await saved('Team saved.');
+    }, field('Team name', n), field('Sport', sp), field('Division', dv), otherRow, h('h3', {}, 'Coaches'), boxes.length ? boxes.map(([u, b]) => h('label.check', {}, b, u.name)) : h('p.muted', { style: 'margin-bottom:1rem' }, 'No coaches yet. You can save the team now and add its coach later.'));
   };
   const list = A.teams.filter(t => t.season_id == seasonId);
   return [h('div.row.end.bar', {}, seasonPick(), h('button.btn.main', { onclick: () => edit() }, 'New team')),
@@ -249,8 +274,8 @@ function teams() {
 function people() {
   const edit = u => {
     const n = input(u?.name), em = input(u?.email, { type: 'email' }), ph = input(u?.phone, { type: 'tel' }), ro = select([['coach', 'Coach'], ['admin', 'Admin (can change everything)']], u?.role), on = h('input', { type: 'checkbox', checked: !u || !!u.active });
-    open(u ? 'Edit ' + u.name : 'New coach', field('Name', n), field('Email', em), field('Phone (only admins see it)', ph), field('Access', ro), u && h('label.check', {}, on, 'Can sign in'),
-      h('div.row', {}, go('Save', async () => { const r = await api('user_save', { id: u?.id, name: n.value, email: em.value, phone: ph.value, role: ro.value, active: on.checked }); await saved('Saved.'); if (!u) inviteBox(A.users.find(x => x.id == r.id)); }, '.main'), closeBtn('Cancel')));
+    form(u ? 'Edit ' + u.name : 'New coach', 'Save coach', async () => { const r = await api('user_save', { id: u?.id, name: n.value, email: em.value, phone: ph.value, role: ro.value, active: on.checked }); await saved('Saved.'); if (!u) inviteBox(A.users.find(x => x.id == r.id)); },
+      field('Name', n), field('Email', em), field('Phone (only admins see it)', ph), field('Access', ro), u && h('label.check', {}, on, 'Can sign in'));
   };
   const inviteBox = u => {
     const out = h('div');
@@ -310,8 +335,8 @@ async function blocks() {
         open('Cancel these practices?', h('p', {}, 'They are already booked at that time. Going ahead cancels them and emails the coaches.'), h('ul', { style: 'padding:.6rem 0 1rem 1.2rem' }, e.conflicts.map(x => h('li', {}, x))), h('div.row', {}, go('Go ahead', () => save(true), '.main'), closeBtn('Go back')));
       }
     };
-    open(kind === 'game' ? 'Add games' : 'Close a court', field('Gym', v), kind === 'game' ? h('p.muted', { style: 'margin-bottom:.8rem' }, 'Games use both courts.') : field('Court', c), field('Date', d), kind !== 'game' && h('label.check', {}, all, 'All day'),
-      h('div.row', { style: 'margin-bottom:.8rem' }, field('From', a), field('To', b)), field('Repeat', rp), field('Last date (if it repeats)', un), field('What to show on the schedule', why), h('div.row', {}, go('Add', () => save(false), '.main'), closeBtn('Cancel')));
+    form(kind === 'game' ? 'Add games' : 'Close a court', kind === 'game' ? 'Save games' : 'Save closure', () => save(false), field('Gym', v), kind === 'game' ? h('p.muted', { style: 'margin-bottom:.8rem' }, 'Games use both courts.') : field('Court', c), field('Date', d), kind !== 'game' && h('label.check', {}, all, 'All day'),
+      h('div.row', { style: 'margin-bottom:.8rem' }, field('From', a), field('To', b)), field('Repeat', rp), field('Last date (if it repeats)', un), field('What to show on the schedule', why));
   };
   const more = b => list.some(x => x.series === b.series && x.date > b.date);
   const del = b => open('Remove this?', h('p', { style: 'margin-bottom:1rem' }, niceDate(b.date) + ', ' + b.venue + '. The free hours open up again.'), h('div.row', {}, go('Remove', async () => { await api('block_delete', { id: b.id }); dlg.close(); await draw(); }, '.main'), more(b) && go('Remove this and all later ones', async () => { await api('block_delete', { id: b.id, series: true }); dlg.close(); await draw(); }), closeBtn('Go back')));

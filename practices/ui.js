@@ -28,6 +28,8 @@ async function api(a, data) {
     r = await fetch('api.php', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-DG': '1' }, credentials: 'same-origin', body: JSON.stringify({ a, ...data }) });
     r = await r.json();
   } catch (e) { r = { ok: false, error: 'Could not reach the server. Check your connection and try again.' }; }
+  // The page is older than the server's copy: offer the new one.
+  if (r.v && r.v !== (api.v ??= r.v) && !$('newer')) document.querySelector('main')?.prepend(h('div.msg.move', { id: 'newer' }, 'This page has been updated. ', h('button.btn.small.main', { onclick: () => location.reload() }, 'Reload')));
   if (!r.ok) throw Object.assign(new Error(r.error), r);
   return r;
 }
