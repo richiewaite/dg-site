@@ -210,7 +210,8 @@ try {
             }
             $days[] = ['date' => $d, 'used' => $used, 'swap' => $swap, 'open' => $open];
         }
-        out(['days' => $days, 'mine' => array_values(array_filter(bookings_on(date('Y-m-d'), last_open_date(), true), function ($b) use ($team) { return (int)$b['team_id'] === (int)$team['id']; }))]);
+        $can = array_map('intval', array_column(array_filter(courts(), function ($c) use ($team) { return in_array($team['sport'], explode(',', $c['sports']), true); }), 'id'));
+        out(['days' => $days, 'booked' => array_values(array_filter(bookings_on(date('Y-m-d'), last_open_date(), true), function ($b) use ($can) { return in_array((int)$b['court_id'], $can, true); }))]);
     }
     if ($a === 'find') {   // Quick Book: open courts on one day, nearest the wanted time first; if none, the next openings
         $team = find_team($me, $in['team'] ?? 0); $date = date_in($in['date'] ?? null); $near = minutes_in($in['near'] ?? null); $venue = (int)($in['venue'] ?? 0);

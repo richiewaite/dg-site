@@ -89,4 +89,6 @@ dialog>div>.row:last-child{margin-inline:-1.2rem;padding-inline:1.2rem}
 .strip .on{background:var(--primary);border-color:var(--brand);box-shadow:0 0 0 2px var(--brand);color:#fff}.strip .on span,.strip .on small{color:#fff}
 .picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:.5rem;margin-top:.6rem}
 .pick{border:2px solid var(--brand);border-radius:.7rem;background:var(--bg);padding:.6rem;min-height:56px;text-align:left}.pick span{display:block;font-size:.85rem;color:var(--muted)}
+.pick.taken{border:1px solid var(--border);background:var(--card)}.pick.taken b{font-weight:600}.pick .who{margin-top:.25rem;color:var(--fg);font-weight:600;overflow-wrap:anywhere}
+@media(max-width:600px){.day .bk span{display:none}.day .bk{font-size:.7rem;line-height:1.15}}
 .pick:hover{background:rgba(255,214,10,.2)}
