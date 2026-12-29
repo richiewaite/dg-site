@@ -344,23 +344,27 @@ function teams() {
 function people() {
   const edit = u => {
     const n = input(u?.name), em = input(u?.email, { type: 'email' }), ph = input(u?.phone, { type: 'tel' }), ro = select([['coach', 'Coach'], ['admin', 'Admin (can change everything)']], u?.role), on = h('input', { type: 'checkbox', checked: !u || !!u.active });
-    form(u ? 'Edit ' + u.name : 'New coach', 'Save coach', async () => { const r = await api('user_save', { id: u?.id, name: n.value, email: em.value, phone: ph.value, role: ro.value, active: on.checked }); await saved('Saved.'); if (!u) inviteBox(A.users.find(x => x.id == r.id)); },
+    form(u ? 'Edit ' + u.name : 'New coach', 'Save coach', async () => { const r = await api('user_save', { id: u?.id, name: n.value, email: em.value, phone: ph.value, role: ro.value, active: on.checked }); await saved('Saved.'); if (!u) await inviteBox(A.users.find(x => x.id == r.id), true); },
       field('Name', n), field('Email', em), field('Phone (only admins see it)', ph), field('Access', ro), u && h('label.check', {}, on, 'Can sign in'));
   };
-  const inviteBox = u => {
-    const out = h('div');
-    const make = send => async () => {
-      const r = await api('user_invite', { id: u.id, send }), link = input(r.link, { readonly: true, 'aria-label': 'Invite link', style: 'width:100%' });
-      out.replaceChildren(h('div.msg' + (send && !r.sent ? '.err' : '.good'), {}, !send ? 'Here is the link. Text or email it to ' + u.name + '.' : r.sent ? 'Email sent to ' + u.email + '. If it does not arrive, send this link yourself.' : 'The server could not send the email. Send this link yourself.'),
-        link, h('div.row', { style: 'margin:.6rem 0 1rem' }, h('button.btn.small', { onclick: async e => { link.select(); try { await navigator.clipboard.writeText(r.link); e.target.textContent = 'Copied'; } catch (x) { document.execCommand('copy'); } } }, 'Copy link')));
-      await loadAdmin();
-    };
-    open((u.joined ? 'New password link for ' : 'Invite ') + u.name, h('p', { style: 'margin-bottom:1rem' }, 'The link lets them choose a password. It works once, lasts 14 days, and replaces any earlier link.'), out,
-      h('div.row', {}, go('Email it', make(true), '.main'), go('Just show me the link', make(false)), h('button.btn', { onclick: () => { dlg.close(); draw(); } }, 'Done')));
+  // A page, not a pop-up, with the link already made and in plain sight.
+  const inviteBox = async (u, added) => {
+    const told = h('div'), link = input('', { readonly: true, 'aria-label': 'Link', style: 'width:100%', onclick: () => link.select() });
+    const make = async send => { const r = await api('user_invite', { id: u.id, send }); link.value = r.link; copy.textContent = 'Copy link'; return r.sent; };
+    const copy = h('button.btn.main', { type: 'button', onclick: async () => { link.select(); try { await navigator.clipboard.writeText(link.value); } catch (x) { document.execCommand('copy'); } copy.textContent = 'Copied'; } }, 'Copy link');
+    await make(false);
+    say(''); app.replaceChildren(h('div.box.sheet', {}, h('h1', {}, (u.joined ? 'New password link for ' : 'Invite link for ') + u.name),
+      h('p', { style: 'margin-bottom:.7rem' }, (added ? u.name + ' is saved. ' : '') + 'Send this link by text or email so they can choose a password.'), told, link,
+      h('div.row', { style: 'margin:.7rem 0' }, copy, go('Email it', async () => {
+        const sent = await make(true);
+        told.replaceChildren(h('div.msg' + (sent ? '.good' : '.err'), {}, sent ? 'Email sent to ' + u.email + '. If it does not arrive, copy the link and send it yourself.' : 'The server could not send the email. Copy the link and send it yourself.'));
+      }), h('button.btn', { type: 'button', onclick: async () => { await loadAdmin(); draw(); } }, 'Done')),
+      h('p.muted', {}, 'The link works once and lasts 14 days. Only the newest link works. To try it yourself, open it in a private window, or it will sign you out here.')));
+    scrollTo(0, 0);
   };
   return [h('div.row.bar', {}, h('h2', { style: 'margin:0' }, 'Coaches and admins'), h('button.btn.main', { onclick: () => edit() }, 'Add a coach')),
     h('div.box', {}, A.users.map(u => h('div.item', {}, h('div', {}, h('b', {}, u.name), u.role === 'admin' && ' (admin)', h('div.muted', {}, u.email + (u.phone ? ' · ' + u.phone : '')), h('div.muted', {}, !u.active ? 'Login turned off' : u.joined ? 'Has a login' : u.invite_expires > Date.now() / 1000 ? 'Invited, not joined yet' : 'Not invited yet')),
-      h('div.row', {}, u.active ? h('button.btn.small', { onclick: () => inviteBox(u) }, u.joined ? 'New password link' : 'Invite') : null, h('button.btn.small', { onclick: () => edit(u) }, 'Edit')))))];
+      h('div.row', {}, u.active ? go(u.joined ? 'Get password link' : 'Get invite link', () => inviteBox(u), '.small') : null, h('button.btn.small', { onclick: () => edit(u) }, 'Edit')))))];
 }
 async function hours() {
   if (!A.seasons.length) return h('div.msg', {}, 'Make a season first.');
