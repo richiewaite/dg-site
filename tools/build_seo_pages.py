@@ -8,7 +8,11 @@
                     = standalone sport pages. Their header, footer and every nav link
                       point back to newpage.html.
 jay.html is read, never written.
+
+RETIRED December 2026: jay.html was removed, and the pages have been edited by hand since they
+were last built, so running this would undo those edits. Edit the .html pages directly.
 """
+raise SystemExit("Retired: edit the .html pages directly (see the note at the top of this file).")
 import re
 import base64, hashlib, html, json, os, re
 
