@@ -400,10 +400,18 @@ function readCoaches(text) {
     return { row: i + 2, name, email: get('email').replace(/^mailto:/i, ''), phone: get('phone'), sport, team: get('team'), division, odd: !!get('team') && !!division && !!DIVISIONS[sport] && !DIVISIONS[sport].includes(division) };
   });
 }
+async function backup() {
+  const r = await fetch('api.php', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-DG': '1' }, credentials: 'same-origin', body: '{"a":"backup"}' }).catch(() => null);
+  if (!r) throw new Error('Could not reach the server. Check your connection and try again.');
+  if (!/octet-stream/.test(r.headers.get('Content-Type'))) { const e = await r.json().catch(() => ({ error: 'The backup did not work. Please try again.' })); throw Object.assign(new Error(e.error), e); }
+  saveFile('practices-backup-' + S.today + '.sqlite', await r.blob());
+  say('Backup downloaded. Keep it private, because it has coaches’ emails and phone numbers.', 'good');
+}
+function saveFile(name, blob) { const a = h('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
 function download(name, rows) {
   // A cell that starts like a formula gets a ' in front, so a spreadsheet shows it and does not run it.
   const csv = rows.map(r => r.map(c => { c = String(c ?? ''); if (/^[=+\-@\t]/.test(c)) c = "'" + c; return /[",\r\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(',')).join('\r\n');
-  const a = h('a', { href: URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv' })), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  saveFile(name, new Blob(['\uFEFF' + csv], { type: 'text/csv' }));
 }
 const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many || one + 's');
 const back = () => h('button.btn', { type: 'button', onclick: () => { say(''); draw(); } }, 'Cancel');
@@ -606,6 +614,6 @@ function rules() {
 }
 async function activity() {
   await loadAdmin();
-  return [h('h2', { style: 'margin-top:0' }, 'Recent activity'), h('div.box', {}, A.log.map(l => [l, ...l.what.split(' | Admin override: ')]).map(([l, what, why]) => h('div.item', {}, h('div', {}, what, why && h('div', {}, h('b.st.old', {}, 'Admin override: '), why), h('div.muted', {}, l.who + ', ' + new Date(l.at * 1000).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))))))];
+  return [h('div.row.bar', {}, h('h2', { style: 'margin:0' }, 'Recent activity'), go('Download a backup', backup)), h('p.muted', { style: 'margin-bottom:.8rem' }, 'The backup is one file with every season, team, coach, free hour and practice. The website’s own backup does not include them.'), h('div.box', {}, A.log.map(l => [l, ...l.what.split(' | Admin override: ')]).map(([l, what, why]) => h('div.item', {}, h('div', {}, what, why && h('div', {}, h('b.st.old', {}, 'Admin override: '), why), h('div.muted', {}, l.who + ', ' + new Date(l.at * 1000).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))))))];
 }
 start().catch(e => app.replaceChildren(h('div.msg.err', {}, e.message)));
