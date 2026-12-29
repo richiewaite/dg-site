@@ -294,27 +294,48 @@ function people() {
 }
 async function hours() {
   if (!A.seasons.length) return h('div.msg', {}, 'Make a season first.');
-  const season = A.seasons.find(s => s.id == seasonId), r = await api('hours', { season: +seasonId, week: hoursWeek });
+  const season = A.seasons.find(s => s.id == seasonId);
+  if (hoursWeek && (addDays(hoursWeek, 6) < season.start || hoursWeek > season.end)) hoursWeek = '';   // that week belongs to another season
+  const r = await api('hours', { season: +seasonId, week: hoursWeek });
   const venues = [...new Map(S.courts.map(c => [c.venue_id, c.venue]))], ofVenue = v => S.courts.filter(c => c.venue_id == v).map(c => +c.id);
   const opts = venues.flatMap(([v, name]) => [['v' + v, name + ', both courts'], ...S.courts.filter(c => c.venue_id == v).map(c => ['c' + c.id, name + ', ' + c.name])]);
   // Same times on both courts of a gym are shown as one line.
-  const lines = [], left = r.hours.map(x => ({ ...x }));
+  const toLines = list => { const lines = [], left = list.map(x => ({ ...x }));
   while (left.length) {
     const x = left.shift(), v = S.courts.find(c => c.id == x.court).venue_id, same = left.filter(y => y.dow == x.dow && y.start == x.start && y.end == x.end && ofVenue(v).includes(+y.court));
     const both = same.length + 1 === ofVenue(v).length; if (both) same.forEach(y => left.splice(left.indexOf(y), 1));
     lines.push({ dow: +x.dow, where: both ? 'v' + v : 'c' + x.court, start: +x.start, end: +x.end });
   }
-  const box = h('div');
-  const paint = () => box.replaceChildren(...DAYS.map((name, i) => h('div.box', {}, h('div.row.bar', { style: 'margin:0' }, h('b', {}, name + (hoursWeek ? ', ' + niceDate(addDays(r.week, i)).replace(/^\w+, /, '') : '')), h('button.btn.small', { onclick: () => { const last = lines.filter(l => l.dow === i + 1).pop(); lines.push({ dow: i + 1, where: last?.where || opts[0][0], start: last ? Math.min(last.end, 1380) : 1080, end: last ? Math.min(last.end + 60, 1440) : 1260 }); paint(); } }, 'Add time')),
+  return lines; };
+  let lines = toLines(r.hours), copying = 0;   // copying: the day (1-7) whose copy choices are open
+  const box = h('div'), told = h('div', { role: 'status', style: 'flex-basis:100%' }), changed = text => told.replaceChildren(h('div.msg.move.copied', { style: 'margin:0' }, text + ' Press Save hours to keep it.'));
+  // Fills the chosen days with this day's hours, replacing what they had.
+  const copyDay = from => {
+    const picks = DAYS.map((n, i) => [i + 1, h('input', { type: 'checkbox', checked: i < 5 && i + 1 !== from })]).filter(([d]) => d !== from);
+    return h('div.copyto', { style: 'border-top:1px solid var(--border);padding-top:.7rem;margin-top:.6rem' }, h('p', { style: 'font-weight:600;font-size:.88rem;margin-bottom:.5rem' }, 'Copy ' + DAYS[from - 1] + ' to:'),
+      h('div.row', { style: 'margin-bottom:.7rem' }, picks.map(([d, b]) => h('label.check', {}, b, DAYS[d - 1]))),
+      h('div.row', {}, h('button.btn.small.main', { onclick: () => {
+        const to = picks.filter(([, b]) => b.checked).map(([d]) => d); if (!to.length) return;
+        lines = lines.filter(l => !to.includes(l.dow)).concat(to.flatMap(d => lines.filter(l => l.dow === from).map(l => ({ ...l, dow: d }))));
+        copying = 0; paint(); changed('Copied ' + DAYS[from - 1] + ' to ' + to.map(d => DAYS[d - 1]).join(', ') + '.');
+      } }, 'Copy'), h('button.btn.small', { onclick: () => { copying = 0; paint(); } }, 'Cancel')));
+  };
+  const sources = [...(hoursWeek ? [['|' , 'Normal week']] : []), ...r.custom_weeks.filter(w => w !== r.week).map(w => ['|' + w, 'Week of ' + niceDate(w)]), ...A.seasons.filter(s => s.id != seasonId).map(s => [s.id + '|', s.name + ', normal week'])];
+  const copyFrom = select([['', 'Choose…'], ...sources], '', { onchange: async e => {
+    const [s, w] = e.target.value.split('|'), name = e.target.selectedOptions[0].textContent; if (w === undefined) return;
+    try { lines = toLines((await api('hours', { season: +(s || seasonId), week: w })).hours); paint(); changed('Copied from ' + name + '.'); } catch (x) { say(x.message, 'err'); }
+  } });
+  const paint = () => box.replaceChildren(...DAYS.map((name, i) => h('div.box', {}, h('div.row.bar', { style: 'margin:0' }, h('b', {}, name + (hoursWeek ? ', ' + niceDate(addDays(r.week, i)).replace(/^\w+, /, '') : '')), h('div.row', {}, lines.some(l => l.dow === i + 1) && h('button.btn.small', { onclick: () => { copying = copying === i + 1 ? 0 : i + 1; paint(); box.querySelector('.copyto')?.scrollIntoView({ block: 'center' }); } }, 'Copy to other days'), h('button.btn.small', { onclick: () => { const last = lines.filter(l => l.dow === i + 1).pop(); lines.push({ dow: i + 1, where: last?.where || opts[0][0], start: last ? Math.min(last.end, 1380) : 1080, end: last ? Math.min(last.end + 60, 1440) : 1260 }); paint(); } }, 'Add time'))),
     h('div.hrs', {}, lines.filter(l => l.dow === i + 1).map(l => h('div.row', {}, select(opts, l.where, { 'aria-label': 'Court', onchange: e => l.where = e.target.value }), times(l.start, { 'aria-label': 'From', onchange: e => l.start = +e.target.value }), 'to', times(l.end, { 'aria-label': 'To', onchange: e => l.end = +e.target.value }), h('button.btn.small', { onclick: () => { lines.splice(lines.indexOf(l), 1); paint(); } }, 'Remove'))),
-      lines.some(l => l.dow === i + 1) ? null : h('span.muted', {}, 'Closed all day')))));
+      lines.some(l => l.dow === i + 1) ? copying === i + 1 && copyDay(i + 1) : h('span.muted', {}, 'Closed all day')))));
   paint();
   const after = async (res, msg) => { S = await api('me'); await draw(); say(res.outside.length ? h('div', {}, msg + ' These booked practices are now outside the free hours. They stay booked unless you cancel them:', h('ul', { style: 'padding-left:1.2rem' }, res.outside.map(x => h('li', {}, x)))) : msg, res.outside.length ? '' : 'good'); };
   return [h('div.row.end.bar', {}, seasonPick(), h('div.row.end', {}, field('Which week?', input(hoursWeek, { type: 'date', min: season.start, max: season.end, onchange: e => { hoursWeek = e.target.value ? mondayOf(e.target.value) : ''; draw(); } })), hoursWeek && h('button.btn', { onclick: () => { hoursWeek = ''; draw(); } }, 'Normal week'))),
     h('h2', { style: 'margin-top:0' }, hoursWeek ? 'Week of ' + niceDate(r.week) : 'Normal week, ' + season.name),
     h('p.sub', { style: 'margin-bottom:.8rem' }, hoursWeek ? (r.custom ? 'This week has its own hours.' : 'This week uses the normal hours. Change anything here and save to give only this week its own hours.') : 'These hours repeat every week of the season. To change one week only, pick a date in it above.' + (r.custom_weeks.length ? ' Weeks with their own hours: ' + r.custom_weeks.map(w => niceDate(w)).join('; ') + '.' : '')),
-    h('p.sub', { style: 'margin-bottom:.8rem' }, 'Practices start at the opening time and run back to back, so 3:30 to 5:30 gives 3:30 and 4:30.'), box,
-    h('div.row.foot', {}, go('Save hours', async () => {
+    h('p.sub', { style: 'margin-bottom:.8rem' }, 'Practices start at the opening time and run back to back, so 3:30 to 5:30 gives 3:30 and 4:30.'),
+    sources.length > 0 && h('div.row', { style: 'margin-bottom:.8rem' }, field('Copy all hours from', copyFrom)), box,
+    h('div.row.foot', {}, told, go('Save hours', async () => {
       const list = lines.flatMap(l => (l.where[0] === 'v' ? ofVenue(l.where.slice(1)) : [+l.where.slice(1)]).map(court => ({ court, dow: l.dow, start: l.start, end: l.end })));
       await after(await api('hours_save', { season: +seasonId, week: hoursWeek, hours: list }), 'Hours saved.');
     }, '.main'), r.custom && go('Go back to normal hours', async () => after(await api('hours_save', { season: +seasonId, week: hoursWeek, reset: true }), 'This week uses the normal hours again.')))];
