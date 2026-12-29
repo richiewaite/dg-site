@@ -2,7 +2,7 @@
 // Site content edited from the admin area: events, board, sponsors, fees.
 // GET:  public JSON object with whichever sections have been saved.
 // POST: admin — pw, key (events|board|sponsors|fees), data (JSON). Replaces that section.
-// Saved to content.json (not in git). Sections never saved fall back to the defaults in jay.html.
+// Saved to content.json (not in git). Sections never saved fall back to the defaults in newpage.html.
 header('Content-Type: application/json');
 header('Cache-Control: no-store');
 require __DIR__ . '/admin-auth.php';
