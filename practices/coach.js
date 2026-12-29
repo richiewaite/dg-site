@@ -424,10 +424,15 @@ function preview(rows, r, season) {
   scrollTo(0, 0);
 }
 const waiting = u => u.active && !+u.joined, invited = u => u.invite_expires > Date.now() / 1000;
-// Links for everyone without a login yet: by email, or as a file to send any other way.
-function inviteAll(told) {
-  const all = A.users.filter(waiting), again = h('input', { type: 'checkbox' }), links = new Map(), note = h('div', { role: 'status' }), who = h('p', { style: 'margin-bottom:.8rem' });
-  const old = all.filter(invited).length, list = () => all.filter(u => again.checked || !invited(u)), count = () => { who.textContent = plural(list().length, 'coach is', 'coaches are') + ' ready to invite. Each gets a personal link to choose a password.'; };
+// Where a coach stands, for the list and its filter.
+const standing = u => !u.active ? 'off' : +u.joined ? 'in' : !+u.invite_expires ? 'new' : invited(u) ? 'sent' : 'old';
+const STANDING = { new: 'Not invited yet', sent: 'Link made, not signed up yet', old: 'Link expired', in: 'Signed up', off: 'Login turned off' };
+let picked = new Set(), only = {};   // coaches ticked on the list, and its filters
+// Links for everyone without a login yet, or just the ones in `chosen`: by email, or as a file to send any other way.
+function inviteAll(told, chosen) {
+  const all = chosen || A.users.filter(waiting), again = h('input', { type: 'checkbox' }), links = new Map(), note = h('div', { role: 'status' }), who = h('p', { style: 'margin-bottom:.8rem' });
+  const old = all.filter(invited).length; again.checked = !!chosen && old === all.length;   // picking only coaches who have a link means the admin wants new ones
+  const list = () => all.filter(u => again.checked || !invited(u)), count = () => { who.textContent = plural(list().length, 'coach is', 'coaches are') + ' ready to invite. Each gets a personal link to choose a password.'; };
   // Links already made on this page are used again, so downloading the file never breaks a link that was just emailed.
   const make = async (send, want) => {
     let fail = 0; const todo = send ? want : want.filter(u => !links.has(+u.id));
@@ -435,11 +440,11 @@ function inviteAll(told) {
       note.replaceChildren(h('div.msg', {}, (send ? 'Emailing ' : 'Making links ') + Math.min(i + 10, todo.length) + ' of ' + todo.length + '. Please keep this page open.'));
       const r = await api('invite_many', { ids: todo.slice(i, i + 10).map(u => +u.id), send }); r.done.forEach(d => { links.set(d.id, d.link); if (send && !d.sent) fail++; });
     }
-    again.disabled = true; return fail;
+    again.disabled = true; want.forEach(u => picked.delete(+u.id)); return fail;
   };
   const some = () => { const l = list(); if (!l.length) throw new Error('Everyone here already has a link. Tick the box to make new ones.'); return l; };
   say(told || '', 'good'); count(); again.onchange = count;
-  app.replaceChildren(h('div.box.sheet', {}, h('h1', {}, 'Invite coaches'), who, old ? h('label.check', {}, again, 'Include ' + plural(old, 'coach', 'coaches') + ' invited before. Their old link stops working.') : null, note,
+  app.replaceChildren(h('div.box.sheet', {}, h('h1', {}, 'Invite coaches'), who, old ? h('label.check', {}, again, 'Include ' + plural(old, 'coach', 'coaches') + ' who already ' + (old === 1 ? 'has' : 'have') + ' a link. The old link stops working.') : null, note,
     h('div.row', { style: 'margin:.8rem 0' }, go('Download the links', async () => {
       const l = some(); await make(false, l);
       download('coach-links.csv', [['Name', 'Email', 'Phone', 'Link', 'Message'], ...l.filter(u => links.has(+u.id)).map(u => [u.name, u.email, u.phone, links.get(+u.id), `Hi ${u.name}, here is your Dwarf Giraffe practice schedule login. Choose a password here: ${links.get(+u.id)} (works once, expires in 14 days)`])]);
@@ -472,9 +477,38 @@ function people() {
       h('p.muted', {}, 'The link works once and lasts 14 days. Only the newest link works. To try it yourself, open it in a private window, or it will sign you out here.')));
     scrollTo(0, 0);
   };
+  picked = new Set(A.users.filter(u => waiting(u) && picked.has(+u.id)).map(u => +u.id));
+  const teamsOf = u => A.teams.filter(t => t.coaches.includes(+u.id)), one = (k, label, list) => {
+    const s = select([['', label], ...list], only[k]); s.setAttribute('aria-label', label); if (s.value !== (only[k] || '')) only[k] = s.value = '';
+    s.onchange = () => { only[k] = s.value; show(); }; return s;
+  };
+  const filters = [one('season', 'All seasons', A.seasons.map(s => [String(s.id), s.name])), one('sport', 'All sports', Object.entries(S.sports)),
+    one('division', 'All divisions', [...new Set(A.teams.map(t => t.division).filter(Boolean))].sort().map(d => [d, d])), one('standing', 'Any status', Object.entries(STANDING))];
+  const fits = u => (!only.standing || standing(u) === only.standing) && (!(only.season || only.sport || only.division)
+    || teamsOf(u).some(t => (!only.season || t.season_id == only.season) && (!only.sport || t.sport === only.sport) && (!only.division || t.division === only.division)));
+  const all = h('input', { type: 'checkbox' }), allText = h('span'), told = h('span.muted', { role: 'status' }), box = h('div.box'), clear = h('button.btn.small', { type: 'button', onclick: () => { picked.clear(); show(); } }, 'Clear');
+  const get = h('button.btn.main', { type: 'button', onclick: () => inviteAll('', A.users.filter(u => picked.has(+u.id))) }, 'Get links for selected');
+  let seen = [];
+  const count = () => {
+    const can = seen.filter(waiting), on = can.filter(u => picked.has(+u.id)).length, hid = picked.size - on;
+    all.disabled = !can.length; all.checked = !!can.length && on === can.length; all.indeterminate = on > 0 && on < can.length;
+    allText.textContent = can.length ? 'Select all ' + can.length + ' shown' : 'Nobody here needs an invite';
+    told.textContent = picked.size ? picked.size + ' selected' + (hid ? ' (' + hid + ' not shown)' : '') : ''; get.disabled = !picked.size; clear.hidden = !picked.size;
+  };
+  all.onchange = () => { seen.filter(waiting).forEach(u => all.checked ? picked.add(+u.id) : picked.delete(+u.id)); show(); };
+  const show = () => {
+    seen = A.users.filter(fits);
+    box.replaceChildren(...(seen.length ? seen.map(u => {
+      const tick = waiting(u) && h('input', { type: 'checkbox', 'aria-label': 'Select ' + u.name, checked: picked.has(+u.id), onchange: () => { tick.checked ? picked.add(+u.id) : picked.delete(+u.id); count(); } });
+      const st = standing(u), made = st === 'sent' ? ' (' + new Date((u.invite_expires - 14 * 86400) * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ')' : '';
+      return h('div.item.person', {}, h('label', {}, h('span.tick', {}, tick), h('span', {}, h('b', {}, u.name), u.role === 'admin' && ' (admin)', h('span.muted', {}, u.email + (u.phone ? ' · ' + u.phone : '')),
+        teamsOf(u).length ? h('span.muted', {}, teamsOf(u).map(t => t.name + (t.division ? ' (' + t.division + ')' : '')).join(', ')) : null, h('span.st.' + st, {}, STANDING[st] + made))),
+        h('div.row', {}, u.active ? go(u.joined ? 'Get password link' : 'Get invite link', () => inviteBox(u), '.small') : null, h('button.btn.small', { onclick: () => edit(u) }, 'Edit')));
+    }) : [h('p.muted', {}, 'No coaches match these filters.')])); count();
+  };
+  show();
   return [h('div.row.bar', {}, h('h2', { style: 'margin:0' }, 'Coaches and admins'), h('div.row', {}, h('button.btn.main', { onclick: () => edit() }, 'Add a coach'), h('button.btn', { onclick: importer }, 'Import coaches'), A.users.some(waiting) && h('button.btn', { onclick: () => inviteAll() }, 'Invite everyone'))),
-    h('div.box', {}, A.users.map(u => h('div.item', {}, h('div', {}, h('b', {}, u.name), u.role === 'admin' && ' (admin)', h('div.muted', {}, u.email + (u.phone ? ' · ' + u.phone : '')), h('div.muted', {}, !u.active ? 'Login turned off' : u.joined ? 'Has a login' : u.invite_expires > Date.now() / 1000 ? 'Invited, not joined yet' : 'Not invited yet')),
-      h('div.row', {}, u.active ? go(u.joined ? 'Get password link' : 'Get invite link', () => inviteBox(u), '.small') : null, h('button.btn.small', { onclick: () => edit(u) }, 'Edit')))))];
+    h('div.filters.people', {}, filters), A.users.some(waiting) && h('div.row.picker', {}, h('label.check', {}, all, allText), h('div.row', {}, told, clear, get)), box];
 }
 async function hours() {
   if (!A.seasons.length) return h('div.msg', {}, 'Make a season first.');

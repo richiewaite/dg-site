@@ -112,3 +112,10 @@ dialog>div>.row:last-child{margin-inline:-1.2rem;padding-inline:1.2rem}
 @media(max-width:760px){.month button,.month .off{min-height:64px;align-items:center;padding:.25rem .1rem}.month button>b{align-self:center}.month .names{display:none}.month .counts{display:flex;flex-wrap:wrap;gap:2px;justify-content:center}.month .counts .gym{padding:0 .3rem;font-size:.7rem}}
 .filters{display:flex;flex-wrap:wrap;gap:0 .6rem}.filters select{width:100%}
 @media(max-width:760px){.filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+.people{margin-bottom:.8rem;gap:.5rem .6rem}@media(min-width:761px){.people select{width:auto}}
+.picker{position:sticky;top:0;z-index:2;justify-content:space-between;background:var(--bg);padding:.5rem 0;margin-bottom:.4rem}
+.person>label{display:flex;gap:.6rem;flex:1 1 220px;min-width:0;cursor:pointer}.person>label>span:last-child{min-width:0;overflow-wrap:anywhere}
+.person .muted,.person .st{display:block}.tick{flex:0 0 20px}.tick input{width:20px;height:20px;margin:.1rem 0 0}
+.st{font-size:.84rem;font-weight:700}.st.in{color:#1a7f45}.st.old{color:#b45309}.st.off{color:var(--muted)}
+.person>label{margin:0;font-size:inherit;font-weight:400}.person>label input{display:block}
+@media(prefers-color-scheme:dark){.st.in{color:#6ee7a0}.st.old{color:#fbbf24}}
