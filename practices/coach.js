@@ -132,6 +132,7 @@ async function schedule() {
     : late ? 'This day is not open yet. You can book ' + S.rules.window_days + ' days ahead, starting at ' + clock(S.rules.open_time) + '.'
     : used ? team.name + ' already has its practice for this week. To change it, use My practices.'
     : 'Pick an open time to reserve it. Each team gets ' + S.rules.per_week + ' practice' + (S.rules.per_week > 1 ? 's' : '') + ' a week, Monday to Sunday.';
+  const shown = d.bookings.filter(b => courtsFor(team).some(c => c.id == b.court_id)).length;
   const canBook = d.in_season && (isAdmin() || (!late && !used));
   return [
     moveBar(),
@@ -143,27 +144,32 @@ async function schedule() {
       isAdmin() ? h('button.btn', { onclick: () => reserve({ date }) }, 'Add a practice') : viewPick()),
     h('h2', { style: 'margin-top:0' }, niceDate(date, true)), h('p.sub', { style: 'margin-bottom:.8rem' }, info),
     grid(d, team, canBook),
-    h('p.muted', { style: 'margin-top:.6rem' }, d.bookings.length + (d.bookings.length === 1 ? ' practice' : ' practices') + ' this day')];
+    h('p.muted', { style: 'margin-top:.6rem' }, shown + (shown === 1 ? ' practice' : ' practices') + ' this day')];
+}
+// Only the courts this team's sport can use: volleyball never sees P.S. 209.
+function courtsFor(team) {
+  const sport = (team || S.teams.find(t => t.id == moving?.team_id))?.sport;
+  return S.courts.filter(c => !sport || c.sports.split(',').includes(sport));
 }
 function grid(d, team, canBook) {
-  const all = [...d.bookings, ...d.blocks, ...Object.values(d.courts).flatMap(c => c.free)];
+  const courts = courtsFor(team);
+  const seen = x => courts.some(c => x.court_id ? c.id == x.court_id : c.venue_id == x.venue_id);
+  const all = [...d.bookings.filter(seen), ...d.blocks.filter(seen), ...courts.flatMap(c => d.courts[c.id].free)];
   if (!all.length) return h('div.msg', {}, 'All courts are closed this day.');
   const top = Math.floor(Math.max(0, Math.min(...all.map(x => x.start)) - 30) / 30) * 30, end = Math.min(1440, Math.ceil((Math.max(...all.map(x => x.end)) + 30) / 30) * 30);
   const px = 38 / 30, height = (end - top) * px, at = (a, b) => `top:${(a - top) * px}px;height:${(b - a) * px}px`;
   const hit = (list, a, b) => list.some(x => x.start < b && x.end > a);
   const len = S.rules.practice_minutes, mine = new Set(S.teams.map(t => +t.id));
   const rowsT = []; for (let m = top; m < end; m += 30) rowsT.push(h('span', { style: `top:${(m - top) * px}px` }, clock(m)));
-  return h('div.day', {}, h('div.head', { style: 'border-left:0' }), S.courts.map(c => {
-    const sports = c.sports.split(',');
-    return h('div.head', {}, c.venue, h('br'), c.name, sports.length === 1 && h('small', {}, S.sports[sports[0]] + ' only'));
-  }), h('div.times', { style: `height:${height}px` }, rowsT), S.courts.map(c => {
+  return h('div.day', { style: `grid-template-columns:52px repeat(${courts.length},minmax(66px,1fr))` }, h('div.head', { style: 'border-left:0' }), courts.map(c => h('div.head', {}, c.venue, h('br'), c.name)),
+    h('div.times', { style: `height:${height}px` }, rowsT), courts.map(c => {
     const free = d.courts[c.id].free, bk = d.bookings.filter(b => b.court_id == c.id), bl = d.blocks.filter(b => b.venue_id == c.venue_id && (!b.court_id || b.court_id == c.id));
-    const allowed = !team || c.sports.split(',').includes(team.sport), col = h('div.col', { style: `height:${height}px` });
+    const col = h('div.col', { style: `height:${height}px` });
     for (let m = top; m < end; m += 30) if (!hit(free, m, m + 30) && !hit(bk, m, m + 30) && !hit(bl, m, m + 30)) col.append(h('div.shut', { style: at(m, m + 30) }, 'Closed'));
     free.forEach(f => col.append(h('div.free', { style: at(f.start, f.end) })));
     d.courts[c.id].slots.forEach(s => {
       if (hit(bk, s, s + len) || hit(bl, s, s + len)) return;
-      const ok = canBook && allowed && (isAdmin() || s > d.now);
+      const ok = canBook && (isAdmin() || s > d.now);
       col.append(ok ? h('button.slot', { style: at(s, s + len), 'aria-label': `Open, ${c.venue} ${c.name}, ${span(s, s + len)}`, onclick: () => reserve({ date, court: c, start: s }) }, 'Open')
         : h('div.slot.off', { style: at(s, s + len) }, s <= d.now ? '' : 'Open'));
     });
@@ -184,11 +190,12 @@ function reserve({ date: d, court, start }) {
   const usable = court ? list.filter(t => court.sports.split(',').includes(t.sport)) : list;
   if (!usable.length) return open('No team to book', h('p', { style: 'margin-bottom:1rem' }, 'There is no team in this season that can use this court.'), closeBtn());
   const t = select([...(usable.length > 1 ? [['', 'Choose a team']] : []), ...usable.map(x => [x.id, teamLabel(x)])], usable.length > 1 ? '' : usable[0].id), note = input('', { maxlength: 200, placeholder: 'Optional. Other coaches can see it.' });
-  const c = court ? null : select(S.courts.map(x => [x.id, x.venue + ', ' + x.name])), dt = court ? null : input(d, { type: 'date' }), st = court ? null : times(1080);
+  const c = court ? null : select([]), fit = () => { const sp = usable.find(x => x.id == t.value)?.sport; c.replaceChildren(...S.courts.filter(x => !sp || x.sports.split(',').includes(sp)).map(x => h('option', { value: x.id }, x.venue + ', ' + x.name))); }; if (c) { t.onchange = fit; fit(); }
+  const dt = court ? null : input(d, { type: 'date' }), st = court ? null : times(1080);
   open(court ? `${court.venue}, ${court.name}` : 'Add a practice',
     court && h('p', { style: 'margin-bottom:1rem' }, h('b', {}, niceDate(d, true)), h('br'), span(start, start + S.rules.practice_minutes)),
-    !court && [field('Court', c), field('Date', dt), field('Start time', st), h('p.muted', { style: 'margin-bottom:.8rem' }, 'As an admin you can book outside the free hours and go past the weekly limit. You cannot double-book a court.')],
-    field('Team', t), field('Note', note),
+    !court && [field('Team', t), field('Court', c), field('Date', dt), field('Start time', st), h('p.muted', { style: 'margin-bottom:.8rem' }, 'As an admin you can book outside the free hours and go past the weekly limit. You cannot double-book a court.')],
+    court && field('Team', t), field('Note', note),
     h('p.muted', { style: 'margin-bottom:.9rem' }, 'Practice is ' + S.rules.practice_minutes + ' minutes. The team’s coaches get an email.'),
     h('div.row', {}, go('Reserve', async () => {
       if (!t.value) throw new Error('Choose a team.');

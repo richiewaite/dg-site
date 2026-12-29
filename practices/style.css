@@ -47,9 +47,8 @@ nav.tabs button[aria-current=page]{color:var(--primary-text);border-color:var(--
 .msg.err{border-color:var(--bad);color:var(--bad)}.msg.good{border-color:#2e8b57}
 .msg.move{border-color:var(--brand);border-width:2px}
 /* day schedule: one column per court */
-.day{display:grid;grid-template-columns:52px repeat(4,minmax(66px,1fr));border:1px solid var(--border);border-radius:.6rem;overflow:hidden}
+.day{display:grid;border:1px solid var(--border);border-radius:.6rem;overflow:hidden}
 .day .head{text-align:center;font-size:.76rem;font-weight:700;padding:.45rem .2rem;border-left:1px solid var(--border);border-bottom:1px solid var(--border);color:var(--primary-text);background:var(--card);line-height:1.25}
-.day .head small{display:block;font-weight:500;color:var(--muted)}
 .day .times,.day .col{position:relative}
 .day .times span{position:absolute;right:5px;font-size:.68rem;color:var(--muted);white-space:nowrap;transform:translateY(2px)}
 .day .col{border-left:1px solid var(--border);background:var(--closed)}
