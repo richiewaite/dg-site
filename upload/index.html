@@ -462,16 +462,16 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
 var MAX_MB=10, EDGE=2400, ENDPOINT='../parent-uploads.php';
 var form=document.getElementById('up-form'), input=document.getElementById('up-files'),
     thumbs=document.getElementById('up-thumbs'), msg=document.getElementById('up-msg'),
-    btn=document.getElementById('up-btn'), count=document.getElementById('up-count'), files=[];
+    btn=document.getElementById('up-btn'), count=document.getElementById('up-count'), files=[], figs=[];
 function say(text,kind){msg.textContent=text;msg.className='up-msg '+kind;}
 input.addEventListener('change',function(){
   files=Array.prototype.slice.call(input.files||[]);
-  thumbs.innerHTML='';msg.className='up-msg';
+  thumbs.innerHTML='';figs=[];msg.className='up-msg';
   files.forEach(function(f,i){
     var fig=document.createElement('figure'),img=document.createElement('img'),cap=document.createElement('figcaption');
     img.alt='';try{img.src=URL.createObjectURL(f);}catch(e){}
     cap.textContent=f.size>MAX_MB*1048576?'Too big':'Ready';if(f.size>MAX_MB*1048576)fig.className='err';
-    fig.appendChild(img);fig.appendChild(cap);thumbs.appendChild(fig);
+    fig.appendChild(img);fig.appendChild(cap);thumbs.appendChild(fig);figs.push(fig);
   });
   count.textContent=files.length?(files.length+' photo'+(files.length>1?'s':'')+' selected'):'';
 });
@@ -502,13 +502,15 @@ form.addEventListener('submit',function(ev){
   if(!files.length){say('Please choose at least one photo.','bad');return;}
   if(!document.getElementById('up-consent').checked){say('Please tick the consent box.','bad');return;}
   btn.disabled=true;input.disabled=true;
-  var figs=thumbs.querySelectorAll('figure'),good=0,errors=[],i=0;
+  // figs[i] belongs to files[i]; photos already sent are dropped from both, so Send only retries the rest.
+  var good=0,errors=[],left=[],leftFigs=[],i=0;
   (function next(){
     if(i>=files.length){
       btn.disabled=false;input.disabled=false;
       if(!errors.length)say('Thank you! '+good+' photo'+(good!==1?'s were':' was')+' sent to the league. We review every photo before it goes on the website or social media.','ok');
-      else say(good+' of '+files.length+' sent. '+errors[0]+(errors.length>1?' ('+errors.length+' photos had problems.)':''),good?'info':'bad');
-      if(!errors.length){files=[];input.value='';count.textContent='';}
+      else say(good+' of '+files.length+' sent. '+errors[0]+(errors.length>1?' ('+errors.length+' photos had problems.)':'')+' Press Send to try again with only the photo'+(errors.length>1?'s':'')+' that failed, or choose different photos.',good?'info':'bad');
+      files=left;figs=leftFigs;input.value='';
+      count.textContent=files.length?(files.length+' photo'+(files.length>1?'s':'')+' left to send'):'';
       return;
     }
     var f=files[i],fig=figs[i],cap=fig&&fig.querySelector('figcaption');
@@ -518,7 +520,7 @@ form.addEventListener('submit',function(ev){
       .catch(function(){return {ok:false,error:'Could not reach the server. Check your connection and try again.'};})
       .then(function(r){
         if(r&&r.ok){good++;if(fig){fig.className='done';cap.textContent='Sent ✓';}}
-        else{errors.push((r&&r.error)||'Upload failed.');if(fig){fig.className='err';cap.textContent='Failed';}}
+        else{left.push(f);leftFigs.push(fig);errors.push((r&&r.error)||'Upload failed.');if(fig){fig.className='err';cap.textContent='Failed';}}
         i++;next();
       });
   })();
