@@ -7,7 +7,7 @@
 <title>Practice Schedule | Dwarf Giraffe</title>
 <link rel="icon" href="../favicon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 <header class="top"><div class="wrap"><img src="../img/dg-logo.png" alt=""><b>Dwarf Giraffe Practices</b><a href="coach.html">Coach sign-in</a></div></header>
@@ -16,12 +16,12 @@
   <p class="sub">Choose a sport, division or team to narrow it down. Times can change, so check back before you head out.</p>
   <div id="app" style="margin-top:1rem"><p class="muted">Loading…</p></div>
 </main>
-<script src="ui.js?v=3"></script>
+<script src="ui.js?v=4"></script>
 <script>
 let D, week, month, day, team = '', gym = '', sport = '', division = '', view = localStorage.getItem('dgp-public') || 'week';
 const SPORT = { basketball: 'Basketball', volleyball: 'Girls Volleyball' };
 const nextMonth = (m, n) => { const d = toDate(m); d.setMonth(d.getMonth() + n, 1); return iso(d); };
-const card = p => h('div.card.' + p.sport, {}, h('b', {}, p.team), p.division && !p.team.toLowerCase().includes(p.division.toLowerCase()) && h('div', {}, p.division), h('div', {}, span(p.start, p.end)), h('div', {}, gymTag(p.venue_id, p.venue + ', ' + p.court)));
+const card = p => h('div.card.' + p.sport, {}, h('b', {}, p.team), p.division && !p.team.toLowerCase().includes(p.division.toLowerCase()) && h('div', {}, p.division), h('div', {}, span(p.start, p.end)), h('div', {}, gymTag(p.venue_id, p.venue + ', ' + p.court)), extraTag(p));
 const short = m => clock(m).replace(':00', '').replace(/ ([AP])M/, (x, c) => c.toLowerCase());
 const uniq = list => [...new Set(list.filter(Boolean))].sort();
 function draw() {

@@ -242,7 +242,7 @@ try {
         $done = locked(function () use ($me, $admin, $in, $date, $start, $court, $memo) {
             $old = empty($in['move']) ? null : find_booking($me, $in['move']);
             $team = find_team($me, $old ? $old['team_id'] : ($in['team'] ?? 0));
-            $end = check_booking($team, $court, $date, $start, $admin, $old ? (int)$old['id'] : 0);
+            $end = check_booking($team, $court, $date, $start, $admin, $old ? (int)$old['id'] : 0, $admin && !empty($in['over']), $broken);
             if ($old) {
                 q('UPDATE bookings SET court_id = ?, date = ?, week = ?, start = ?, end = ?, note = ?, booked_by = ? WHERE id = ?', [$court, $date, week_of($date), $start, $end, $memo, $me['id'], $old['id']]);
                 $id = $old['id'];
@@ -251,7 +251,7 @@ try {
                 $id = db()->lastInsertId();
             }
             $new = find_booking(['role' => 'admin'], $id);
-            note($me, ($old ? 'Moved ' . describe($old) . ' to ' : 'Booked ') . describe($new));
+            note($me, ($old ? 'Moved ' . describe($old) . ' to ' : 'Booked ') . describe($new) . ($broken ? ' | Admin override: ' . implode(' ', $broken) : ''));
             return [$old, $new];
         });
         tell_coaches($done[1]['team_id'], $done[0] ? 'Your practice was moved' : 'Your practice is booked',
