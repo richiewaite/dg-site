@@ -205,7 +205,9 @@ try {
         for ($d = date('Y-m-d'); $d <= last_open_date(); $d = add_days($d, 1)) {
             $used = (int)val('SELECT COUNT(*) FROM bookings WHERE team_id = ? AND week = ? AND id <> ?', [$team['id'], week_of($d), $skip]) >= setting('per_week');
             $swap = $used && !$old ? week_swaps($team, $d) : null; $open = [];   // week is full: list the times its practice could move to
+            $from = $swap ? $swap[0] : $old;   // the practice that would move: its own time is not a time to move to
             foreach ($used && !$swap ? [] : courts() as $c) foreach (slot_starts(free_hours($team['season_id'], $c['id'], $d)) as $s) {
+                if ($from && $from['date'] === $d && (int)$from['court_id'] === (int)$c['id'] && (int)$from['start'] === $s) continue;
                 try { check_booking($team, $c['id'], $d, $s, false, $swap ? (int)$swap[0]['id'] : $skip); $open[] = ['court' => (int)$c['id'], 'start' => $s, 'end' => $s + $len]; } catch (DgpError $e) {}
             }
             $days[] = ['date' => $d, 'used' => $used, 'swap' => $swap, 'open' => $open];
@@ -221,6 +223,7 @@ try {
             foreach (courts() as $c) {
                 if (($venue && (int)$c['venue_id'] !== $venue) || !in_array($team['sport'], explode(',', $c['sports']), true)) continue;
                 foreach (slot_starts(free_hours($team['season_id'], $c['id'], $d)) as $s) {
+                    if ($swap && $swap[0]['date'] === $d && (int)$swap[0]['court_id'] === (int)$c['id'] && (int)$swap[0]['start'] === $s) continue;
                     try { check_booking($team, $c['id'], $d, $s, false, $swap ? (int)$swap[0]['id'] : 0); $found[] = ['swap' => $swap, 'court' => (int)$c['id'], 'date' => $d, 'start' => $s, 'end' => $s + setting('practice_minutes'), 'place' => $c['venue'] . ' ' . $c['name']]; }
                     catch (DgpError $e) { $why = $e->getMessage(); }
                 }
