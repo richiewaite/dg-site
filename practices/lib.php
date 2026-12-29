@@ -251,7 +251,7 @@ function slot_starts($free) {
 // Notes are for signed-in coaches; the public page never asks for them.
 // $notes adds what only signed-in people see: the note and the coaches' names.
 function bookings_on($from, $to, $notes = false) {
-    return rows('SELECT ' . ($notes ? "b.note, (SELECT GROUP_CONCAT(u.name, char(10)) FROM team_coaches tc JOIN users u ON u.id = tc.user_id WHERE tc.team_id = b.team_id) coaches, " : '') . 'b.id, b.team_id, b.court_id, b.date, b.start, b.end, t.name team, t.sport, t.division, c.name court, v.name venue
+    return rows('SELECT ' . ($notes ? "b.note, (SELECT GROUP_CONCAT(u.name, char(10)) FROM team_coaches tc JOIN users u ON u.id = tc.user_id WHERE tc.team_id = b.team_id) coaches, " : '') . 'b.id, b.team_id, b.court_id, b.date, b.start, b.end, t.name team, t.sport, t.division, c.name court, c.venue_id, v.name venue
         FROM bookings b JOIN teams t ON t.id = b.team_id JOIN courts c ON c.id = b.court_id JOIN venues v ON v.id = c.venue_id
         WHERE b.date BETWEEN ? AND ? ORDER BY b.date, b.start, b.court_id', [$from, $to]);
 }

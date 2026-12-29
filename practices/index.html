@@ -7,7 +7,7 @@
 <title>Practice Schedule | Dwarf Giraffe</title>
 <link rel="icon" href="../favicon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <header class="top"><div class="wrap"><img src="../img/dg-logo.png" alt=""><b>Dwarf Giraffe Practices</b><a href="coach.html">Coach sign-in</a></div></header>
@@ -16,7 +16,7 @@
   <p class="sub">Pick a team to see only its practices. Times can change, so check back before you head out.</p>
   <div id="app" style="margin-top:1rem"><p class="muted">Loading…</p></div>
 </main>
-<script src="ui.js?v=2"></script>
+<script src="ui.js?v=3"></script>
 <script>
 let D, week, team = '', gym = '', list = false;
 const SPORT = { basketball: 'Basketball', volleyball: 'Girls Volleyball' };
@@ -39,10 +39,11 @@ function draw() {
         h('button.btn', { 'aria-label': 'Next week', disabled: addDays(week, 7) > last, onclick: () => { week = addDays(week, 7); draw(); } }, '›'),
         h('button.btn', { onclick: () => { week = sundayOf(D.today); draw(); } }, 'This week')),
       h('b', { 'aria-live': 'polite' }, niceDate(days[0]) + ' – ' + niceDate(days[6]))),
+    gymKey(D.practices, Object.entries(SPORT).filter(([k]) => D.teams.some(t => t.sport === k)).map(([k, t]) => h('span.tag.' + k, {}, t))),
     h('div.week' + (list ? '.list' : ''), {}, days.map(d => {
       const on = show.filter(p => p.date === d);
       return h('div' + (d === D.today ? '.today' : ''), {}, h('h3', {}, niceDate(d)),
-        on.length ? on.map(p => h('div.card.' + p.sport, {}, h('b', {}, p.team), p.division && !p.team.toLowerCase().includes(p.division.toLowerCase()) && h('div', {}, p.division), h('div', {}, span(p.start, p.end)), h('div', {}, p.venue + ', ' + p.court)))
+        on.length ? on.map(p => h('div.card.' + p.sport, {}, h('b', {}, p.team), p.division && !p.team.toLowerCase().includes(p.division.toLowerCase()) && h('div', {}, p.division), h('div', {}, span(p.start, p.end)), h('div', {}, gymTag(p.venue_id, p.venue + ', ' + p.court))))
           : h('p.muted', { style: 'font-size:.78rem' }, d < D.today ? '' : 'No practices'));
     })));
 }

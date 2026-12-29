@@ -22,6 +22,11 @@ const niceDate = (s, long) => toDate(s).toLocaleDateString('en-US', long ? { wee
 const clock = m => ((Math.floor(m / 60) + 11) % 12 + 1) + ':' + String(m % 60).padStart(2, '0') + (m % 1440 < 720 ? ' AM' : ' PM');
 const span = (a, b) => clock(a).replace(/ [AP]M$/, x => (a % 1440 < 720) === (b % 1440 < 720) ? '' : x) + '–' + clock(b);
 
+// Each gym has its own color (.gym1, .gym2, .gym3 in style.css), the same on every screen.
+const gymClass = venueId => 'gym' + ((venueId - 1) % 3 + 1);
+const gymTag = (venueId, text) => h('span.gym.' + gymClass(venueId), {}, text);
+const gymKey = (courts, ...more) => { const m = new Map(courts.map(c => [+c.venue_id, c.venue])); return m.size > 1 || more.length ? h('div.key', {}, m.size > 1 && [...m].sort((a, b) => a[0] - b[0]).map(([v, n]) => gymTag(v, n)), more) : null; };
+
 async function api(a, data) {
   let r;
   try {

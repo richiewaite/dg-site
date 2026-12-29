@@ -173,9 +173,10 @@ async function openTimes() {
     h('h2', {}, niceDate(date, true)),
     wk && !moving && h('div.msg.good', {}, h('b', {}, 'Your practice this week: '), `${niceDate(wk.date)}, ${span(wk.start, wk.end)}, ${wk.venue}, ${wk.court}.` + (day.swap?.length && day.open.length ? ' To move it, pick a new time below.' : ''), h('div.row', { style: 'margin-top:.5rem' }, h('button.btn.small', { onclick: () => startMove(wk) }, 'Move'), h('button.btn.small.danger', { onclick: () => askCancel(wk) }, 'Cancel practice'))),
     !day.open.length && !wk && h('div.msg', {}, 'No open times this day. Try a day with a number under it.'),
+    startsAt.length > 0 && gymKey(courtsFor(team)),
     startsAt.map(s => h('div.box', {}, h('b', { style: 'font-size:1.05rem' }, span(s, s + S.rules.practice_minutes)), h('div.picks', {}, day.open.filter(o => o.start === s).map(o => { const c = S.courts.find(x => x.id == o.court);
-      return h('button.pick', { onclick: () => reserve({ date, court: c, start: s, swap: day.swap }) }, h('b', {}, c.venue), h('span', {}, c.name)); }),
-      taken.filter(b => b.start == s).map(b => h('button.pick.taken', { onclick: () => details(b) }, h('b', {}, b.venue), h('span', {}, b.court), h('span.who', {}, (b.team_id == teamId ? 'Yours: ' : 'Booked: ') + [b.team, whoOf(b)].filter(Boolean).join(', ')))))))];
+      return h('button.pick.' + gymClass(c.venue_id), { onclick: () => reserve({ date, court: c, start: s, swap: day.swap }) }, h('b', {}, c.venue), h('span', {}, c.name)); }),
+      taken.filter(b => b.start == s).map(b => h('button.pick.taken.' + gymClass(b.venue_id), { onclick: () => details(b) }, h('b', {}, b.venue), h('span', {}, b.court), h('span.who', {}, (b.team_id == teamId ? 'Yours: ' : 'Booked: ') + [b.team, whoOf(b)].filter(Boolean).join(', ')))))))];
 }
 async function schedule() {
   if (isAdmin() ? !A.seasons.length : !S.teams.length) return noTeam();
@@ -203,6 +204,7 @@ async function schedule() {
         h('button.btn', { 'aria-label': 'Next day', onclick: () => { date = addDays(date, 1); draw(); } }, '›')),
       isAdmin() ? h('button.btn', { onclick: () => reserve({ date }) }, 'Add a practice') : viewPick()),
     h('h2', { style: 'margin-top:0' }, niceDate(date, true)), h('p.sub', { style: 'margin-bottom:.8rem' }, info),
+    gymKey(courtsFor(team), shown > 0 && [h('span.muted', {}, 'Booked:'), [...new Set(courtsFor(team).flatMap(c => c.sports.split(',')))].map(tag)]),
     grid(d, team, canBook),
     h('p.muted', { style: 'margin-top:.6rem' }, shown + (shown === 1 ? ' practice' : ' practices') + ' this day')];
 }
@@ -221,7 +223,7 @@ function grid(d, team, canBook) {
   const hit = (list, a, b) => list.some(x => x.start < b && x.end > a);
   const len = S.rules.practice_minutes;
   const rowsT = []; for (let m = top; m < end; m += 30) rowsT.push(h('span', { style: `top:${(m - top) * px}px` }, clock(m)));
-  return h('div.day', { style: `grid-template-columns:52px repeat(${courts.length},minmax(66px,1fr))` }, h('div.head', { style: 'border-left:0' }), courts.map(c => h('div.head', {}, c.venue, h('br'), c.name)),
+  return h('div.day', { style: `grid-template-columns:52px repeat(${courts.length},minmax(66px,1fr))` }, h('div.head', { style: 'border-left:0' }), courts.map(c => h('div.head.' + gymClass(c.venue_id), {}, c.venue, h('br'), c.name)),
     h('div.times', { style: `height:${height}px` }, rowsT), courts.map(c => {
     const free = d.courts[c.id].free, bk = d.bookings.filter(b => b.court_id == c.id), bl = d.blocks.filter(b => b.venue_id == c.venue_id && (!b.court_id || b.court_id == c.id));
     const col = h('div.col', { style: `height:${height}px` });
@@ -230,7 +232,7 @@ function grid(d, team, canBook) {
     d.courts[c.id].slots.forEach(s => {
       if (hit(bk, s, s + len) || hit(bl, s, s + len)) return;
       const ok = canBook && (isAdmin() || s > d.now);
-      col.append(ok ? h('button.slot', { style: at(s, s + len), 'aria-label': `Open, ${c.venue} ${c.name}, ${span(s, s + len)}`, onclick: () => reserve({ date, court: c, start: s, swap: moving ? null : d.swap }) }, 'Open')
+      col.append(ok ? h('button.slot.' + gymClass(c.venue_id), { style: at(s, s + len), 'aria-label': `Open, ${c.venue} ${c.name}, ${span(s, s + len)}`, onclick: () => reserve({ date, court: c, start: s, swap: moving ? null : d.swap }) }, 'Open')
         : h('div.slot.off', { style: at(s, s + len) }, s <= d.now ? '' : 'Open'));
     });
     bl.forEach(b => col.append(h('div.block', { style: at(Math.max(b.start, top), Math.min(b.end, end)) }, h('b', {}, 'Closed'), b.reason)));
@@ -276,7 +278,7 @@ function reserve({ date: d, court, start, swap, team }) {
 }
 function details(b) {
   const own = isAdmin() || S.teams.some(t => t.id == b.team_id);
-  open(b.team, h('p', { style: 'margin-bottom:1rem' }, tag(b.sport), ' ', whoOf(b), h('br'), niceDate(b.date, true), h('br'), span(b.start, b.end) + ', ' + b.venue + ', ' + b.court, b.note && [h('br'), 'Note: ' + b.note]),
+  open(b.team, h('p', { style: 'margin-bottom:1rem' }, tag(b.sport), ' ', whoOf(b), h('br'), niceDate(b.date, true), h('br'), span(b.start, b.end), h('br'), gymTag(b.venue_id, b.venue + ', ' + b.court), b.note && [h('br'), 'Note: ' + b.note]),
     h('div.row', {}, own && h('button.btn', { onclick: () => startMove(b) }, 'Move'), own && h('button.btn.danger', { onclick: () => askCancel(b) }, 'Cancel practice'), closeBtn()));
 }
 function startMove(b) { dlg.close(); moving = b; if (isAdmin()) seasonId = S.teams.find(t => t.id == b.team_id)?.season_id ?? seasonId; else teamId = b.team_id; date = b.date; tab = 'schedule'; say(''); draw(); }
@@ -285,7 +287,7 @@ const askCancel = b => confirmBox('Cancel this practice?', `${b.team}, ${niceDat
 async function mine() {
   const { bookings } = await api('mine');
   return [h('h2', { style: 'margin-top:0' }, isAdmin() ? 'All upcoming practices' : 'My upcoming practices'),
-    bookings.length ? h('div.box', {}, bookings.map(b => h('div.item', {}, h('div', {}, h('b', {}, b.team), ' ', tag(b.sport), ' ', divOf(b), h('div', {}, niceDate(b.date) + ', ' + span(b.start, b.end)), h('div.muted', {}, b.venue + ', ' + b.court + (b.note ? '. Note: ' + b.note : ''))),
+    bookings.length ? h('div.box', {}, bookings.map(b => h('div.item', {}, h('div', {}, h('b', {}, b.team), ' ', tag(b.sport), ' ', divOf(b), h('div', {}, niceDate(b.date) + ', ' + span(b.start, b.end)), h('div.muted', {}, gymTag(b.venue_id, b.venue + ', ' + b.court), b.note && ' Note: ' + b.note)),
       h('div.row', {}, h('button.btn.small', { onclick: () => startMove(b) }, 'Move'), h('button.btn.small.danger', { onclick: () => askCancel(b) }, 'Cancel')))))
       : h('div.msg', {}, 'Nothing booked yet.')];
 }
@@ -295,7 +297,7 @@ function quick() {
   const t = select(teams.map(x => [x.id, teamLabel(x)]), teamId), v = select([['0', 'Any gym']]), d = input(date < S.today ? S.today : date, { type: 'date', min: S.today }), tm = times(1080), res = h('div');
   const gyms = () => { const s = S.teams.find(x => x.id == t.value).sport, seen = new Map(S.courts.filter(c => c.sports.split(',').includes(s)).map(c => [c.venue_id, c.venue])); v.replaceChildren(...[...(seen.size > 1 ? [['0', 'Any gym']] : []), ...seen].map(([a, b]) => h('option', { value: a }, b))); res.replaceChildren(); };
   t.onchange = gyms; gyms();
-  const line = o => h('div.item', {}, h('div', {}, h('b', {}, niceDate(o.date) + ', ' + span(o.start, o.end)), h('div.muted', {}, o.place)), h('button.btn.main.small', { onclick: () => {
+  const line = o => h('div.item', {}, h('div', {}, h('b', {}, niceDate(o.date) + ', ' + span(o.start, o.end)), h('div', {}, gymTag(S.courts.find(c => c.id == o.court).venue_id, o.place))), h('button.btn.main.small', { onclick: () => {
     const x = S.teams.find(y => y.id == t.value); moving = null; if (isAdmin()) seasonId = x.season_id; teamId = isAdmin() ? '' : x.id;
     reserve({ date: o.date, court: S.courts.find(c => c.id == o.court), start: o.start, swap: o.swap, team: x.id }); } }, 'Book'));
   return [!isAdmin() && h('div.narrow', {}, ruleLine()), h('div.box.narrow', {}, h('h2', { style: 'margin-top:0' }, 'Quick Book'), field('Team', t), field('Which gym?', v), field('When?', d), field('Around what time?', tm),
