@@ -80,7 +80,7 @@ function dgp_create($db) {
         'CREATE TABLE hours(id INTEGER PRIMARY KEY, season_id INTEGER NOT NULL REFERENCES seasons(id) ON DELETE CASCADE, week TEXT NOT NULL DEFAULT \'\', court_id INTEGER NOT NULL REFERENCES courts(id) ON DELETE CASCADE, dow INTEGER NOT NULL, start INTEGER NOT NULL, end INTEGER NOT NULL)',
         'CREATE TABLE custom_weeks(season_id INTEGER NOT NULL REFERENCES seasons(id) ON DELETE CASCADE, week TEXT NOT NULL, PRIMARY KEY(season_id, week))',
         // court_id NULL = every court in the gym.
-        'CREATE TABLE blocks(id INTEGER PRIMARY KEY, venue_id INTEGER NOT NULL REFERENCES venues(id) ON DELETE CASCADE, court_id INTEGER REFERENCES courts(id) ON DELETE CASCADE, kind TEXT NOT NULL, reason TEXT NOT NULL DEFAULT \'\', date TEXT NOT NULL, start INTEGER NOT NULL, end INTEGER NOT NULL, series TEXT NOT NULL)',
+        'CREATE TABLE blocks(id INTEGER PRIMARY KEY, venue_id INTEGER NOT NULL REFERENCES venues(id) ON DELETE CASCADE, court_id INTEGER REFERENCES courts(id) ON DELETE CASCADE, kind TEXT NOT NULL, reason TEXT NOT NULL DEFAULT \'\', date TEXT NOT NULL, start INTEGER NOT NULL, end INTEGER NOT NULL, series TEXT NOT NULL)',   // kind is always "closed" for now
         'CREATE TABLE bookings(id INTEGER PRIMARY KEY, team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE, court_id INTEGER NOT NULL REFERENCES courts(id), date TEXT NOT NULL, week TEXT NOT NULL, start INTEGER NOT NULL, end INTEGER NOT NULL, note TEXT NOT NULL DEFAULT \'\', booked_by INTEGER REFERENCES users(id) ON DELETE SET NULL, created INTEGER NOT NULL)',
         'CREATE INDEX b_date ON bookings(date)',
         'CREATE INDEX bl_date ON blocks(date)',
@@ -234,7 +234,7 @@ function check_booking($team, $courtId, $date, $start, $admin, $ignoreId = 0) {
 
     if (row('SELECT 1 FROM bookings WHERE court_id = ? AND date = ? AND start < ? AND end > ? AND id <> ?', [$courtId, $date, $end, $start, $ignoreId])) bad('Sorry, that court was just taken. Please pick another time.');
     $bl = row('SELECT * FROM blocks WHERE venue_id = ? AND (court_id IS NULL OR court_id = ?) AND date = ? AND start < ? AND end > ?', [$court['venue_id'], $courtId, $date, $end, $start]);
-    if ($bl) bad($bl['kind'] === 'game' ? 'There is a game at that time.' : 'The court is closed at that time' . ($bl['reason'] !== '' ? ": {$bl['reason']}." : '.'));
+    if ($bl) bad('The court is closed at that time' . ($bl['reason'] !== '' ? ": {$bl['reason']}." : '.'));
 
     if (!$admin) {
         if (is_past($date, $start)) bad('That time has already passed.');

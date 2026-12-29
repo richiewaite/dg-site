@@ -316,9 +316,8 @@ try {
     case 'blocks':
         out(['blocks' => blocks_on(date('Y-m-d'), '9999-12-31')]);
     case 'block_add':
-        $v = (int)($in['venue'] ?? 0); $c = (int)($in['court'] ?? 0); $kind = ($in['kind'] ?? '') === 'game' ? 'game' : 'closed';
+        $v = (int)($in['venue'] ?? 0); $c = (int)($in['court'] ?? 0);
         if (!row('SELECT 1 FROM venues WHERE id = ?', [$v])) bad('Pick a gym.');
-        if ($kind === 'game') $c = 0;   // games use both courts
         if ($c && !row('SELECT 1 FROM courts WHERE id = ? AND venue_id = ?', [$c, $v])) bad('That court is not in that gym.');
         $d = date_in($in['date'] ?? null); $until = empty($in['until']) ? $d : date_in($in['until'], 'The last date');
         $s = minutes_in($in['start'] ?? null); $e = minutes_in($in['end'] ?? null); $why = text_in($in['reason'] ?? '', 80);
@@ -326,7 +325,7 @@ try {
         if ($until < $d) bad('The last date must be after the first date.');
         if ($until > add_days($d, 366)) bad('Repeat for at most one year.');
         $step = ($in['repeat'] ?? '') === 'daily' ? 1 : 7;
-        $hit = locked(function () use ($me, $in, $v, $c, $kind, $d, $until, $s, $e, $why, $step) {
+        $hit = locked(function () use ($me, $in, $v, $c, $d, $until, $s, $e, $why, $step) {
             $dates = []; for ($x = $d; $x <= $until; $x = add_days($x, $step)) $dates[] = $x;
             $hit = [];
             foreach (bookings_on($d, $until) as $b) {
@@ -334,12 +333,12 @@ try {
                 if (in_array($b['date'], $dates, true) && $cv === $v && (!$c || $c === (int)$b['court_id']) && $b['start'] < $e && $b['end'] > $s) $hit[] = $b;
             }
             if ($hit && empty($in['confirm'])) bad('Practices are already booked then.', ['conflicts' => array_map('describe', $hit)]);
-            foreach ($hit as $b) { q('DELETE FROM bookings WHERE id = ?', [$b['id']]); note($me, 'Cancelled ' . describe($b) . ' for a ' . ($kind === 'game' ? 'game' : 'closed court')); }
+            foreach ($hit as $b) { q('DELETE FROM bookings WHERE id = ?', [$b['id']]); note($me, 'Cancelled ' . describe($b) . ' for a closed court'); }
             $series = bin2hex(random_bytes(6));
-            foreach ($dates as $x) q('INSERT INTO blocks(venue_id, court_id, kind, reason, date, start, end, series) VALUES(?,?,?,?,?,?,?,?)', [$v, $c ?: null, $kind, $why, $x, $s, $e, $series]);
+            foreach ($dates as $x) q('INSERT INTO blocks(venue_id, court_id, kind, reason, date, start, end, series) VALUES(?,?,?,?,?,?,?,?)', [$v, $c ?: null, 'closed', $why, $x, $s, $e, $series]);
             return $hit;
         });
-        foreach ($hit as $b) tell_coaches($b['team_id'], 'Your practice was cancelled', 'Cancelled: ' . describe($b) . "\r\nReason: " . ($why ?: ($kind === 'game' ? 'Game' : 'Court closed')) . "\r\n\r\nYou can book another time: " . site_url() . 'coach.html');
+        foreach ($hit as $b) tell_coaches($b['team_id'], 'Your practice was cancelled', 'Cancelled: ' . describe($b) . "\r\nReason: " . ($why ?: 'Court closed') . "\r\n\r\nYou can book another time: " . site_url() . 'coach.html');
         out(['cancelled' => count($hit)]);
     case 'block_delete':
         $b = row('SELECT * FROM blocks WHERE id = ?', [(int)($in['id'] ?? 0)]);

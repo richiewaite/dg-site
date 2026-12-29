@@ -83,7 +83,7 @@ addEventListener('hashchange', () => { if (location.hash.startsWith('#invite='))
 
 /* ---------- layout ---------- */
 const TABS = { schedule: ['Schedule', schedule], quick: ['Quick Book', quick], mine: ['My practices', mine] };
-const ADMIN = { seasons: ['Seasons', seasons], teams: ['Teams', teams], people: ['Coaches', people], hours: ['Free hours', hours], blocks: ['Games & closures', blocks], rules: ['Rules', rules], log: ['Activity', activity] };
+const ADMIN = { seasons: ['Seasons', seasons], teams: ['Teams', teams], people: ['Coaches', people], hours: ['Free hours', hours], blocks: ['Closures', blocks], rules: ['Rules', rules], log: ['Activity', activity] };
 async function draw() {
   const all = isAdmin() ? { ...TABS, mine: ['All practices', mine], ...ADMIN } : TABS, now = tab, box = h('div');
   app.replaceChildren(h('nav.tabs', { 'aria-label': 'Sections' }, Object.entries(all).map(([k, [t]]) => h('button', { 'aria-current': k === tab ? 'page' : null, onclick: () => { tab = k; say(''); draw(); } }, t))), box);
@@ -167,7 +167,7 @@ function grid(d, team, canBook) {
       col.append(ok ? h('button.slot', { style: at(s, s + len), 'aria-label': `Open, ${c.venue} ${c.name}, ${span(s, s + len)}`, onclick: () => reserve({ date, court: c, start: s }) }, 'Open')
         : h('div.slot.off', { style: at(s, s + len) }, s <= d.now ? '' : 'Open'));
     });
-    bl.forEach(b => col.append(h('div.block', { style: at(Math.max(b.start, top), Math.min(b.end, end)) }, h('b', {}, b.kind === 'game' ? 'Game' : 'Closed'), b.reason)));
+    bl.forEach(b => col.append(h('div.block', { style: at(Math.max(b.start, top), Math.min(b.end, end)) }, h('b', {}, 'Closed'), b.reason)));
     bk.forEach(b => { const own = isAdmin() || mine.has(+b.team_id), kids = [h('span', {}, span(b.start, b.end)), h('b', {}, b.team), divOf(b)];
       col.append(own ? h('button.bk.' + b.sport, { style: at(b.start, b.end), onclick: () => details(b) }, kids) : h('div.bk.' + b.sport, { style: at(b.start, b.end), title: b.note || null }, kids)); });
     return col;
@@ -343,28 +343,28 @@ async function hours() {
 async function blocks() {
   const { blocks: list } = await api('blocks');
   const venues = [...new Map(S.courts.map(c => [c.venue_id, c.venue]))];
-  const add = kind => {
-    const v = select(venues), c = select([]), d = input(S.today, { type: 'date' }), a = times(1080), b = times(1260), all = h('input', { type: 'checkbox' }), rp = select([['', 'Just once'], ['weekly', 'Every week'], ['daily', 'Every day']]), un = input('', { type: 'date' }), why = input('', { placeholder: kind === 'game' ? 'Boys Majors games' : 'School closed' });
+  const add = () => {
+    const v = select(venues), c = select([]), d = input(S.today, { type: 'date' }), a = times(1080), b = times(1260), all = h('input', { type: 'checkbox' }), rp = select([['', 'Just once'], ['weekly', 'Every week'], ['daily', 'Every day']]), un = input('', { type: 'date' }), why = input('', { placeholder: 'School closed' });
     const fill = () => c.replaceChildren(h('option', { value: 0 }, 'Both courts'), ...S.courts.filter(x => x.venue_id == v.value).map(x => h('option', { value: x.id }, x.name))); v.onchange = fill; fill();
     const save = async confirm => {
       if (rp.value && !un.value) throw new Error('Pick the last date it repeats.');
       try {
-        const r = await api('block_add', { kind, venue: +v.value, court: +c.value, date: d.value, start: all.checked ? 0 : +a.value, end: all.checked ? 1440 : +b.value, repeat: rp.value, until: rp.value ? un.value : '', reason: why.value, confirm });
+        const r = await api('block_add', { venue: +v.value, court: +c.value, date: d.value, start: all.checked ? 0 : +a.value, end: all.checked ? 1440 : +b.value, repeat: rp.value, until: rp.value ? un.value : '', reason: why.value, confirm });
         dlg.close(); await draw(); say('Added.' + (r.cancelled ? ' ' + r.cancelled + ' booked practice' + (r.cancelled > 1 ? 's were' : ' was') + ' cancelled and the coaches were emailed.' : ''), 'good');
       } catch (e) {
         if (!e.conflicts) throw e;
         open('Cancel these practices?', h('p', {}, 'They are already booked at that time. Going ahead cancels them and emails the coaches.'), h('ul', { style: 'padding:.6rem 0 1rem 1.2rem' }, e.conflicts.map(x => h('li', {}, x))), h('div.row', {}, go('Go ahead', () => save(true), '.main'), closeBtn('Go back')));
       }
     };
-    form(kind === 'game' ? 'Add games' : 'Close a court', kind === 'game' ? 'Save games' : 'Save closure', () => save(false), field('Gym', v), kind === 'game' ? h('p.muted', { style: 'margin-bottom:.8rem' }, 'Games use both courts.') : field('Court', c), field('Date', d), kind !== 'game' && h('label.check', {}, all, 'All day'),
+    form('Close a court', 'Save closure', () => save(false), field('Gym', v), field('Court', c), field('Date', d), h('label.check', {}, all, 'All day'),
       h('div.row', { style: 'margin-bottom:.8rem' }, field('From', a), field('To', b)), field('Repeat', rp), field('Last date (if it repeats)', un), field('What to show on the schedule', why));
   };
   const more = b => list.some(x => x.series === b.series && x.date > b.date);
   const del = b => open('Remove this?', h('p', { style: 'margin-bottom:1rem' }, niceDate(b.date) + ', ' + b.venue + '. The free hours open up again.'), h('div.row', {}, go('Remove', async () => { await api('block_delete', { id: b.id }); dlg.close(); await draw(); }, '.main'), more(b) && go('Remove this and all later ones', async () => { await api('block_delete', { id: b.id, series: true }); dlg.close(); await draw(); }), closeBtn('Go back')));
-  return [h('div.row.bar', {}, h('h2', { style: 'margin:0' }, 'Games and closures'), h('div.row', {}, h('button.btn.main', { onclick: () => add('game') }, 'Add games'), h('button.btn', { onclick: () => add('closed') }, 'Close a court'))),
-    h('p.sub', { style: 'margin-bottom:.8rem' }, 'Times when coaches cannot book. Add games for game times, such as Thursdays 6 to 9 PM; they take both courts. Close a court for anything else, such as a school holiday or repairs.'),
-    list.length ? h('div.box', {}, list.map(b => h('div.item', {}, h('div', {}, h('b', {}, (b.kind === 'game' ? 'Game' : 'Closed') + (b.reason ? ': ' + b.reason : '')), h('div.muted', {}, niceDate(b.date) + ', ' + (b.start == 0 && b.end == 1440 ? 'all day' : span(b.start, b.end)) + ', ' + b.venue + ', ' + (b.court || 'both courts'))), h('button.btn.small', { onclick: () => del(b) }, 'Remove'))))
-      : h('div.msg', {}, 'Nothing here yet. Add game times so coaches cannot book over them.')];
+  return [h('div.row.bar', {}, h('h2', { style: 'margin:0' }, 'Closures'), h('button.btn.main', { onclick: add }, 'Close a court')),
+    h('p.sub', { style: 'margin-bottom:.8rem' }, 'Times inside your free hours when coaches cannot book, such as a school holiday or repairs. Close one court or both, for a few hours or all day.'),
+    list.length ? h('div.box', {}, list.map(b => h('div.item', {}, h('div', {}, h('b', {}, 'Closed' + (b.reason ? ': ' + b.reason : '')), h('div.muted', {}, niceDate(b.date) + ', ' + (b.start == 0 && b.end == 1440 ? 'all day' : span(b.start, b.end)) + ', ' + b.venue + ', ' + (b.court || 'both courts'))), h('button.btn.small', { onclick: () => del(b) }, 'Remove'))))
+      : h('div.msg', {}, 'No closures coming up.')];
 }
 function rules() {
   const R = S.rules, num = (k, max) => input(R[k], { type: 'number', min: 1, max }), len = num('practice_minutes', 240), win = num('window_days', 120), pw = num('per_week', 7), op = times(R.open_time), pub = h('input', { type: 'checkbox', checked: !!R.public_page });
