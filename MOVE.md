@@ -1,0 +1,96 @@
+# Moving the site to another GoDaddy account
+
+Work from top to bottom. Leave the old site running until the tests at the end pass.
+
+## 1. Check the hosting
+
+- [ ] The new account needs GoDaddy **Web Hosting (cPanel)**, or any hosting that runs PHP. The drag-and-drop website builder will not work, because it can't run this site's PHP files. A Managed WordPress plan is not the right fit either.
+- [ ] Set PHP to **8.3** (hosting **Manage > Settings > PHP Version**).
+- [ ] In **cPanel Admin > Select PHP Version**, check that these extensions are ticked: `gd`, `exif`, `fileinfo`, `mbstring`, `zip`.
+- [ ] In the PHP options, set `upload_max_filesize` to at least `16M`, `post_max_size` to at least `20M`, and `memory_limit` to `384M` if the plan allows it. Phone photos are large.
+
+## 2. Save the data from the old site
+
+These files are made by the admin area and are **not in GitHub**. If they are not copied, those edits are lost.
+
+- [ ] Log in to the old admin area, open the **Export** tab and download the **backup zip**. It holds:
+  - `content.json` (events, board, sponsors, prices)
+  - `announcements.json`
+  - `flyers.json` and the `flyers/` folder
+  - `sport-notices.json` (messages on the sport pages)
+  - `sport-photos.json` and the `sport-photos/` folder
+  - `standings.json`
+  - `photos/` (photo albums)
+- [ ] The zip does **not** include photos sent in by parents that nobody has reviewed yet. Either review them all in the **Uploads** tab first, or copy `uploads/photos/` and `uploads/parent-uploads.json` with the old host's File Manager. These are private, so don't email them or put them in GitHub.
+- [ ] Some files may not exist. That only means nothing was ever changed in that part of the admin area.
+
+## 3. Put the site files on the new host
+
+The website folder on cPanel is `public_html`. Pick one way:
+
+**A. File Manager or FTP (simplest)**
+
+- [ ] On GitHub, choose **Code > Download ZIP**.
+- [ ] Upload it to `public_html` in File Manager and extract it.
+- [ ] Move everything out of the `dg-site-main` folder, so `newpage.html` sits directly in `public_html`. Turn on **Show Hidden Files** first so `uploads/.htaccess` moves too.
+- [ ] For later changes, upload the changed files again. Nothing updates by itself.
+
+**B. cPanel Git Version Control (easier for later updates, if the plan has it)**
+
+- [ ] Do this while `public_html` is still empty, because cPanel only clones into an empty folder.
+- [ ] Choose **Create**, turn on **Clone a Repository**, and enter `https://github.com/richiewaite/dg-site.git` with `public_html` as the path. The repository is public, so no GitHub login is needed.
+- [ ] For later changes, open the repository there and click **Update from Remote**. It does not update by itself after a change on GitHub.
+
+## 4. Put the data back
+
+- [ ] Upload the backup zip to `public_html`, extract it there, then **delete the zip** from the server.
+- [ ] If you copied parent photos by hand, put them back in `uploads/`.
+
+## 5. Set the home page
+
+The site has no `index.html`; its home page is `newpage.html`.
+
+- [ ] In `public_html`, create a file named `.htaccess` (or add to the one already there) with this line:
+
+  ```
+  DirectoryIndex newpage.html
+  ```
+
+## 6. Set a new admin password
+
+- [ ] Copy `dg-config.sample.php`, name the copy `dg-config.php`, and replace `change-me` with a **brand-new password**. Do not reuse the old one.
+- [ ] Put it one folder **above** `public_html`, so it can never be opened from the web.
+- [ ] Never add `dg-config.php` to GitHub.
+
+## 7. Folder permissions
+
+The site creates its own folders (`photos`, `flyers`, `sport-photos`, `uploads`) the first time an admin logs in, or when something is first saved.
+
+- [ ] Normally there is nothing to do. If saving gives a "folder permissions" error, set folders to `755` and files to `644` in File Manager. Don't use `777`.
+
+## 8. Domain and security certificate
+
+- [ ] **Decide which web address this site will use.** As of December 2026, `dwarfgiraffe.com` shows the league's official WordPress site, hosted at IONOS. Pointing that name here would replace it for visitors.
+- [ ] Test on the temporary address or a spare domain before changing any live domain.
+- [ ] Add the domain to the new hosting account. Then change its **A record** to the new host's IP address, where its DNS is managed.
+- [ ] Leave the **MX records** (email) alone, or email for the domain can stop.
+- [ ] Allow up to a day or two for the change to reach everyone.
+- [ ] Make sure the site has an **SSL certificate** and opens with `https://`. Check whether it is included in the plan. Don't log in to the admin area until it does, because the password would be sent unprotected.
+- [ ] If the address is not `dwarfgiraffe.com`, the search-engine links in the pages, `robots.txt` and `sitemap.xml` still name it and need updating.
+
+## 9. Test the new site
+
+- [ ] The home page opens at the plain web address with its pictures.
+- [ ] The basketball, baseball and volleyball pages open.
+- [ ] Events, sponsors, flyers and photo albums match the old site.
+- [ ] Admin login works with the new password, and a wrong password is refused.
+- [ ] Post an announcement. It shows in a private browser window. Delete it.
+- [ ] Upload a photo to a test album. It shows on the site. Delete it.
+- [ ] Send a photo from the parent page (`/upload/`). It shows in the admin **Uploads** tab. Delete it.
+- [ ] Open `/uploads/parent-uploads.json` in the browser **after** that. It must show an error, not a list. If it shows a list, take the site offline until that is fixed.
+- [ ] Download a backup from the **Export** tab.
+
+## 10. Finish
+
+- [ ] Take one last backup of the old site, in case anything was edited during the move.
+- [ ] Turn off the old site and its Plesk Git connection. Delete the old copy only after the new one has worked for a week or two.

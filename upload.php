@@ -2,6 +2,7 @@
 header('Content-Type: application/json');
 
 require __DIR__ . '/admin-auth.php';
+require __DIR__ . '/storage.php';
 define('MAX_SIZE', 10 * 1024 * 1024);
 define('ALLOWED_MIME', ['image/jpeg','image/png','image/gif','image/webp']);
 define('ALLOWED_EXT', ['jpg','jpeg','png','gif','webp']);
@@ -89,7 +90,7 @@ if (!$dirName) {
 }
 
 $albumPath = __DIR__ . '/photos/' . $dirName . '/';
-if (!is_dir($albumPath) && !mkdir($albumPath, 0755, true)) {
+if (!dg_ensure_dir($albumPath)) {
     echo json_encode(['error' => 'Could not create album directory']);
     exit;
 }
