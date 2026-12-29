@@ -28,10 +28,11 @@ function go(label, fn, cls = '') {
 }
 function open(title, ...body) { dlg.replaceChildren(h('div', {}, h('h2', {}, title), body)); if (!dlg.open) dlg.showModal(); }
 const closeBtn = (t = 'Close') => h('button.btn', { type: 'button', onclick: () => dlg.close() }, t);
-// Add and edit forms open as a page of their own, with Save at the top and the bottom.
+// Every form opens as a page of its own through here: Save at the top, and again in a bar that stays at the bottom of the screen.
 function form(title, label, save, ...fields) {
   const bar = () => h('div.row', {}, go(label, save, '.main'), h('button.btn', { type: 'button', onclick: () => { say(''); draw(); } }, 'Cancel'));
-  say(''); app.replaceChildren(h('div.box.sheet', {}, h('div.row.bar', {}, h('h1', { style: 'margin:0' }, title), bar()), fields, bar()));
+  const foot = bar(); foot.classList.add('foot');
+  say(''); app.replaceChildren(h('div.box.sheet', {}, h('div.row.bar', {}, h('h1', { style: 'margin:0' }, title), bar()), fields, foot));
   scrollTo(0, 0); app.querySelector('.sheet input,.sheet select')?.focus();
 }
 // "Boys Minors" beside a team name, unless the name already says it.
@@ -64,6 +65,7 @@ function signIn() {
     S?.setup ? h('p.narrow', { style: 'text-align:center' }, h('button.plain', { onclick: setup }, 'League admin: first-time setup')) : '');
 }
 function forgot(typed) {
+  if (!S?.mail) { say(''); return app.replaceChildren(h('div.box.narrow', {}, h('h1', {}, 'Forgot password?'), h('p', { style: 'margin-bottom:1rem' }, 'Ask the league to send you a new link. An admin can make one in the Coaches tab with Get password link.'), h('div.row', {}, h('button.btn', { type: 'button', onclick: signIn }, 'Back to sign-in')))); }
   const em = input(typed, { type: 'email', autocomplete: 'username' }), back = h('button.btn', { type: 'button', onclick: () => { say(''); signIn(); } }, 'Back to sign-in');
   const b = go('Email me a link', async () => {
     await api('forgot', { email: em.value });
@@ -131,6 +133,7 @@ addEventListener('hashchange', () => { if (location.hash.startsWith('#invite='))
 const TABS = { schedule: ['Schedule', schedule], quick: ['Quick Book', quick], mine: ['My practices', mine] };
 const ADMIN = { seasons: ['Seasons', seasons], teams: ['Teams', teams], people: ['Coaches', people], hours: ['Free hours', hours], blocks: ['Closures', blocks], rules: ['Rules', rules], log: ['Activity', activity] };
 async function draw() {
+  if (!isAdmin() && !S.teams.length) { moving = null; return app.replaceChildren(h('div.narrow', {}, noTeam())); }   // no booking screens at all
   const all = isAdmin() ? { ...TABS, mine: ['All practices', mine], ...ADMIN } : TABS, now = tab, box = h('div');
   app.replaceChildren(h('nav.tabs', { 'aria-label': 'Sections' }, Object.entries(all).map(([k, [t]]) => h('button', { 'aria-current': k === tab ? 'page' : null, onclick: () => { tab = k; say(''); draw(); } }, t))), box);
   app.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -142,7 +145,10 @@ async function draw() {
   catch (e) { if (e.signin) return start(); box.replaceChildren(h('div.msg.err', {}, e.message)); }
 }
 const teamLabel = t => t.name + (t.division && !t.name.toLowerCase().includes(t.division.toLowerCase()) ? ' (' + t.division + ')' : '');
-const noTeam = () => h('div.msg', {}, isAdmin() ? 'Add a season and a team first, using the tabs above.' : 'You have no team this season yet. Ask the league to add you to one.');
+const noTeam = () => isAdmin() ? h('div.msg', {}, 'There is no team in a current season. Add a season and a team first, using the tabs above.')
+  : h('div.box', { style: 'text-align:center;padding:1.6rem 1.2rem' }, h('h1', { style: 'margin-top:0' }, 'You’re not coaching a team right now'),
+    h('p', { style: 'margin-bottom:.8rem' }, S.ended ? 'The ' + S.ended.replace(/ season$/i, '') + ' season has ended. Thank you for coaching!' : 'You haven’t been added to a team yet.'),
+    h('p.muted', {}, 'Once the league adds you to a team, you can book practices here. If you should be on one now, please contact the league.'));
 
 /* ---------- schedule ---------- */
 const viewPick = () => h('div.row', { role: 'group', 'aria-label': 'View' }, [['grid', 'All courts'], ['simple', 'Open times']].map(([k, t]) => h('button.btn' + (view === k ? '.main' : ''), { 'aria-pressed': String(view === k), onclick: () => { view = k; localStorage.setItem('dgp-view', k); draw(); } }, t)));
@@ -242,7 +248,7 @@ async function moveTo(b, d, court, start) {
   const r = await api('book', { move: b.id, court: +court.id, date: d, start, note: b.note });
   dlg.close(); moving = null; say('Moved: ' + r.text, 'good'); if (tab === 'quick') tab = 'mine'; await draw();
 }
-function reserve({ date: d, court, start, swap }) {
+function reserve({ date: d, court, start, swap, team }) {
   if (moving) {
     const m = moving;
     if (!isAdmin() && S.rules.per_week === 1 && mondayOf(m.date) === mondayOf(d)) return askMove([m], d, court, start);
@@ -252,19 +258,17 @@ function reserve({ date: d, court, start, swap }) {
   const list = isAdmin() ? S.teams.filter(t => t.season_id == seasonId) : S.teams.filter(t => t.id == teamId);
   const usable = court ? list.filter(t => court.sports.split(',').includes(t.sport)) : list;
   if (!usable.length) return open('No team to book', h('p', { style: 'margin-bottom:1rem' }, 'There is no team in this season that can use this court.'), closeBtn());
-  const t = select([...(usable.length > 1 ? [['', 'Choose a team']] : []), ...usable.map(x => [x.id, teamLabel(x)])], usable.length > 1 ? '' : usable[0].id), note = input('', { maxlength: 200, placeholder: 'Optional. Other coaches can see it.' });
+  const t = select([...(usable.length > 1 ? [['', 'Choose a team']] : []), ...usable.map(x => [x.id, teamLabel(x)])], team || (usable.length > 1 ? '' : usable[0].id)), note = input('', { maxlength: 200, placeholder: 'Optional. Other coaches can see it.' });
   const c = court ? null : select([]), fit = () => { const sp = usable.find(x => x.id == t.value)?.sport; c.replaceChildren(...S.courts.filter(x => !sp || x.sports.split(',').includes(sp)).map(x => h('option', { value: x.id }, x.venue + ', ' + x.name))); }; if (c) { t.onchange = fit; fit(); }
   const dt = court ? null : input(d, { type: 'date' }), st = court ? null : times(1080);
-  open(court ? `${court.venue}, ${court.name}` : 'Add a practice',
-    court && h('p', { style: 'margin-bottom:1rem' }, h('b', {}, niceDate(d, true)), h('br'), span(start, start + S.rules.practice_minutes)),
+  form(court ? 'Book ' + court.venue + ', ' + court.name : 'Add a practice', isAdmin() ? 'Save practice' : 'Reserve', async () => {
+    if (!t.value) throw new Error('Choose a team.');
+    const r = await api('book', { team: +t.value, court: +(court ? court.id : c.value), date: court ? d : dt.value, start: court ? start : +st.value, note: note.value });
+    if (tab === 'quick') tab = 'mine'; await draw(); say('Booked: ' + r.text, 'good');
+  }, court && h('p', { style: 'margin-bottom:1rem' }, h('b', {}, niceDate(d, true)), h('br'), span(start, start + S.rules.practice_minutes)),
     !court && [field('Team', t), field('Court', c), field('Date', dt), field('Start time', st), h('p.muted', { style: 'margin-bottom:.8rem' }, 'As an admin you can book outside the free hours and go past the weekly limit. You cannot double-book a court.')],
     court && field('Team', t), field('Note', note),
-    h('p.muted', { style: 'margin-bottom:.9rem' }, 'Practice is ' + S.rules.practice_minutes + ' minutes. The team’s coaches get an email.'),
-    h('div.row', {}, go('Reserve', async () => {
-      if (!t.value) throw new Error('Choose a team.');
-      const r = await api('book', { team: +t.value, court: +(court ? court.id : c.value), date: court ? d : dt.value, start: court ? start : +st.value, note: note.value });
-      dlg.close(); say('Booked: ' + r.text, 'good'); if (tab === 'quick') tab = 'mine'; await draw();
-    }, '.main'), closeBtn('Cancel')));
+    h('p.muted', { style: 'margin-bottom:.9rem' }, 'Practice is ' + S.rules.practice_minutes + ' minutes.' + (S.mail ? ' The team’s coaches get an email.' : '')));
 }
 function details(b) {
   open(b.team, h('p', { style: 'margin-bottom:1rem' }, tag(b.sport), ' ', divOf(b), h('br'), niceDate(b.date, true), h('br'), span(b.start, b.end) + ', ' + b.venue + ', ' + b.court, b.note && [h('br'), 'Note: ' + b.note]),
@@ -281,14 +285,14 @@ async function mine() {
       : h('div.msg', {}, 'Nothing booked yet.')];
 }
 function quick() {
-  if (!S.teams.length) return noTeam();
-  const t = select(S.teams.map(x => [x.id, teamLabel(x)]), teamId), v = select([['0', 'Any gym']]), d = input(date < S.today ? S.today : date, { type: 'date', min: S.today }), tm = times(1080), res = h('div');
+  const teams = S.teams.filter(x => x.season_end >= S.today);   // an admin also has the teams of seasons that are over
+  if (!teams.length) return noTeam();
+  const t = select(teams.map(x => [x.id, teamLabel(x)]), teamId), v = select([['0', 'Any gym']]), d = input(date < S.today ? S.today : date, { type: 'date', min: S.today }), tm = times(1080), res = h('div');
   const gyms = () => { const s = S.teams.find(x => x.id == t.value).sport, seen = new Map(S.courts.filter(c => c.sports.split(',').includes(s)).map(c => [c.venue_id, c.venue])); v.replaceChildren(...[...(seen.size > 1 ? [['0', 'Any gym']] : []), ...seen].map(([a, b]) => h('option', { value: a }, b))); res.replaceChildren(); };
   t.onchange = gyms; gyms();
   const line = o => h('div.item', {}, h('div', {}, h('b', {}, niceDate(o.date) + ', ' + span(o.start, o.end)), h('div.muted', {}, o.place)), h('button.btn.main.small', { onclick: () => {
     const x = S.teams.find(y => y.id == t.value); moving = null; if (isAdmin()) seasonId = x.season_id; teamId = isAdmin() ? '' : x.id;
-    reserve({ date: o.date, court: S.courts.find(c => c.id == o.court), start: o.start, swap: o.swap });
-    const pickT = dlg.querySelector('select'); if (pickT) pickT.value = x.id; } }, 'Book'));
+    reserve({ date: o.date, court: S.courts.find(c => c.id == o.court), start: o.start, swap: o.swap, team: x.id }); } }, 'Book'));
   return [!isAdmin() && h('div.narrow', {}, ruleLine()), h('div.box.narrow', {}, h('h2', { style: 'margin-top:0' }, 'Quick Book'), field('Team', t), field('Which gym?', v), field('When?', d), field('Around what time?', tm),
     h('div.row', {}, go('Find open courts', async () => {
       res.replaceChildren(); const r = await api('find', { team: +t.value, venue: +v.value, date: d.value, near: +tm.value });
@@ -336,10 +340,107 @@ function teams() {
     }, field('Team name', n), field('Sport', sp), field('Division', dv), otherRow, h('h3', {}, 'Coaches'), boxes.length ? boxes.map(([u, b]) => h('label.check', {}, b, u.name)) : h('p.muted', { style: 'margin-bottom:1rem' }, 'No coaches yet. You can save the team now and add its coach later.'));
   };
   const list = A.teams.filter(t => t.season_id == seasonId);
-  return [h('div.row.end.bar', {}, seasonPick(), h('button.btn.main', { onclick: () => edit() }, 'New team')),
+  return [h('div.row.end.bar', {}, seasonPick(), h('div.row', {}, h('button.btn.main', { onclick: () => edit() }, 'New team'), h('button.btn', { onclick: importer }, 'Import teams and coaches'))),
     list.length ? h('div.box', {}, list.map(t => h('div.item', {}, h('div', {}, h('b', {}, t.name), ' ', tag(t.sport), h('div.muted', {}, [t.division, t.coaches.map(id => A.users.find(u => u.id == id)?.name).join(', ') || 'No coach yet'].filter(Boolean).join(' · '))),
       h('div.row', {}, h('button.btn.small', { onclick: () => edit(t) }, 'Edit'), h('button.btn.small.danger', { onclick: () => confirmBox('Delete ' + t.name + '?', 'This also deletes its practices. It cannot be undone.', 'Delete team', async () => { await api('team_delete', { id: t.id }); await saved('Team deleted.'); }) }, 'Delete')))))
       : h('div.msg', {}, 'No teams in this season yet.')];
+}
+/* ---------- import from a spreadsheet ---------- */
+const COLS = {   // column names we understand, best match first
+  name: ['name', 'coachname', 'fullname', 'coach', 'headcoach', 'membername', 'member'], first: ['firstname', 'first', 'coachfirstname', 'fname'], last: ['lastname', 'last', 'coachlastname', 'lname', 'surname'],
+  email: ['email', 'emailaddress', 'coachemail', 'coachemailaddress', 'emails', 'primaryemail'], phone: ['phone', 'phonenumber', 'cell', 'cellphone', 'mobile', 'mobilephone', 'mobilenumber', 'coachphone', 'primaryphone', 'homephone'],
+  sport: ['sport', 'sportname', 'program'], team: ['team', 'teamname', 'teams'], division: ['division', 'divisionname', 'agegroup', 'agedivision'],
+};
+const SAMPLE = [['Name', 'Email', 'Phone', 'Sport', 'Team', 'Division'], ['Pat Example', 'pat@example.com', '718-555-0101', 'Basketball', 'Sample Hawks', 'Boys Bantam'], ['Sam Example', 'sam@example.com', '718-555-0102', 'Volleyball', 'Sample Spikes', 'Minors'], ['Sam Example', 'sam@example.com', '718-555-0102', 'Volleyball', 'Sample Aces', 'Majors']];
+// Reads CSV, or cells pasted from Excel, Google Sheets or a web page.
+function readCells(text) {
+  text = text.replace(/^\uFEFF/, ''); const top = text.split(/\r?\n/).find(l => l.trim()) || '', sep = ['\t', ';', ','].reduce((a, b) => top.split(b).length > top.split(a).length ? b : a, ',');
+  const rows = [[]]; let cell = '', quoted = false;
+  const end = () => { rows[rows.length - 1].push(cell.trim()); cell = ''; };
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) { if (c !== '"') cell += c; else if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false; }
+    else if (c === '"' && !cell.trim()) { quoted = true; cell = ''; } else if (c === sep) end(); else if (c === '\n') { end(); rows.push([]); } else if (c !== '\r') cell += c;
+  }
+  end(); return rows.filter(r => r.some(Boolean));
+}
+function readCoaches(text) {
+  const cells = readCells(text); if (!cells.length) throw new Error('Choose a file or paste your list first.');
+  const head = cells[0].map(x => x.toLowerCase().replace(/[^a-z]/g, '')), at = {};
+  for (const [k, names] of Object.entries(COLS)) { const n = names.find(x => head.includes(x)); if (n) at[k] = head.indexOf(n); }
+  if (at.email === undefined) throw new Error('There is no Email column. The first row must hold the column names, such as Name, Email and Team. It has: ' + cells[0].filter(Boolean).join(', ').slice(0, 200) + '.');
+  if (at.name === undefined && at.first === undefined && at.last === undefined) throw new Error('There is no Name column. Add one, or use First name and Last name.');
+  if (cells.length < 2) throw new Error('There are column names but no coaches under them.');
+  return cells.slice(1).map((r, i) => {
+    const get = k => at[k] === undefined ? '' : r[at[k]] || '', s = get('sport').toLowerCase(), sport = s.includes('volley') ? 'volleyball' : s.includes('basket') ? 'basketball' : get('sport');
+    const name = (at.first !== undefined || at.last !== undefined) && (get('first') || get('last')) ? (get('first') + ' ' + get('last')).trim() : get('name').replace(/^([^,]+),\s*(?!(?:jr|sr|i+|iv)\b)([^,]+)$/i, '$2 $1');
+    const division = Object.values(DIVISIONS).flat().find(d => d.toLowerCase() === get('division').toLowerCase()) || get('division');
+    return { row: i + 2, name, email: get('email').replace(/^mailto:/i, ''), phone: get('phone'), sport, team: get('team'), division, odd: !!get('team') && !!division && !!DIVISIONS[sport] && !DIVISIONS[sport].includes(division) };
+  });
+}
+function download(name, rows) {
+  // A cell that starts like a formula gets a ' in front, so a spreadsheet shows it and does not run it.
+  const csv = rows.map(r => r.map(c => { c = String(c ?? ''); if (/^[=+\-@\t]/.test(c)) c = "'" + c; return /[",\r\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(',')).join('\r\n');
+  const a = h('a', { href: URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv' })), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many || one + 's');
+const back = () => h('button.btn', { type: 'button', onclick: () => { say(''); draw(); } }, 'Cancel');
+function importer() {
+  if (!A.seasons.length) return say('Make a season first. The teams you import go into it.', 'err');
+  const file = h('input', { type: 'file', accept: '.csv,.txt,.tsv,text/csv,text/plain' }), text = h('textarea', { rows: 6, spellcheck: 'false', placeholder: 'Name, Email, Phone, Sport, Team, Division' }), season = select(A.seasons.map(s => [s.id, s.name]), seasonId);
+  file.onchange = async () => {
+    const f = file.files[0]; if (!f) return; say('');
+    const buf = await f.arrayBuffer(), b = new Uint8Array(buf);
+    if (/\.(xlsx?|numbers|ods|pdf)$/i.test(f.name) || (b[0] === 80 && b[1] === 75)) { file.value = ''; return say('That is a spreadsheet file. Open it, choose Save As or Download, pick CSV, then choose the CSV file here. You can also copy the cells and paste them below.', 'err'); }
+    let t; try { t = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { t = new TextDecoder('windows-1252').decode(buf); }   // older Excel files
+    text.value = t;
+  };
+  say(''); app.replaceChildren(h('div.box.sheet', {}, h('h1', {}, 'Import coaches'), h('p', { style: 'margin-bottom:.8rem' }, 'Choose a CSV file, or copy the cells from a spreadsheet and paste them. The first row must be the column names. You see everything before it is saved, and nothing is sent to the coaches yet.'),
+    h('p.muted', { style: 'margin-bottom:.8rem' }, 'Email and Name are needed. Phone, Sport, Team and Division are optional, but a new team needs its sport and division. For a coach with two teams, use two rows. ', h('button.plain', { type: 'button', onclick: () => download('coaches-sample.csv', SAMPLE) }, 'Download a sample file')),
+    field('Season for the teams', season), field('CSV file', file), field('Or paste your list here', text),
+    h('div.row.foot', {}, go('Check the list', async () => { const rows = readCoaches(text.value), r = await api('import', { season: +season.value, rows, check: true }); preview(rows, r, +season.value); }, '.main'), back())));
+  scrollTo(0, 0);
+}
+function preview(rows, r, season) {
+  const items = r.rows.map((x, i) => ({ ...x, src: rows[i] })), bad = items.filter(x => x.bad), good = items.filter(x => !x.bad), s = r.sum;
+  const line = x => h('div.item', {}, h('div', {}, h('b', {}, x.name || x.email || 'No name'), h('div.muted', {}, [x.email, x.team, x.division].filter(Boolean).join(' · ')),
+    x.bad ? h('div', { style: 'color:var(--bad)' }, 'Row ' + x.src.row + ': ' + x.bad) : h('div.muted', {}, [x.coach_new ? 'New coach' : 'Already on the list', x.team && (x.team_new ? 'new team' : x.linked ? 'joins a team that is already here' : 'already on this team'), x.say, x.src.odd && x.team_new && 'check the division: it is not one of the usual names'].filter(Boolean).join(', '))));
+  const nothing = !s.coaches && !s.teams && !s.joined;
+  app.replaceChildren(h('div.box.sheet', {}, h('h1', {}, 'Check before saving'), h('p', { style: 'margin-bottom:.8rem' }, h('b', {}, plural(s.coaches, 'new coach', 'new coaches') + ' and ' + plural(s.teams, 'new team') + '. '), nothing ? 'There is nothing new to save.' : 'Nothing is saved yet.', bad.length ? ' ' + plural(bad.length, 'row has a problem', 'rows have a problem') + ' and will be left out. You can fix them in your file and import it again; coaches already here are not added twice.' : ''),
+    h('div.row', { style: 'margin-bottom:.8rem' }, !nothing && go('Save them', async () => {
+      const d = await api('import', { season, rows: good.map(x => x.src) }); seasonId = season; await saved('Imported ' + plural(d.sum.coaches, 'new coach', 'new coaches') + ' and ' + plural(d.sum.teams, 'new team') + '.');
+      if (A.users.some(waiting)) inviteAll('Imported ' + plural(d.sum.coaches, 'new coach', 'new coaches') + ' and ' + plural(d.sum.teams, 'new team') + '.');
+    }, '.main'), h('button.btn', { type: 'button', onclick: importer }, 'Choose another file'), back()),
+    bad.length ? [h('h3', {}, 'Left out'), bad.map(line)] : null, good.length ? [h('h3', {}, 'Will be saved'), good.map(line)] : null));
+  scrollTo(0, 0);
+}
+const waiting = u => u.active && !+u.joined, invited = u => u.invite_expires > Date.now() / 1000;
+// Links for everyone without a login yet: by email, or as a file to send any other way.
+function inviteAll(told) {
+  const all = A.users.filter(waiting), again = h('input', { type: 'checkbox' }), links = new Map(), note = h('div', { role: 'status' }), who = h('p', { style: 'margin-bottom:.8rem' });
+  const old = all.filter(invited).length, list = () => all.filter(u => again.checked || !invited(u)), count = () => { who.textContent = plural(list().length, 'coach is', 'coaches are') + ' ready to invite. Each gets a personal link to choose a password.'; };
+  // Links already made on this page are used again, so downloading the file never breaks a link that was just emailed.
+  const make = async (send, want) => {
+    let fail = 0; const todo = send ? want : want.filter(u => !links.has(+u.id));
+    for (let i = 0; i < todo.length; i += 10) {
+      note.replaceChildren(h('div.msg', {}, (send ? 'Emailing ' : 'Making links ') + Math.min(i + 10, todo.length) + ' of ' + todo.length + '. Please keep this page open.'));
+      const r = await api('invite_many', { ids: todo.slice(i, i + 10).map(u => +u.id), send }); r.done.forEach(d => { links.set(d.id, d.link); if (send && !d.sent) fail++; });
+    }
+    again.disabled = true; return fail;
+  };
+  const some = () => { const l = list(); if (!l.length) throw new Error('Everyone here already has a link. Tick the box to make new ones.'); return l; };
+  say(told || '', 'good'); count(); again.onchange = count;
+  app.replaceChildren(h('div.box.sheet', {}, h('h1', {}, 'Invite coaches'), who, old ? h('label.check', {}, again, 'Include ' + plural(old, 'coach', 'coaches') + ' invited before. Their old link stops working.') : null, note,
+    h('div.row', { style: 'margin:.8rem 0' }, go('Download the links', async () => {
+      const l = some(); await make(false, l);
+      download('coach-links.csv', [['Name', 'Email', 'Phone', 'Link', 'Message'], ...l.filter(u => links.has(+u.id)).map(u => [u.name, u.email, u.phone, links.get(+u.id), `Hi ${u.name}, here is your Dwarf Giraffe practice schedule login. Choose a password here: ${links.get(+u.id)} (works once, expires in 14 days)`])]);
+      note.replaceChildren(h('div.msg.good', {}, 'The file has one row for each coach, with a message ready to send. Keep it private, because each link opens that coach’s login.'));
+    }, '.main'), S.mail && go('Email everyone', async () => {
+      const l = some(), fail = await make(true, l), ok = l.length - fail;
+      note.replaceChildren(h('div.msg' + (fail ? '.err' : '.good'), {}, fail ? plural(fail, 'email') + ' could not be sent' + (ok ? ', ' + ok + ' went out' : '') + '. Choose Download the links and send them yourself.' : plural(ok, 'email') + ' sent. If some do not arrive, choose Download the links. The file has the same links.'));
+    }), h('button.btn', { type: 'button', onclick: async () => { say(''); await loadAdmin(); tab = 'people'; draw(); } }, 'Done')),
+    h('p.muted', {}, 'Each link works once and lasts 14 days. Send each coach only their own.')));
+  if (!told) say(''); scrollTo(0, 0);
 }
 function people() {
   const edit = u => {
@@ -355,14 +456,14 @@ function people() {
     await make(false);
     say(''); app.replaceChildren(h('div.box.sheet', {}, h('h1', {}, (u.joined ? 'New password link for ' : 'Invite link for ') + u.name),
       h('p', { style: 'margin-bottom:.7rem' }, (added ? u.name + ' is saved. ' : '') + 'Send this link by text or email so they can choose a password.'), told, link,
-      h('div.row', { style: 'margin:.7rem 0' }, copy, go('Email it', async () => {
+      h('div.row', { style: 'margin:.7rem 0' }, copy, S.mail && go('Email it', async () => {
         const sent = await make(true);
         told.replaceChildren(h('div.msg' + (sent ? '.good' : '.err'), {}, sent ? 'Email sent to ' + u.email + '. If it does not arrive, copy the link and send it yourself.' : 'The server could not send the email. Copy the link and send it yourself.'));
       }), h('button.btn', { type: 'button', onclick: async () => { await loadAdmin(); draw(); } }, 'Done')),
       h('p.muted', {}, 'The link works once and lasts 14 days. Only the newest link works. To try it yourself, open it in a private window, or it will sign you out here.')));
     scrollTo(0, 0);
   };
-  return [h('div.row.bar', {}, h('h2', { style: 'margin:0' }, 'Coaches and admins'), h('button.btn.main', { onclick: () => edit() }, 'Add a coach')),
+  return [h('div.row.bar', {}, h('h2', { style: 'margin:0' }, 'Coaches and admins'), h('div.row', {}, h('button.btn.main', { onclick: () => edit() }, 'Add a coach'), h('button.btn', { onclick: importer }, 'Import coaches'), A.users.some(waiting) && h('button.btn', { onclick: () => inviteAll() }, 'Invite everyone'))),
     h('div.box', {}, A.users.map(u => h('div.item', {}, h('div', {}, h('b', {}, u.name), u.role === 'admin' && ' (admin)', h('div.muted', {}, u.email + (u.phone ? ' · ' + u.phone : '')), h('div.muted', {}, !u.active ? 'Login turned off' : u.joined ? 'Has a login' : u.invite_expires > Date.now() / 1000 ? 'Invited, not joined yet' : 'Not invited yet')),
       h('div.row', {}, u.active ? go(u.joined ? 'Get password link' : 'Get invite link', () => inviteBox(u), '.small') : null, h('button.btn.small', { onclick: () => edit(u) }, 'Edit')))))];
 }
@@ -424,10 +525,10 @@ async function blocks() {
       if (rp.value && !un.value) throw new Error('Pick the last date it repeats.');
       try {
         const r = await api('block_add', { venue: +v.value, court: +c.value, date: d.value, start: all.checked ? 0 : +a.value, end: all.checked ? 1440 : +b.value, repeat: rp.value, until: rp.value ? un.value : '', reason: why.value, confirm });
-        dlg.close(); await draw(); say('Added.' + (r.cancelled ? ' ' + r.cancelled + ' booked practice' + (r.cancelled > 1 ? 's were' : ' was') + ' cancelled and the coaches were emailed.' : ''), 'good');
+        dlg.close(); await draw(); say('Added.' + (r.cancelled ? ' ' + r.cancelled + ' booked practice' + (r.cancelled > 1 ? 's were' : ' was') + ' cancelled' + (S.mail ? ' and the coaches were emailed.' : '. Please tell the coaches.') : ''), 'good');
       } catch (e) {
         if (!e.conflicts) throw e;
-        open('Cancel these practices?', h('p', {}, 'They are already booked at that time. Going ahead cancels them and emails the coaches.'), h('ul', { style: 'padding:.6rem 0 1rem 1.2rem' }, e.conflicts.map(x => h('li', {}, x))), h('div.row', {}, go('Go ahead', () => save(true), '.main'), closeBtn('Go back')));
+        open('Cancel these practices?', h('p', {}, 'They are already booked at that time. Going ahead cancels them' + (S.mail ? ' and emails the coaches.' : '. Remember to tell the coaches.')), h('ul', { style: 'padding:.6rem 0 1rem 1.2rem' }, e.conflicts.map(x => h('li', {}, x))), h('div.row', {}, go('Go ahead', () => save(true), '.main'), closeBtn('Go back')));
       }
     };
     form('Close a court', 'Save closure', () => save(false), field('Gym', v), field('Court', c), field('Date', d), h('label.check', {}, all, 'All day'),
@@ -443,7 +544,7 @@ async function blocks() {
 function rules() {
   const R = S.rules, num = (k, max) => input(R[k], { type: 'number', min: 1, max }), len = num('practice_minutes', 240), win = num('window_days', 120), pw = num('per_week', 7), op = times(R.open_time), pub = h('input', { type: 'checkbox', checked: !!R.public_page });
   return [h('h2', { style: 'margin-top:0' }, 'Booking rules'), h('div.box.narrow', { style: 'margin-left:0' }, field('Practice length, in minutes', len), field('How many days ahead coaches can book', win), field('Time of day a new day opens for booking', op), field('Practices per team per week, Monday to Sunday', pw), h('label.check', {}, pub, 'Show the public schedule page to everyone'),
-    h('div.row', {}, go('Save rules', async () => { await api('rules_save', { practice_minutes: +len.value, window_days: +win.value, per_week: +pw.value, open_time: +op.value, public_page: pub.checked ? 1 : 0 }); await saved('Rules saved.'); }, '.main'))),
+    h('div.row.foot', {}, go('Save rules', async () => { await api('rules_save', { practice_minutes: +len.value, window_days: +win.value, per_week: +pw.value, open_time: +op.value, public_page: pub.checked ? 1 : 0 }); await saved('Rules saved.'); }, '.main'))),
     h('h2', {}, 'Gyms'), A.venues.map(v => { const n = input(v.name), on = Object.entries(S.sports).map(([k, t]) => [k, t, h('input', { type: 'checkbox', checked: v.sports.split(',').includes(k) })]);
       return h('div.box.narrow', { style: 'margin-left:0' }, field('Name', n), on.map(([, t, b]) => h('label.check', {}, b, t + ' can practice here')), h('div.row', {}, go('Save gym', async () => { await api('venue_save', { id: v.id, name: n.value, sports: on.filter(x => x[2].checked).map(x => x[0]) }); await saved('Gym saved.'); }))); })];
 }

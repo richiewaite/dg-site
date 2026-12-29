@@ -25,8 +25,8 @@ button.plain{background:none;border:0;text-decoration:underline}
 :focus-visible{outline:3px solid #2563eb;outline-offset:2px}
 label{display:block;font-size:.82rem;font-weight:600;margin-bottom:.75rem}
 ::placeholder{font-weight:400}
-label>input,label>select{display:block;width:100%;margin-top:.2rem}
-input:not([type=checkbox]):not([type=radio]),select{background:var(--bg);border:1px solid var(--border);border-radius:.5rem;padding:.5rem .6rem;min-height:42px;font-size:1rem;max-width:100%}
+label>input,label>select,label>textarea{display:block;width:100%;margin-top:.2rem}
+input:not([type=checkbox]):not([type=radio]),select,textarea{font-family:inherit;background:var(--bg);border:1px solid var(--border);border-radius:.5rem;padding:.5rem .6rem;min-height:42px;font-size:1rem;max-width:100%}
 label.check{display:flex;gap:.5rem;align-items:center;font-weight:500;font-size:.92rem}
 label.check input{width:18px;height:18px}
 .row{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}
@@ -79,6 +79,8 @@ dialog>div>.row:last-child{margin-inline:-1.2rem;padding-inline:1.2rem}
 .hrs{display:grid;gap:.4rem;margin:.4rem 0}
 .hrs .row select{flex:0 1 auto;width:auto}
 @media print{header.top a,.bar .btn,.noprint,nav.tabs{display:none!important}.card,.day *{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+/* form pages: the bottom bar with Save stays on screen */
+.box>.foot{background:var(--card);margin:0 -1px -.2rem}
 .sheet{max-width:620px;margin-inline:auto}[hidden]{display:none!important}
 /* phone-first booking */
 .strip{display:flex;gap:.4rem;overflow-x:auto;padding:2px 2px .5rem}

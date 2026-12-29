@@ -204,11 +204,30 @@ function site_url() {
     $http = preg_match('/^(localhost|127\.0\.0\.1)(:|$)/', $host) ? 'http' : 'https';
     return "$http://$host" . rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'])), '/') . '/';
 }
-// Returns true only if the server accepted the message for sending.
+// Email is OFF until dg-config.php holds both 'resend_key' and 'mail_from' (see dg-config.sample.php). Nothing else has to change.
+function mail_config() {
+    static $c = null;
+    if ($c !== null) return $c;
+    $c = [];
+    foreach ([dirname(__DIR__, 2), dirname(__DIR__, 3), dirname(__DIR__)] as $dir) {   // the same places admin-auth.php looks
+        if (!@is_file($dir . '/dg-config.php')) continue;
+        $x = include $dir . '/dg-config.php';
+        if (is_array($x) && !empty($x['resend_key']) && !empty($x['mail_from'])) { $c = ['key' => (string)$x['resend_key'], 'from' => (string)$x['mail_from']]; break; }
+    }
+    return $c;
+}
+function mail_on() { return (bool)mail_config(); }
+// Sends one email through Resend. Returns true only if Resend took it.
 function send_mail($to, $subject, $body) {
-    $host = preg_replace('/^www\.|:\d+$/', '', $_SERVER['HTTP_HOST'] ?? 'dwarfgiraffe.com');
-    return @mail($to, $subject, $body . "\r\n\r\nDwarf Giraffe Athletic League\r\n",
-        "From: Dwarf Giraffe Practices <no-reply@$host>\r\nContent-Type: text/plain; charset=UTF-8");
+    $c = mail_config();
+    if (!$c || !function_exists('curl_init')) return false;
+    $ch = curl_init(getenv('DG_RESEND_URL') ?: 'https://api.resend.com/emails');   // the variable is only for testing
+    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 10,
+        CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $c['key'], 'Content-Type: application/json', 'User-Agent: practice-scheduler'],
+        CURLOPT_POSTFIELDS => json_encode(['from' => $c['from'], 'to' => [$to], 'subject' => $subject, 'text' => $body . "\r\n\r\nDwarf Giraffe Athletic League\r\n"])]);
+    curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+    if ($code < 200 || $code > 299) error_log("Practice email not sent: Resend answered $code " . curl_error($ch));
+    return $code >= 200 && $code <= 299;
 }
 
 /* ---------- schedule ---------- */
@@ -281,6 +300,7 @@ function check_booking($team, $courtId, $date, $start, $admin, $ignoreId = 0) {
 }
 
 function tell_coaches($teamId, $subject, $body) {
+    if (!mail_on()) return;
     foreach (rows('SELECT u.email FROM team_coaches tc JOIN users u ON u.id = tc.user_id WHERE tc.team_id = ? AND u.active = 1', [$teamId]) as $u) send_mail($u['email'], $subject, $body);
 }
 function describe($b) {
