@@ -59,9 +59,20 @@ function signIn() {
   const em = input('', { type: 'email', autocomplete: 'username' }), pw = input('', { type: 'password', autocomplete: 'current-password' });
   const b = go('Sign in', async () => { await api('login', { email: em.value, password: pw.value }); say(''); await start(); }, '.main');
   pw.onkeydown = e => { if (e.key === 'Enter') b.click(); };
-  app.replaceChildren(h('div.box.narrow', {}, h('h1', {}, 'Coach and admin sign-in'), h('p.sub', { style: 'margin-bottom:1rem' }, 'Coaches are invited by the league. Forgot your password? Ask the league for a new link.'),
-    field('Email', em), field('Password', pw), h('div.row', {}, b)),
+  app.replaceChildren(h('div.box.narrow', {}, h('h1', {}, 'Coach and admin sign-in'), h('p.sub', { style: 'margin-bottom:1rem' }, 'Coaches are invited by the league.'),
+    field('Email', em), field('Password', pw), h('div.row', {}, b, h('button.plain', { type: 'button', onclick: () => forgot(em.value) }, 'Forgot password?'))),
     S?.setup ? h('p.narrow', { style: 'text-align:center' }, h('button.plain', { onclick: setup }, 'League admin: first-time setup')) : '');
+}
+function forgot(typed) {
+  const em = input(typed, { type: 'email', autocomplete: 'username' }), back = h('button.btn', { type: 'button', onclick: () => { say(''); signIn(); } }, 'Back to sign-in');
+  const b = go('Email me a link', async () => {
+    await api('forgot', { email: em.value });
+    app.replaceChildren(h('div.box.narrow', {}, h('h1', {}, 'Check your email'), h('p', { style: 'margin-bottom:.8rem' }, 'If ', h('b', {}, em.value.trim()), ' has a login, a link to choose a new password is on its way. It works once and expires in 1 hour.'),
+      h('p', { style: 'margin-bottom:1rem' }, h('b', {}, 'Nothing after 10 minutes? '), 'Look in your spam folder. If it is not there, ask the league to send you a link. An admin can do that from the Coaches tab.'), h('div.row', {}, back)));
+  }, '.main');
+  em.onkeydown = e => { if (e.key === 'Enter') b.click(); };
+  say(''); app.replaceChildren(h('div.box.narrow', {}, h('h1', {}, 'Forgot password?'), h('p.sub', { style: 'margin-bottom:1rem' }, 'Enter the email you sign in with. We will send you a link to choose a new password.'), field('Email', em), h('div.row', {}, b, back)));
+  em.focus();
 }
 function setup() {
   const sp = input('', { type: 'password', autocomplete: 'off' }), n = input('', { autocomplete: 'name' }), em = input('', { type: 'email', autocomplete: 'username' }), pw = input('', { type: 'password', autocomplete: 'new-password' });
@@ -74,7 +85,7 @@ async function invite(token) {
   try {
     const u = await api('invite_info', { token });
     const pw = input('', { type: 'password', autocomplete: 'new-password' });
-    app.replaceChildren(h('div.box.narrow', {}, h('h1', {}, 'Welcome, ' + u.name), h('p.sub', { style: 'margin-bottom:1rem' }, 'Choose a password. You will sign in with ' + u.email + '.'),
+    app.replaceChildren(h('div.box.narrow', {}, h('h1', {}, u.reset ? 'Choose a new password' : 'Welcome, ' + u.name), h('p.sub', { style: 'margin-bottom:1rem' }, (u.reset ? '' : 'Choose a password. ') + 'You will sign in with ' + u.email + '.'),
       input(u.email, { type: 'email', autocomplete: 'username', hidden: true }), field('Password (10 characters or more)', pw),
       h('div.row', {}, go('Save and continue', async () => { await api('invite_accept', { token, password: pw.value }); leave(); await start(); }, '.main'))));
   } catch (e) { leave(); await start(); say(e.message, 'err'); }

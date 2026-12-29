@@ -74,16 +74,36 @@ try {
         start_session($u['id']);
         out([]);
     }
+    if ($a === 'forgot') {   // the answer is the same whether or not the email has a login
+        $began = microtime(true); $email = email_in($in['email'] ?? ''); $wait = 'Too many requests. Please wait 15 minutes, or ask the league for a link.';
+        check_fails('reset', 40, $wait); check_fails("reset:$email", 3, $wait);
+        $link = site_url();   // refuses an unknown host name before anything is sent
+        add_fail('reset'); add_fail("reset:$email");
+        $u = row('SELECT id, name, email FROM users WHERE email = ? AND active = 1', [$email]);
+        if ($u) {
+            $link = make_reset($u['id']);
+            $sent = send_mail($u['email'], 'Choose a new password for Dwarf Giraffe practices',
+                "Hi {$u['name']},\r\n\r\nUse this link to choose a new password:\r\n$link\r\n\r\nThe link works once and expires in 1 hour. If you did not ask for it, you can ignore this email.");
+            note($u, $sent ? 'Asked for a new password link by email' : 'Asked for a new password link, but the server could not send the email. Send them a link from the Coaches tab');
+        }
+        usleep((int)max(0, 2e6 - (microtime(true) - $began) * 1e6));   // so the time taken does not give it away either
+        out([]);
+    }
     if ($a === 'invite_info' || $a === 'invite_accept') {
         $t = is_string($in['token'] ?? null) ? $in['token'] : '';
-        $u = row('SELECT * FROM users WHERE invite_hash = ? AND invite_expires > ? AND active = 1', [hash('sha256', $t), time()]);
-        if (!$u) bad('This link has expired or was already used. Ask the league for a new one.');
-        if ($a === 'invite_info') out(['name' => $u['name'], 'email' => $u['email']]);
+        $th = hash('sha256', $t);
+        $reset = row('SELECT u.* FROM resets r JOIN users u ON u.id = r.user_id WHERE r.token_hash = ? AND r.expires > ? AND u.active = 1', [$th, time()]);
+        $u = $reset ?: row('SELECT * FROM users WHERE invite_hash = ? AND invite_expires > ? AND active = 1', [$th, time()]);
+        if (!$u) bad('This link has expired or was already used. Choose "Forgot password?" for a new one, or ask the league.');
+        if ($a === 'invite_info') out(['name' => $u['name'], 'email' => $u['email'], 'reset' => (bool)$reset]);
         $h = password_in($in['password'] ?? null);
-        if (!q('UPDATE users SET pass_hash = ?, invite_hash = NULL, invite_expires = NULL WHERE id = ? AND invite_hash IS NOT NULL', [$h, $u['id']])->rowCount()) bad('This link was already used.');
+        $used = $reset ? q('DELETE FROM resets WHERE token_hash = ?', [$th]) : q('UPDATE users SET invite_hash = NULL WHERE id = ? AND invite_hash = ?', [$u['id'], $th]);
+        if (!$used->rowCount()) bad('This link was already used.');
+        q('UPDATE users SET pass_hash = ?, invite_hash = NULL, invite_expires = NULL WHERE id = ?', [$h, $u['id']]);
+        q('DELETE FROM resets WHERE user_id = ?', [$u['id']]); q('DELETE FROM fails WHERE who = ?', [$u['email']]);
         q('DELETE FROM sessions WHERE user_id = ?', [$u['id']]);
         start_session($u['id']);
-        note($u, 'Set a password from an invite link');
+        note($u, $reset ? 'Chose a new password from an emailed link' : 'Set a password from an invite link');
         out([]);
     }
     if ($a === 'setup') {   // first admin: proves it with the website's admin password
