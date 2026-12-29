@@ -25,6 +25,7 @@
   --ink-mid: #0e1a35;
   --brand: #FFD60A;
   --primary: #13235B;
+  --primary-text: #13235B; /* --primary as a text colour; lighter in dark mode */
   --primary-fg: #ffffff;
   --bg: #ffffff;
   --fg: #111827;
@@ -36,11 +37,11 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0f1623; --fg: #e5e7eb; --muted: #9ca3af;
+    --primary-text:#7ab3ff;--bg: #0f1623; --fg: #e5e7eb; --muted: #9ca3af;
     --card: #1a2335; --border: #2d3f5a; color-scheme: dark;
   }
 }
-:root[data-theme="dark"] { --bg:#0f1623;--fg:#e5e7eb;--muted:#9ca3af;--card:#1a2335;--border:#2d3f5a;color-scheme:dark }
+:root[data-theme="dark"] { --primary-text:#7ab3ff;--bg:#0f1623;--fg:#e5e7eb;--muted:#9ca3af;--card:#1a2335;--border:#2d3f5a;color-scheme:dark }
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg);color:var(--fg);min-height:100vh;line-height:1.6}
 img{max-width:100%;display:block}
@@ -133,7 +134,7 @@ a.sport-badge:hover{opacity:.85;transform:translateY(-1px)}
 .ticker-track{display:flex;width:max-content;animation:dg-ticker var(--ticker-time,120s) linear infinite}
 .sponsor-ticker:hover .ticker-track,.sponsor-ticker:focus-within .ticker-track{animation-play-state:paused}
 .ticker-item{display:inline-flex;align-items:center;padding:.85rem 0;font-family:inherit;font-weight:600;font-size:.92rem;color:var(--ink);text-decoration:none;white-space:nowrap}
-.ticker-item::after{content:"\2605";margin:0 1.1rem;color:var(--primary);font-size:.8rem}
+.ticker-item::after{content:"\2605";margin:0 1.1rem;color:var(--primary-text);font-size:.8rem}
 a.ticker-item:hover{text-decoration:underline}
 @keyframes dg-ticker{to{transform:translateX(-50%)}}
 @media (prefers-reduced-motion:reduce){.ticker-viewport{overflow-x:auto}.ticker-track{animation:none}}
@@ -143,9 +144,9 @@ a.ticker-item:hover{text-decoration:underline}
 
 /* ---- SECTION ---- */
 .section{padding-block:5rem}
-.section-label{font-size:.8rem;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--primary);margin-bottom:.75rem}
+.section-label{font-size:.8rem;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--primary-text);margin-bottom:.75rem}
 .section-title{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:clamp(2.2rem,6vw,4rem);text-transform:uppercase}
-.section-title .accent{color:var(--primary)}
+.section-title .accent{color:var(--primary-text)}
 
 /* ---- ABOUT ---- */
 .about-grid{display:grid;gap:3rem;align-items:center}
@@ -156,7 +157,7 @@ a.ticker-item:hover{text-decoration:underline}
 .stat-num{font-family:'Space Grotesk',sans-serif;font-size:5rem;font-weight:700;color:var(--brand);line-height:1}
 .stat-label{font-family:'Space Grotesk',sans-serif;font-size:1.3rem;text-transform:uppercase;margin-top:.5rem}
 .stat-desc{color:rgba(255,255,255,.7);margin-top:.85rem;line-height:1.6}
-.link-arrow{font-weight:700;color:var(--primary);display:inline-flex;align-items:center;gap:.35rem;margin-top:1.25rem}
+.link-arrow{font-weight:700;color:var(--primary-text);display:inline-flex;align-items:center;gap:.35rem;margin-top:1.25rem}
 .link-arrow:hover{text-decoration:underline}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .link-arrow{color:#7ab3ff}}
 :root[data-theme="dark"] .link-arrow{color:#7ab3ff}
@@ -176,14 +177,14 @@ a.ticker-item:hover{text-decoration:underline}
 .sport-name{font-family:'Space Grotesk',sans-serif;font-size:1.75rem;font-weight:700;text-transform:uppercase}
 .sport-blurb{color:var(--muted);font-size:.88rem;margin-top:.35rem}
 .div-group{margin-top:1rem}
-.div-group-label{font-size:.7rem;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:var(--primary);margin-bottom:.35rem}
+.div-group-label{font-size:.7rem;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:var(--primary-text);margin-bottom:.35rem}
 .div-list{border-top:1px solid var(--border);border-bottom:1px solid var(--border);font-size:.82rem}
 .div-row{display:grid;grid-template-columns:1fr auto;gap:.5rem;padding:.45rem 0;border-bottom:1px solid var(--border)}
 .div-row:last-child{border-bottom:none}
 .div-name{font-weight:600}
 .div-ages{color:var(--muted)}
 .div-born{font-size:.72rem;color:var(--muted)}
-.div-fee{font-weight:700;color:var(--primary);flex-shrink:0}
+.div-fee{font-weight:700;color:var(--primary-text);flex-shrink:0}
 .sport-note{font-size:.72rem;color:var(--muted);margin-top:.5rem}
 
 /* ---- STEPS ---- */
@@ -210,7 +211,7 @@ a.ticker-item:hover{text-decoration:underline}
 @media(min-width:580px){.sponsors-grid{grid-template-columns:repeat(2,1fr)}}
 @media(min-width:900px){.sponsors-grid{grid-template-columns:repeat(4,1fr)}}
 .sponsor-chip{background:var(--bg);border:1px solid var(--border);border-radius:.75rem;padding:.65rem 1rem;font-size:.82rem;font-weight:600;transition:background .15s,color .15s,border-color .15s}
-a.sponsor-chip{color:var(--primary);text-decoration:none;cursor:pointer}
+a.sponsor-chip{color:var(--primary-text);text-decoration:none;cursor:pointer}
 a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--primary)}
 /* dark mode: navy --primary is unreadable on the dark background, use light blue */
 @media (prefers-color-scheme: dark){
@@ -245,14 +246,14 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
 /* ---- ABOUT TABS ---- */
 .tab-bar{display:flex;gap:.5rem;flex-wrap:wrap;padding:1.5rem 0 0;border-bottom:2px solid var(--border);margin-bottom:2rem}
 .tab-btn{background:none;border:none;padding:.6rem 1.25rem;font-size:.88rem;font-weight:600;cursor:pointer;border-radius:.5rem .5rem 0 0;color:var(--muted);transition:color .15s}
-.tab-btn.active{color:var(--primary);border-bottom:2px solid var(--primary);margin-bottom:-2px}
+.tab-btn.active{color:var(--primary-text);border-bottom:2px solid var(--primary);margin-bottom:-2px}
 .tab-panel{display:none}
 .tab-panel.active{display:block}
 
 /* ---- ABOUT BODY ---- */
 .about-body p{line-height:1.8;color:var(--muted);margin-bottom:1rem}
 .about-body p strong{color:var(--fg)}
-.pull-quote{font-family:'Lora',Georgia,serif;font-size:1.1rem;line-height:1.65;font-style:italic;color:var(--primary);border-left:3px solid var(--brand);padding-left:1.25rem;margin-bottom:1.5rem}
+.pull-quote{font-family:'Lora',Georgia,serif;font-size:1.1rem;line-height:1.65;font-style:italic;color:var(--primary-text);border-left:3px solid var(--brand);padding-left:1.25rem;margin-bottom:1.5rem}
 .timeline-steps{display:flex;flex-wrap:wrap;gap:0;margin:2rem 0}
 .ts-item{display:flex;align-items:flex-start;gap:.75rem;flex:1;min-width:200px;padding:1rem}
 .ts-icon{font-size:1.5rem;flex-shrink:0}
@@ -266,7 +267,7 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
 
 /* ---- BOARD ---- */
 .board-section{margin-bottom:2.5rem}
-.board-section-title{font-weight:700;font-size:1.4rem;margin-bottom:.85rem;color:var(--primary)}
+.board-section-title{font-weight:700;font-size:1.4rem;margin-bottom:.85rem;color:var(--primary-text)}
 .board-grid{display:grid;gap:.65rem}
 @media(min-width:580px){.board-grid{grid-template-columns:repeat(2,1fr)}}
 @media(min-width:860px){.board-grid{grid-template-columns:repeat(3,1fr)}}
@@ -294,7 +295,7 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
 .photo-album-count{font-size:.78rem;color:var(--muted)}
 /* photo sport/season hierarchy */
 .photo-sport-group{margin-bottom:2.5rem}
-.photo-sport-header{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.25rem;text-transform:uppercase;letter-spacing:.04em;color:var(--primary);margin-bottom:1rem;padding-bottom:.5rem;border-bottom:2px solid var(--border)}
+.photo-sport-header{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.25rem;text-transform:uppercase;letter-spacing:.04em;color:var(--primary-text);margin-bottom:1rem;padding-bottom:.5rem;border-bottom:2px solid var(--border)}
 .photo-season-group{margin-bottom:1.5rem}
 .photo-season-header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:.75rem}
 .photo-season-label{font-weight:700;font-size:.95rem;color:var(--fg)}
@@ -328,7 +329,7 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
 .admin-tabs{display:flex;gap:.35rem;overflow-x:auto;padding:1rem 0 0;border-bottom:2px solid var(--border);margin-bottom:2rem;scrollbar-width:none}
 .admin-tabs::-webkit-scrollbar{display:none}
 .admin-tab{background:none;border:none;padding:.55rem 1rem;font-size:.82rem;font-weight:600;cursor:pointer;border-radius:.5rem .5rem 0 0;color:var(--muted);white-space:nowrap}
-.admin-tab.active{color:var(--primary);border-bottom:2px solid var(--primary);margin-bottom:-2px}
+.admin-tab.active{color:var(--primary-text);border-bottom:2px solid var(--primary);margin-bottom:-2px}
 .admin-panel{display:none}
 .admin-panel.active{display:block}
 .login-box{max-width:380px;margin:5rem auto;padding:2rem;background:var(--card);border:1px solid var(--border);border-radius:var(--radius)}
@@ -346,7 +347,7 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
 .admin-item-sub{font-size:.75rem;color:var(--muted)}
 .btn-del{background:none;border:1px solid #ef4444;color:#ef4444;font-size:.75rem;padding:.3rem .6rem;border-radius:.4rem;cursor:pointer}
 .btn-del:hover{background:#ef4444;color:#fff}
-.btn-edit{background:none;border:1px solid var(--primary);color:var(--primary);font-size:.75rem;padding:.3rem .6rem;border-radius:.4rem;cursor:pointer}
+.btn-edit{background:none;border:1px solid var(--primary);color:var(--primary-text);font-size:.75rem;padding:.3rem .6rem;border-radius:.4rem;cursor:pointer}
 .btn-edit:hover{background:var(--primary);color:#fff}
 .export-box{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:2rem;margin-top:1rem}
 .export-box h3{font-weight:700;margin-bottom:.5rem}
@@ -436,7 +437,7 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
   </section>
 
   <div class="gold-bar sponsor-ticker" aria-label="Thank you to our sponsors"><span class="ticker-label">Thank you sponsors</span><div class="ticker-viewport"><div class="ticker-track" id="sponsor-ticker"></div></div></div>
-  <div class="wrap" style="text-align:right;padding-top:.5rem"><a href="sponsors.html" style="font-size:.85rem;font-weight:700;color:var(--primary)">See all sponsors →</a></div>
+  <div class="wrap" style="text-align:right;padding-top:.5rem"><a href="sponsors.html" style="font-size:.85rem;font-weight:700;color:var(--primary-text)">See all sponsors →</a></div>
 
 
   <section class="section">
@@ -469,7 +470,7 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
         <span style="padding:.9rem 1rem;text-align:center">&#127952; <strong style="color:var(--fg)">Volleyball</strong><br><span style="font-size:.8rem">Fall, Winter &amp; Spring</span></span>
       </div>
       <div class="sports-grid" id="sports-grid"></div>
-      <p style="margin-top:1.25rem;text-align:center;font-size:.95rem"><a href="basketball.html" style="color:var(--primary);font-weight:700">🏀 Youth basketball in Whitestone</a> · <a href="baseball.html" style="color:var(--primary);font-weight:700">⚾ Youth baseball in Whitestone</a> · <a href="girls-volleyball.html" style="color:var(--primary);font-weight:700">🏐 Girls volleyball in Queens</a></p>
+      <p style="margin-top:1.25rem;text-align:center;font-size:.95rem"><a href="basketball.html" style="color:var(--primary-text);font-weight:700">🏀 Youth basketball in Whitestone</a> · <a href="baseball.html" style="color:var(--primary-text);font-weight:700">⚾ Youth baseball in Whitestone</a> · <a href="girls-volleyball.html" style="color:var(--primary-text);font-weight:700">🏐 Girls volleyball in Queens</a></p>
     </div>
   </section>
 
@@ -1210,7 +1211,7 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
     <div id="reg-sports"><a href="https://dwarfgiraffeathleticleague.sportngin.com/register/form/043108694" target="_blank" rel="noopener noreferrer" style="display:block;background:var(--brand);color:var(--ink);font-weight:700;padding:.9rem 1.5rem;border-radius:9999px;text-align:center;margin-bottom:.5rem;font-size:.9rem;text-decoration:none;transition:opacity .15s" onmouseover="this.style.opacity='.85'" onmouseout="this.style.opacity='1'">Register for Girls Volleyball →</a>
     <div style="margin:0 0 1rem"><div style="display:flex;align-items:center;gap:.6rem;text-align:left;border:1px solid var(--border);background:var(--card);border-radius:9999px;padding:.55rem 1rem;font-size:.82rem;color:var(--fg);margin-bottom:.5rem"><span style="font-size:1.1rem">🏀</span><span><b>Basketball:</b> winter is closed. Spring dates coming soon.</span></div><div style="display:flex;align-items:center;gap:.6rem;text-align:left;border:1px solid var(--border);background:var(--card);border-radius:9999px;padding:.55rem 1rem;font-size:.82rem;color:var(--fg);margin-bottom:.5rem"><span style="font-size:1.1rem">⚾</span><span><b>Baseball:</b> registration opens in January/February.</span></div></div></div>
     <a href="https://user.sportngin.com/users/sign_in?user_return_to=https%3A%2F%2Flogin.sportngin.com%3Fnext_url%3Dhttps%3A%2F%2Fdwarfgiraffeathleticleague.sportngin.com%2Fusers%2Fsurvey%2Fauthenticate%3Fsid%3D1136576" target="_blank" rel="noopener noreferrer" style="display:block;background:var(--primary);color:#fff;font-weight:700;padding:.9rem 1.5rem;border-radius:9999px;text-align:center;margin-bottom:.75rem;font-size:.9rem;text-decoration:none;transition:opacity .15s" onmouseover="this.style.opacity='.85'" onmouseout="this.style.opacity='1'">Sign In to SportsEngine</a>
-    <a href="https://user.sportngin.com/setup/household/who?context=" target="_blank" rel="noopener noreferrer" style="display:block;border:2px solid var(--primary);color:var(--primary);font-weight:700;padding:.9rem 1.5rem;border-radius:9999px;text-align:center;font-size:.9rem;text-decoration:none;transition:background .15s,color .15s" onmouseover="this.style.background='var(--primary)';this.style.color='#fff'" onmouseout="this.style.background='';this.style.color='var(--primary)'">Create a New Account</a>
+    <a href="https://user.sportngin.com/setup/household/who?context=" target="_blank" rel="noopener noreferrer" style="display:block;border:2px solid var(--primary);color:var(--primary-text);font-weight:700;padding:.9rem 1.5rem;border-radius:9999px;text-align:center;font-size:.9rem;text-decoration:none;transition:background .15s,color .15s" onmouseover="this.style.background='var(--primary)';this.style.color='#fff'" onmouseout="this.style.background='';this.style.color='var(--primary-text)'">Create a New Account</a>
     <p style="margin-top:1.25rem;font-size:.75rem;color:var(--muted)">New to SportsEngine? Creating an account takes under 2 minutes.</p>
   </div>
 </div>
@@ -1768,7 +1769,7 @@ function renderAdminPhotos() {
         <button onclick="delPhotoImg(${p.id},${i})" title="Remove" style="position:absolute;top:-5px;right:-5px;background:#ef4444;border:none;color:#fff;border-radius:50%;width:18px;height:18px;font-size:.7rem;cursor:pointer;line-height:1;padding:0;display:flex;align-items:center;justify-content:center">×</button>
       </div>`).join('');
     const uploadBtn = p.dir
-      ? `<label id="uplbl-${p.id}" style="display:inline-flex;align-items:center;gap:.4rem;margin-top:.6rem;cursor:pointer;font-size:.82rem;font-weight:600;color:var(--primary)">
+      ? `<label id="uplbl-${p.id}" style="display:inline-flex;align-items:center;gap:.4rem;margin-top:.6rem;cursor:pointer;font-size:.82rem;font-weight:600;color:var(--primary-text)">
           <span>+ Upload Photos</span>
           <input type="file" accept="image/*" multiple style="display:none" onchange="uploadPhotosToAlbum(${p.id},this.files,this)">
         </label>
@@ -1779,7 +1780,7 @@ function renderAdminPhotos() {
         </label>`;
     return `<div style="background:var(--card);border:1px solid var(--border);border-radius:.75rem;padding:1rem;margin-bottom:.75rem">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.5rem">
-        <div style="font-weight:700;font-size:.92rem">${p.title} <span style="font-weight:400;color:var(--muted);font-size:.78rem">${imgs.length} photo${imgs.length!==1?'s':''}</span>${p.dir?` <span style="font-size:.7rem;color:var(--primary);background:rgba(26,58,107,.1);padding:.1rem .4rem;border-radius:.3rem">${p.dir}/</span>`:''}</div>
+        <div style="font-weight:700;font-size:.92rem">${p.title} <span style="font-weight:400;color:var(--muted);font-size:.78rem">${imgs.length} photo${imgs.length!==1?'s':''}</span>${p.dir?` <span style="font-size:.7rem;color:var(--primary-text);background:rgba(26,58,107,.1);padding:.1rem .4rem;border-radius:.3rem">${p.dir}/</span>`:''}</div>
         <button class="btn-del" onclick="delPhotoAlbum(${p.id})">Delete Album</button>
       </div>
       <div class="admin-photo-row">${thumbs}</div>
@@ -2283,7 +2284,7 @@ function renderPricesEditor() {
   if (!el) return;
   let out = '';
   sports.forEach((s, si) => {
-    out += `<div style="margin-bottom:1.5rem"><h4 style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1rem;text-transform:uppercase;margin-bottom:.75rem;color:var(--primary)">${s.name}</h4>`;
+    out += `<div style="margin-bottom:1.5rem"><h4 style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1rem;text-transform:uppercase;margin-bottom:.75rem;color:var(--primary-text)">${s.name}</h4>`;
     s.groups.forEach((g, gi) => {
       if (g.label) out += `<div style="font-size:.7rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:.5rem 0 .3rem">${g.label}</div>`;
       g.divisions.forEach((d, di) => {
@@ -2292,7 +2293,7 @@ function renderPricesEditor() {
           <div style="display:flex;align-items:center;gap:.35rem">
             <span style="font-size:.8rem;color:var(--muted)">Fee:</span>
             <input type="text" value="${d.fee || ''}" placeholder="—" data-sport="${si}" data-group="${gi}" data-div="${di}"
-              style="width:70px;border:1px solid var(--border);border-radius:.35rem;padding:.3rem .5rem;font-size:.82rem;font-weight:700;text-align:center;color:var(--primary);background:var(--bg)">
+              style="width:70px;border:1px solid var(--border);border-radius:.35rem;padding:.3rem .5rem;font-size:.82rem;font-weight:700;text-align:center;color:var(--primary-text);background:var(--bg)">
           </div>
         </div>`;
       });
@@ -2413,7 +2414,7 @@ function renderParentUploads() {
           <div style="padding:0 .5rem .5rem;display:flex;flex-direction:column;gap:.35rem">
             <select onchange="puMove('${u.id}', this)" style="width:100%;padding:.35rem;border:1px solid var(--border);border-radius:.4rem;font-size:.78rem;background:var(--bg);color:var(--fg)">${opts}</select>
             <div style="display:flex;gap:.35rem">
-              <button class="btn-del" style="flex:1;border-color:var(--primary);color:var(--primary)" onclick="puFull('${u.id}')">Full size</button>
+              <button class="btn-del" style="flex:1;border-color:var(--primary);color:var(--primary-text)" onclick="puFull('${u.id}')">Full size</button>
               <button class="btn-del" style="flex:1" onclick="puDelete('${u.id}')">Delete</button>
             </div>
           </div>
