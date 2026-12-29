@@ -102,6 +102,12 @@ a{color:inherit;text-decoration:none}
 .sbk{background:rgba(255,214,10,.12);border:1px solid rgba(255,214,10,.45);color:#FFE566}
 .svb{background:rgba(167,139,250,.12);border:1px solid rgba(167,139,250,.45);color:#c4b5fd}
 .sport-badge-icon{font-size:1rem;line-height:1}
+/* Home hero: larger pills. The middle size keeps all three on one line on tablets. */
+.hero .sport-badges{gap:.75rem;margin-bottom:1.75rem}
+.hero .sport-badge{font-size:.98rem;padding:.6rem 1.15rem;gap:.5rem;border-width:2px}
+.hero .sport-badge-icon{font-size:1.4rem}
+@media(min-width:680px) and (max-width:959px){.hero .sport-badges{gap:.5rem}.hero .sport-badge{font-size:clamp(.72rem,1.62vw,.98rem);padding:.55rem .85rem;gap:.4rem}.hero .sport-badge-icon{font-size:1.15rem}}
+@media(max-width:389px){.hero .sport-badge{font-size:3.8vw;padding:.6rem .8rem;gap:.4rem}}
 a.sport-badge{transition:opacity .15s,transform .15s}
 a.sport-badge:hover{opacity:.85;transform:translateY(-1px)}
 
