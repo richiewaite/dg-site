@@ -316,6 +316,7 @@ async function blocks() {
   const more = b => list.some(x => x.series === b.series && x.date > b.date);
   const del = b => open('Remove this?', h('p', { style: 'margin-bottom:1rem' }, niceDate(b.date) + ', ' + b.venue + '. The free hours open up again.'), h('div.row', {}, go('Remove', async () => { await api('block_delete', { id: b.id }); dlg.close(); await draw(); }, '.main'), more(b) && go('Remove this and all later ones', async () => { await api('block_delete', { id: b.id, series: true }); dlg.close(); await draw(); }), closeBtn('Go back')));
   return [h('div.row.bar', {}, h('h2', { style: 'margin:0' }, 'Games and closures'), h('div.row', {}, h('button.btn.main', { onclick: () => add('game') }, 'Add games'), h('button.btn', { onclick: () => add('closed') }, 'Close a court'))),
+    h('p.sub', { style: 'margin-bottom:.8rem' }, 'Times when coaches cannot book. Add games for game times, such as Thursdays 6 to 9 PM; they take both courts. Close a court for anything else, such as a school holiday or repairs.'),
     list.length ? h('div.box', {}, list.map(b => h('div.item', {}, h('div', {}, h('b', {}, (b.kind === 'game' ? 'Game' : 'Closed') + (b.reason ? ': ' + b.reason : '')), h('div.muted', {}, niceDate(b.date) + ', ' + (b.start == 0 && b.end == 1440 ? 'all day' : span(b.start, b.end)) + ', ' + b.venue + ', ' + (b.court || 'both courts'))), h('button.btn.small', { onclick: () => del(b) }, 'Remove'))))
       : h('div.msg', {}, 'Nothing here yet. Add game times so coaches cannot book over them.')];
 }
