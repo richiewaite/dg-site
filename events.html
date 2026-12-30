@@ -456,7 +456,7 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
 <script>
 (function(){
 function h(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-// Next event first. Events without a month go last.
+// Next event first. Events without a month, or with a full date that has passed, go last.
 function sortEvents(){
   var list=document.getElementById('events-list');if(!list)return;
   var now=new Date(),M=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
@@ -464,8 +464,10 @@ function sortEvents(){
     var d=el.querySelector('.event-date').textContent.split(' — ')[0];
     var m=/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?:\s+(\d{1,2})\b)?/i.exec(d);
     if(!m)return {el:el,k:9999};
-    var day=m[2]?+m[2]:0,ahead=(M.indexOf(m[1].toLowerCase())-now.getMonth()+12)%12;
-    if(ahead===0&&day&&day<now.getDate())ahead=12;
+    var day=m[2]?+m[2]:0,mi=M.indexOf(m[1].toLowerCase()),yr=/\b(20\d{2})\b/.exec(d),
+      ahead=yr?(yr[1]-now.getFullYear())*12+mi-now.getMonth():(mi-now.getMonth()+12)%12;
+    if(ahead===0&&day&&day<now.getDate())ahead=yr?-1:12;
+    if(ahead<0)return {el:el,k:9999};
     return {el:el,k:ahead*40+day};
   }).sort(function(a,b){return a.k-b.k}).forEach(function(x){list.appendChild(x.el)});
 }
