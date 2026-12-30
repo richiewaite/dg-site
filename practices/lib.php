@@ -335,7 +335,7 @@ function check_booking($team, $courtId, $date, $start, $admin, $ignoreId = 0, $o
 }
 
 // The email about one practice: [subject, plain text, HTML]. $what is booked, moved or cancelled.
-function practice_email($what, $b, $by, $old = null, $extra = '', $why = 'You get this email because you coach this team.') {
+function practice_email($what, $b, $by, $old = null, $extra = '') {
     $day = function ($x) { return (new DateTime($x['date']))->format('l, F j'); };
     $time = function ($x) { return clock((int)$x['start']) . ' to ' . clock((int)$x['end']); };
     $place = function ($x) { return "{$x['venue']}, {$x['court']}"; };
@@ -346,7 +346,7 @@ function practice_email($what, $b, $by, $old = null, $extra = '', $why = 'You ge
     $text = "Practice $what\r\n\r\n$team\r\n" . $day($b) . "\r\n" . $time($b) . "\r\n" . $place($b) . ($address !== '' ? "\r\n$address" : '')
         . ($old ? "\r\n\r\nIt was: " . $day($old) . ', ' . $time($old) . ', ' . $place($old) : '')
         . ($note !== '' && !$gone ? "\r\n\r\nNote: $note" : '') . ($extra !== '' ? "\r\n\r\n$extra" : '')
-        . "\r\n\r\n" . ucfirst($what) . " by {$by['name']}.\r\n\r\n$button: $url\r\n\r\n$why";
+        . "\r\n\r\n" . ucfirst($what) . " by {$by['name']}.\r\n\r\n$button: $url";
     $e = function ($v) { return htmlspecialchars($v, ENT_QUOTES, 'UTF-8'); };
     $p = function ($t) use ($e) { return '<p class="soft" style="margin:0 0 14px;font-size:15px;line-height:22px;color:#4a5264">' . $e($t) . '</p>'; };
     $cut = $gone ? ';text-decoration:line-through' : '';
@@ -364,7 +364,7 @@ function practice_email($what, $b, $by, $old = null, $extra = '', $why = 'You ge
         . ($old ? $p('It was ' . $day($old) . ', ' . $time($old) . ', at ' . $place($old) . '.') : '') . ($note !== '' && !$gone ? $p("Note: $note") : '') . ($extra !== '' ? $p($extra) : '')
         . $p(ucfirst($what) . " by {$by['name']}.")
         . '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 20px"><tr><td style="background:#FFD600;border-radius:24px"><a href="' . $e($url) . '" style="display:inline-block;padding:13px 24px;color:#0a0f1e;font-size:16px;font-weight:bold;text-decoration:none">' . $e($button) . '</a></td></tr></table></td></tr>'
-        . '<tr><td style="background:#13235B;padding:16px 24px;color:#dfe4f2;font-size:13px;line-height:20px">Dwarf Giraffe Athletic League<br>' . $e($why) . '</td></tr></table></td></tr></table></body></html>';
+        . '<tr><td style="background:#13235B;padding:16px 24px;color:#dfe4f2;font-size:13px;line-height:20px">Dwarf Giraffe Athletic League</td></tr></table></td></tr></table></body></html>';
     return ["Practice $what: {$b['team']}, " . nice_date($b['date']) . ' at ' . clock((int)$b['start']), $text, $html];
 }
 // Emails about one practice: to the team's coaches, and to the other admins if the Rules tab says so.
@@ -376,11 +376,9 @@ function tell_practice($what, $b, $by, $old = null, $extra = '') {
         $to = setting('mail_coaches') ? array_column(rows('SELECT u.email FROM team_coaches tc JOIN users u ON u.id = tc.user_id WHERE tc.team_id = ? AND u.active = 1', [$b['team_id']]), 'email') : [];
         $admins = setting('mail_admins') ? array_column(rows("SELECT email FROM users WHERE role = 'admin' AND active = 1 AND pass_hash IS NOT NULL AND id <> ?", [$by['id']]), 'email') : [];
         $b['address'] = (string)val('SELECT v.address FROM courts c JOIN venues v ON v.id = c.venue_id WHERE c.id = ?', [$b['court_id']]);
-        $mail = practice_email($what, $b, $by, $old, $extra);
-        $copy = practice_email($what, $b, $by, $old, $extra, 'You get this email because you are an admin of the practice schedule.');
+        list($subject, $body, $html) = practice_email($what, $b, $by, $old, $extra);
         $began = $began ?? microtime(true); $fail = 0;
         foreach (array_unique(array_merge($to, $admins)) as $e) {
-            list($subject, $body, $html) = in_array($e, $to, true) ? $mail : $copy;
             if (microtime(true) - $began > 20 || !send_mail($e, $subject, $body, $html)) $fail++;   // a slow mail service must not hold up the page
         }
         if ($fail) note($by, "$fail " . ($fail === 1 ? 'email was' : 'emails were') . ' not sent about: ' . describe($b));
