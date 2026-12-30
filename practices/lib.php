@@ -351,11 +351,11 @@ function practice_email($what, $b, $by, $old = null, $extra = '') {
     $p = function ($t) use ($e) { return '<p class="soft" style="margin:0 0 14px;font-size:15px;line-height:22px;color:#4a5264">' . $e($t) . '</p>'; };
     $cut = $gone ? ';text-decoration:line-through' : '';
     $html = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>' . $e("Practice $what") . '</title>'
-        . '<style>@media(prefers-color-scheme:dark){.page{background:#0b0f1a!important}.card{background:#161c2c!important}.when{background:#1f2740!important}.text{color:#f2f4fa!important}.soft{color:#b9c0d2!important}}</style></head>'
+        . '<style>@media(max-width:480px){.name{font-size:13px!important;letter-spacing:0!important}}@media(prefers-color-scheme:dark){.page{background:#0b0f1a!important}.card{background:#161c2c!important}.when{background:#1f2740!important}.text{color:#f2f4fa!important}.soft{color:#b9c0d2!important}}</style></head>'
         . '<body class="page" style="margin:0;padding:0;background:#eef0f5"><table role="presentation" class="page" width="100%" cellpadding="0" cellspacing="0" style="background:#eef0f5"><tr><td align="center" style="padding:24px 12px">'
         . '<table role="presentation" class="card" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;font-family:Arial,Helvetica,sans-serif">'
-        . '<tr><td align="center" style="background:#13235B;border-top:5px solid #FFD600;border-bottom:5px solid #FFD600;padding:16px 24px">'
-        . '<img src="' . $e(dirname(rtrim(site_url(), '/')) . '/img/dg-logo.png') . '" width="44" height="44" alt="" style="display:block;border:0;margin:0 auto 8px"><div style="text-align:center;color:#ffffff;font-size:17px;font-weight:bold;line-height:22px;letter-spacing:.5px">DWARF GIRAFFE ATHLETIC&nbsp;LEAGUE</div></td></tr>'
+        . '<tr><td align="center" style="background:#13235B;border-top:5px solid #FFD600;border-bottom:5px solid #FFD600;padding:16px 12px"><table role="presentation" align="center" cellpadding="0" cellspacing="0" style="margin:0 auto"><tr><td style="padding-right:12px">'
+        . '<img src="' . $e(dirname(rtrim(site_url(), '/')) . '/img/dg-logo.png') . '" width="44" height="44" alt="" style="display:block;border:0"></td><td class="name" style="color:#ffffff;font-size:17px;font-weight:bold;line-height:22px;letter-spacing:.5px">DWARF GIRAFFE ATHLETIC&nbsp;LEAGUE</td></tr></table></td></tr>'
         . '<tr><td style="padding:28px 24px 10px"><h1 class="text" style="margin:0 0 4px;font-size:26px;line-height:32px;color:#0a0f1e">' . $e("Practice $what") . '</h1>'
         . '<p class="soft" style="margin:0 0 18px;font-size:17px;line-height:24px;color:#4a5264">' . $e($team) . '</p>'
         . '<table role="presentation" class="when" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f3f9;margin:0 0 18px"><tr><td class="text" style="padding:16px 18px;border-radius:0;color:#0a0f1e;font-size:17px;line-height:26px">'
@@ -364,7 +364,7 @@ function practice_email($what, $b, $by, $old = null, $extra = '') {
         . ($old ? $p('It was ' . $day($old) . ', ' . $time($old) . ', at ' . $place($old) . '.') : '') . ($note !== '' && !$gone ? $p("Note: $note") : '') . ($extra !== '' ? $p($extra) : '')
         . $p(ucfirst($what) . " by {$by['name']}.")
         . '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 20px"><tr><td style="background:#FFD600;border-radius:24px"><a href="' . $e($url) . '" style="display:inline-block;padding:13px 24px;color:#0a0f1e;font-size:16px;font-weight:bold;text-decoration:none">' . $e($button) . '</a></td></tr></table></td></tr>'
-        . '<tr><td style="background:#13235B;height:14px;font-size:0;line-height:14px">&nbsp;</td></tr></table></td></tr></table></body></html>';
+        . '<tr><td align="center" style="text-align:center;background:#13235B;padding:18px 24px;color:#dfe4f2;font-size:13px;line-height:20px">Dwarf Giraffe Athletic League</td></tr></table></td></tr></table></body></html>';
     return ["Practice $what: {$b['team']}, " . nice_date($b['date']) . ' at ' . clock((int)$b['start']), $text, $html];
 }
 // Emails about one practice: to the team's coaches, and to the other admins if the Rules tab says so.
