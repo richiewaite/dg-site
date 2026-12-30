@@ -15,7 +15,7 @@ Work from top to bottom. Leave the old site running until the tests at the end p
 
 These files are made by the admin area and are **not in GitHub**. If they are not copied, those edits are lost.
 
-- [ ] Log in to the old admin area, open the **Export** tab and download the **backup zip**. It holds:
+- [ ] Log in to the old admin area, open the **Export / Import** tab and click **Download backup (.zip)**. Keep the page open until it says Done. It holds:
   - `content.json` (events, board, sponsors, prices)
   - `announcements.json`
   - `flyers.json` and the `flyers/` folder
@@ -24,6 +24,7 @@ These files are made by the admin area and are **not in GitHub**. If they are no
   - `standings.json`
   - `photos/` (photo albums)
 - [ ] The zip does **not** include photos sent in by parents that nobody has reviewed yet. Either review them all in the **Uploads** tab first, or copy `uploads/photos/` and `uploads/parent-uploads.json` with the old host's File Manager. These are private, so don't email them or put them in GitHub.
+- [ ] Very big albums come as more than one zip file. Keep them all.
 - [ ] Some files may not exist. That only means nothing was ever changed in that part of the admin area.
 
 ## 3. Put the site files on the new host
@@ -52,7 +53,12 @@ Then pick one way:
 
 ## 4. Put the data back
 
-- [ ] Upload the backup zip to the web folder, extract it there, then **delete the zip** from the server.
+Do step 6 (admin password) first, and wait until the new site opens with **https**.
+
+- [ ] Log in to the admin area on the **new** site and open **Export / Import**.
+- [ ] Under **Import a backup**, choose the zip file (or all parts together), tick **Photo albums** and **Everything else**, and click **Start import**. Keep the page open until it says **Import finished**.
+- [ ] If some files did not import, run the same import again. It skips what is already there.
+- [ ] Without the admin area: upload the zip to the web folder in File Manager, extract it there, then **delete the zip** from the server.
 - [ ] If you copied parent photos by hand, put them back in `uploads/`.
 
 ## 5. Set the home page
@@ -114,7 +120,7 @@ Do this after the domain's DNS has settled in its new place. Until then the sche
 - [ ] Upload a photo to a test album. It shows on the site. Delete it.
 - [ ] Send a photo from the parent page (`/upload/`). It shows in the admin **Uploads** tab. Delete it.
 - [ ] Open `/uploads/parent-uploads.json` in the browser **after** that. It must show an error, not a list. If it shows a list, take the site offline until that is fixed.
-- [ ] Download a backup from the **Export** tab.
+- [ ] Download a backup from the **Export / Import** tab.
 
 ## 10. Finish
 
