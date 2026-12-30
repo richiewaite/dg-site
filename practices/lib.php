@@ -364,7 +364,10 @@ function practice_email($what, $b, $by, $old = null, $extra = '') {
         . ($old ? $p('It was ' . $day($old) . ', ' . $time($old) . ', at ' . $place($old) . '.') : '') . ($note !== '' && !$gone ? $p("Note: $note") : '') . ($extra !== '' ? $p($extra) : '')
         . $p(ucfirst($what) . " by {$by['name']}.")
         . '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 20px"><tr><td style="background:#FFD600;border-radius:24px"><a href="' . $e($url) . '" style="display:inline-block;padding:13px 24px;color:#0a0f1e;font-size:16px;font-weight:bold;text-decoration:none">' . $e($button) . '</a></td></tr></table></td></tr>'
-        . '<tr><td align="center" style="text-align:center;background:#13235B;padding:18px 24px;color:#dfe4f2;font-size:13px;line-height:20px">Dwarf Giraffe Athletic League</td></tr></table></td></tr></table></body></html>';
+        . '<tr><td align="center" style="text-align:center;background:#13235B;padding:16px 12px"><table role="presentation" align="center" cellpadding="0" cellspacing="0" style="margin:0 auto"><tr>'
+        . '<td style="padding-right:18px"><a href="https://dwarfgiraffe.com/" style="color:#ffffff;font-size:15px;line-height:30px;text-decoration:underline">dwarfgiraffe.com</a></td>'
+        . '<td style="padding-right:12px"><a href="https://www.facebook.com/dwarfgiraffe/"><img src="' . $e(site_url() . 'email-facebook.png') . '" width="30" height="30" alt="Facebook" style="display:block;border:0;color:#ffffff"></a></td>'
+        . '<td><a href="https://www.youtube.com/@dgsports2698"><img src="' . $e(site_url() . 'email-youtube.png') . '" width="30" height="30" alt="YouTube" style="display:block;border:0;color:#ffffff"></a></td></tr></table></td></tr></table></td></tr></table></body></html>';
     return ["Practice $what: {$b['team']}, " . nice_date($b['date']) . ' at ' . clock((int)$b['start']), $text, $html];
 }
 // Emails about one practice: to the team's coaches, and to the other admins if the Rules tab says so.
