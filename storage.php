@@ -92,6 +92,10 @@ function dg_album_group($path, $saved) {
     }
     return '';
 }
+// Key of a tile in album-names.json (an album's key is its path, which never has a colon).
+function dg_tile_key($group) {
+    return 'tile:' . strtolower($group);
+}
 // A tile name that is fine to save, or null.
 function dg_clean_group($s) {
     if (!is_string($s) || !preg_match('//u', $s)) return null;

@@ -4,7 +4,7 @@
 
 const BK_PART_BYTES = 1024 * 1024 * 1024;   // a new zip is started after about 1 GB
 const BK_AT_ONCE = 3;
-const BK_ALBUM_DATA = ['album-order.json', 'album-groups.json'];   // album order and the tiles they sit in; go with the photos
+const BK_ALBUM_DATA = ['album-order.json', 'album-groups.json', 'album-names.json'];   // album order, the tiles they sit in and names; go with the photos
 const BK_DATA_NAMES = ['content.json', 'sport-notices.json', 'announcements.json', 'flyers.json', 'sport-photos.json', 'standings.json', ...BK_ALBUM_DATA];
 let bkInfo = null, bkEntries = null, bkBusy = false;
 
@@ -183,7 +183,7 @@ function downloadPhotos() {
 function bkCleanPath(p) {
   p = p.replace(/\\/g, '/');
   if (/(^|\/)(__MACOSX\/|\._)/.test(p)) return '';
-  const m = p.match(/^((?:.*?\/)??)((?:photos|flyers|sport-photos)\/.*|(?:content|sport-notices|announcements|flyers|sport-photos|standings|album-order|album-groups)\.json)$/);
+  const m = p.match(/^((?:.*?\/)??)((?:photos|flyers|sport-photos)\/.*|(?:content|sport-notices|announcements|flyers|sport-photos|standings|album-order|album-groups|album-names)\.json)$/);
   return m && !/(^|\/)uploads\/$/i.test(m[1]) ? m[2] : '';
 }
 async function bkReadZip(file) {
@@ -291,7 +291,7 @@ function runImport() {
     });
     if (wantPhotos) for (const e of x.albumData) {
       try { await post({action: 'data', name: e.path, data: await (await e.read()).text()}); }
-      catch (err) { if (err.stop) throw err; failed.push((e.path === 'album-order.json' ? 'The order of the albums: ' : 'The tiles the albums sit in: ') + why(err)); }
+      catch (err) { if (err.stop) throw err; failed.push(({'album-order.json': 'The order of the albums: ', 'album-groups.json': 'The tiles the albums sit in: '}[e.path] || 'The names of the tiles: ') + why(err)); }
     }
     // The lists go last: they point at the pictures sent above.
     let lists = 0;

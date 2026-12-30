@@ -45,6 +45,13 @@ if (($_POST['action'] ?? '') === 'delete_album') {
     for ($d = dirname($dir); $d !== $root && strpos($d, $root . DIRECTORY_SEPARATOR) === 0; $d = dirname($d)) {
         if (count(scandir($d)) > 2 || !@rmdir($d)) break;
     }
+    // A new album with the same folder name later starts fresh.
+    foreach (['album-names.json', 'album-groups.json'] as $f) {
+        $saved = json_decode((string)@file_get_contents(__DIR__ . '/' . $f), true);
+        if (!is_array($saved) || !isset($saved[$album])) continue;
+        unset($saved[$album]);
+        @file_put_contents(__DIR__ . '/' . $f, json_encode((object)$saved, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), LOCK_EX);
+    }
     echo json_encode(['ok' => true, 'album' => $album]);
     exit;
 }
