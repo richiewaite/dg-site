@@ -60,7 +60,7 @@ function db() {
     if ($db) return $db;
     if (!extension_loaded('pdo_sqlite')) bad('The server is missing the SQLite extension for PHP (pdo_sqlite).');
     // One request at a time may create the file, so two first visitors cannot make two databases.
-    $lock = fopen(sys_get_temp_dir() . '/dgp-' . md5(__DIR__) . '.lock', 'c');
+    $lock = @fopen(sys_get_temp_dir() . '/dgp-' . md5(__DIR__) . '.lock', 'c');
     if ($lock) flock($lock, LOCK_EX);
     $db = new PDO('sqlite:' . dgp_db_path(), null, null, [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,

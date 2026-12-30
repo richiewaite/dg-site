@@ -1248,6 +1248,7 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
   </div>
 </div>
 
+<script src="dg-upload.js"></script>
 <script>
 
 const DGData = {
@@ -1598,7 +1599,7 @@ async function sportPhotoRequest(k, form) {
   form.append('sport', k);
   if (msg) msg.textContent = 'Working…';
   try {
-    const r = await fetch('sport-photo.php', {method:'POST', body: form});
+    const r = await dgPostForm('sport-photo.php', form);
     const j = await r.json().catch(() => ({}));
     if (!j.ok) { if (msg) msg.textContent = ''; alert('Failed: ' + (j.error || ('HTTP ' + r.status))); return; }
     await loadSportPhotos();
@@ -1904,7 +1905,7 @@ function fmtDate(ymd) {
 }
 async function adminPost(url, form) {
   form.append('pw', document.getElementById('admin-pw').value);
-  const r = await fetch(url, {method:'POST', body: form});
+  const r = await dgPostForm(url, form);
   const j = await r.json().catch(() => ({}));
   if (!j.ok) throw new Error(j.error || ('HTTP ' + r.status));
   return j;
@@ -2021,7 +2022,7 @@ function uploadReason(err) {
   err = String(err || '');
   if (/too large|Upload error [12]\b|413/i.test(err)) return 'too big (the limit is 10 MB)';
   if (/Invalid file type/i.test(err)) return 'not a JPG, PNG, GIF or WebP picture';
-  if (/Upload error/i.test(err)) return 'the upload was interrupted, please try again';
+  if (/Upload error/i.test(err)) return 'the server could not receive it, please tell the site manager';
   return err || 'unknown error';
 }
 async function uploadPhotosToAlbum(id, files, inputEl) {

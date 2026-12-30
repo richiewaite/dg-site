@@ -4,6 +4,7 @@
 //   the data files (*.json written by the admin tools) and the uploaded pictures
 //   (flyers/, sport-photos/, photos/). The admin password file is never included.
 require __DIR__ . '/admin-auth.php';
+require __DIR__ . '/storage.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Content-Type: application/json'); http_response_code(405);
@@ -19,7 +20,7 @@ $base = __DIR__;
 $files = ['content.json', 'sport-notices.json', 'announcements.json', 'flyers.json', 'sport-photos.json', 'standings.json'];
 $dirs  = ['flyers', 'sport-photos', 'photos'];
 
-$tmp = tempnam(sys_get_temp_dir(), 'dgbk');
+$tmp = tempnam(dg_temp_dir(), 'dgbk');
 $zip = new ZipArchive();
 if ($zip->open($tmp, ZipArchive::OVERWRITE) !== true) {
     http_response_code(500); echo json_encode(['ok' => false, 'error' => 'Could not create the backup file']); exit;

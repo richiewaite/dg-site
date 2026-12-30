@@ -458,6 +458,7 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
       <span class="footer-sports"><a href="../upload/" style="color:inherit">Share photos</a></span>
     </div>
   </footer>
+<script src="../dg-upload.js"></script>
 <script>
 (function(){
 var MAX_MB=10, EDGE=2400, ENDPOINT='../parent-uploads.php';
@@ -493,7 +494,7 @@ function send(blob,name){
   var fd=new FormData(form);fd.delete('photos');fd.append('action','submit');
   fd.set('consent',document.getElementById('up-consent').checked?'1':'');
   fd.append('photo',blob,name.replace(/\.[^.]+$/,'')+'.jpg');
-  return fetch(ENDPOINT,{method:'POST',body:fd}).then(function(r){
+  return dgPostForm(ENDPOINT,fd).then(function(r){
     return r.json().catch(function(){return {ok:false,error:r.status===413?'That photo is too large for the server.':'Server error ('+r.status+')'};});
   });
 }

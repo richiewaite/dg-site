@@ -281,7 +281,7 @@ try {
             'log' => rows('SELECT at, who, what FROM log ORDER BY id DESC LIMIT 60')]);
 
     case 'backup':   // the whole database as one file, without sign-ins and reset links
-        $tmp = tempnam(sys_get_temp_dir(), 'dgp');
+        $tmp = tempnam(@is_writable(sys_get_temp_dir()) ? sys_get_temp_dir() : dirname(dgp_db_path()), 'dgp');
         try {
             note($me, 'Downloaded a backup');
             locked(function () use ($tmp) { if (!copy(dgp_db_path(), $tmp)) bad('The backup could not be made. Please try again.'); });   // nobody can save while it copies
