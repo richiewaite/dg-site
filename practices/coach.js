@@ -341,31 +341,37 @@ function seasons() {
       : h('div.msg', {}, 'Start here: make a season, set its free hours, add coaches, then add teams.')];
 }
 const seasonPick = () => field('Season', select(A.seasons.map(s => [s.id, s.name]), seasonId, { onchange: e => { seasonId = e.target.value; draw(); } }));
-const DIVISIONS = {   // as on the site's sport pages
-  basketball: ['Instructional', 'Mites', 'Boys Bantam', 'Boys Minors', 'Boys Majors', 'Boys High School', 'Girls Minors', 'Girls Majors'],
-  volleyball: ['Minors', 'Majors', 'High School'],
-};
 function teams() {
   if (!A.seasons.length) return h('div.msg', {}, 'Make a season first.');
   const edit = t => {
-    const n = input(t?.name), sp = select(Object.entries(S.sports), t?.sport), dv = select([]), other = input('', { maxlength: 60 }), otherRow = field('Division name', other);
-    const showOther = () => { otherRow.hidden = dv.value !== '*'; };
-    const fill = keep => {   // the list follows the sport; a division that is not on it goes under Other
-      const list = DIVISIONS[sp.value], own = keep && !list.includes(keep);
-      dv.replaceChildren(...[['', 'Choose a division'], ...list.map(x => [x, x]), ['*', 'Other…']].map(([v, x]) => h('option', { value: v, selected: v === (own ? '*' : keep || '') }, x)));
-      if (own) other.value = keep; showOther();
-    };
-    sp.onchange = () => fill(''); dv.onchange = showOther; fill(t?.division);
+    const n = input(t?.name), dv = divSelect(S.divisions, t ? [t] : [], '', S.sports, t && divKey(t), 'Choose a division');
     const boxes = A.users.filter(u => u.active || t?.coaches.includes(+u.id)).map(u => [u, h('input', { type: 'checkbox', checked: !!t?.coaches.includes(+u.id) })]);
     form(t ? 'Edit team' : 'New team', 'Save team', async () => {
-      const division = dv.value === '*' ? other.value.trim() : dv.value;
       if (!n.value.trim()) throw new Error('Give the team a name.');
-      if (!division) throw new Error('Choose a division.');
-      await api('team_save', { id: t?.id, season: +seasonId, name: n.value, sport: sp.value, division, coaches: boxes.filter(x => x[1].checked).map(x => +x[0].id) }); await saved('Team saved.');
-    }, field('Team name', n), field('Sport', sp), field('Division', dv), otherRow, h('h3', {}, 'Coaches'), boxes.length ? boxes.map(([u, b]) => h('label.check', {}, b, u.name)) : h('p.muted', { style: 'margin-bottom:1rem' }, 'No coaches yet. You can save the team now and add its coach later.'));
+      if (!dv.value) throw new Error('Choose a division.');
+      const [sport, division] = dv.value.split(/\|(.*)/s);
+      await api('team_save', { id: t?.id, season: +seasonId, name: n.value, sport, division, coaches: boxes.filter(x => x[1].checked).map(x => +x[0].id) }); await saved('Team saved.');
+    }, field('Team name', n), field('Division', dv), h('p.muted', { style: 'margin:-.4rem 0 .8rem' }, 'Not in the list? Add it with Edit divisions on the Teams tab.'), h('h3', {}, 'Coaches'), boxes.length ? boxes.map(([u, b]) => h('label.check', {}, b, u.name)) : h('p.muted', { style: 'margin-bottom:1rem' }, 'No coaches yet. You can save the team now and add its coach later.'));
+  };
+  // One list for each sport. Rows keep their id, so a new name also reaches the teams that use it.
+  const divs = () => {
+    const boxes = Object.entries(S.sports).map(([sport, label]) => {
+      const rows = h('div'), add = d => {
+        const name = input(d?.name, { maxlength: 60, 'aria-label': label + ' division', 'data-id': d?.id || '', 'data-sport': sport });
+        const row = h('div.row.divrow', {}, name, h('button.btn.small', { type: 'button', 'aria-label': 'Move up', onclick: () => { row.previousElementSibling?.before(row); } }, '↑'), h('button.btn.small.danger', { type: 'button', onclick: () => row.remove() }, 'Remove'));
+        rows.append(row); return name;
+      };
+      S.divisions.filter(d => d.sport === sport).forEach(add);
+      return [h('h3', {}, label), rows, h('button.btn.small', { type: 'button', style: 'margin:.2rem 0 1rem', onclick: () => add().focus() }, 'Add a division')];
+    });
+    form('Edit divisions', 'Save divisions', async () => {
+      const list = [...app.querySelectorAll('.divrow input')].map(i => ({ id: +i.dataset.id, sport: i.dataset.sport, name: i.value.trim() })).filter(d => d.id || d.name);
+      if (list.some(d => !d.name)) throw new Error('Give every division a name, or remove it.');
+      await api('divisions_save', { list }); await saved('Divisions saved.');
+    }, h('p.muted', {}, 'A new name also changes the teams in that division.'), boxes);
   };
   const list = A.teams.filter(t => t.season_id == seasonId);
-  return [h('div.row.end.bar', {}, seasonPick(), h('div.row', {}, h('button.btn.main', { onclick: () => edit() }, 'New team'), h('button.btn', { onclick: importer }, 'Import teams and coaches'))),
+  return [h('div.row.end.bar', {}, seasonPick(), h('div.row', {}, h('button.btn.main', { onclick: () => edit() }, 'New team'), h('button.btn', { onclick: importer }, 'Import teams and coaches'), h('button.btn', { onclick: divs }, 'Edit divisions'))),
     list.length ? h('div.box', {}, list.map(t => h('div.item', {}, h('div', {}, h('b', {}, t.name), ' ', tag(t.sport), h('div.muted', {}, [t.division, t.coaches.map(id => A.users.find(u => u.id == id)?.name).join(', ') || 'No coach yet'].filter(Boolean).join(' · '))),
       h('div.row', {}, h('button.btn.small', { onclick: () => edit(t) }, 'Edit'), h('button.btn.small.danger', { onclick: () => confirmBox('Delete ' + t.name + '?', 'This also deletes its practices. It cannot be undone.', 'Delete team', async () => { await api('team_delete', { id: t.id }); await saved('Team deleted.'); }) }, 'Delete')))))
       : h('div.msg', {}, 'No teams in this season yet.')];
@@ -399,8 +405,8 @@ function readCoaches(text) {
   return cells.slice(1).map((r, i) => {
     const get = k => at[k] === undefined ? '' : r[at[k]] || '', s = get('sport').toLowerCase(), sport = s.includes('volley') ? 'volleyball' : s.includes('basket') ? 'basketball' : get('sport');
     const name = (at.first !== undefined || at.last !== undefined) && (get('first') || get('last')) ? (get('first') + ' ' + get('last')).trim() : get('name').replace(/^([^,]+),\s*(?!(?:jr|sr|i+|iv)\b)([^,]+)$/i, '$2 $1');
-    const division = Object.values(DIVISIONS).flat().find(d => d.toLowerCase() === get('division').toLowerCase()) || get('division');
-    return { row: i + 2, name, email: get('email').replace(/^mailto:/i, ''), phone: get('phone'), sport, team: get('team'), division, odd: !!get('team') && !!division && !!DIVISIONS[sport] && !DIVISIONS[sport].includes(division) };
+    const known = S.divisions.filter(d => d.sport === sport || !S.sports[sport]).map(d => d.name), division = known.find(d => d.toLowerCase() === get('division').toLowerCase()) || get('division');
+    return { row: i + 2, name, email: get('email').replace(/^mailto:/i, ''), phone: get('phone'), sport, team: get('team'), division, odd: !!get('team') && !!division && !!S.sports[sport] && !known.includes(division) };
   });
 }
 async function backup() {
@@ -437,7 +443,7 @@ function importer() {
 function preview(rows, r, season) {
   const items = r.rows.map((x, i) => ({ ...x, src: rows[i] })), bad = items.filter(x => x.bad), good = items.filter(x => !x.bad), s = r.sum;
   const line = x => h('div.item', {}, h('div', {}, h('b', {}, x.name || x.email || 'No name'), h('div.muted', {}, [x.email, x.team, x.division].filter(Boolean).join(' · ')),
-    x.bad ? h('div', { style: 'color:var(--bad)' }, 'Row ' + x.src.row + ': ' + x.bad) : h('div.muted', {}, [x.coach_new ? 'New coach' : 'Already on the list', x.team && (x.team_new ? 'new team' : x.linked ? 'joins a team that is already here' : 'already on this team'), x.say, x.src.odd && x.team_new && 'check the division: it is not one of the usual names'].filter(Boolean).join(', '))));
+    x.bad ? h('div', { style: 'color:var(--bad)' }, 'Row ' + x.src.row + ': ' + x.bad) : h('div.muted', {}, [x.coach_new ? 'New coach' : 'Already on the list', x.team && (x.team_new ? 'new team' : x.linked ? 'joins a team that is already here' : 'already on this team'), x.say, x.src.odd && x.team_new && 'check the division: it is not on your list'].filter(Boolean).join(', '))));
   const nothing = !s.coaches && !s.teams && !s.joined;
   app.replaceChildren(h('div.box.sheet', {}, h('h1', {}, 'Check before saving'), h('p', { style: 'margin-bottom:.8rem' }, h('b', {}, plural(s.coaches, 'new coach', 'new coaches') + ' and ' + plural(s.teams, 'new team') + '. '), nothing ? 'There is nothing new to save.' : 'Nothing is saved yet.', bad.length ? ' ' + plural(bad.length, 'row has a problem', 'rows have a problem') + ' and will be left out. You can fix them in your file and import it again; coaches already here are not added twice.' : ''),
     h('div.row', { style: 'margin-bottom:.8rem' }, !nothing && go('Save them', async () => {
@@ -504,12 +510,16 @@ function people() {
   picked = new Set(A.users.filter(u => waiting(u) && picked.has(+u.id)).map(u => +u.id));
   const teamsOf = u => A.teams.filter(t => t.coaches.includes(+u.id)), one = (k, label, list) => {
     const s = select([['', label], ...list], only[k]); s.setAttribute('aria-label', label); if (s.value !== (only[k] || '')) only[k] = s.value = '';
-    s.onchange = () => { only[k] = s.value; show(); }; return s;
+    s.onchange = () => { only[k] = s.value; if (k === 'sport') drawDiv(); show(); }; return s;
+  };
+  const divBox = h('span.slot2'), drawDiv = () => {   // follows the sport filter
+    const s = divSelect(S.divisions, A.teams, only.sport, S.sports, only.division, 'All divisions', { 'aria-label': 'All divisions', onchange: e => { only.division = e.target.value; show(); } });
+    only.division = s.value; divBox.replaceChildren(s);
   };
   const filters = [one('season', 'All seasons', A.seasons.map(s => [String(s.id), s.name])), one('sport', 'All sports', Object.entries(S.sports)),
-    one('division', 'All divisions', [...new Set(A.teams.map(t => t.division).filter(Boolean))].sort().map(d => [d, d])), one('standing', 'Any status', Object.entries(STANDING))];
+    divBox, one('standing', 'Any status', Object.entries(STANDING))];
   const fits = u => (!only.standing || standing(u) === only.standing) && (!(only.season || only.sport || only.division)
-    || teamsOf(u).some(t => (!only.season || t.season_id == only.season) && (!only.sport || t.sport === only.sport) && (!only.division || t.division === only.division)));
+    || teamsOf(u).some(t => (!only.season || t.season_id == only.season) && (!only.sport || t.sport === only.sport) && (!only.division || divKey(t) === only.division)));
   const all = h('input', { type: 'checkbox' }), allText = h('span'), told = h('span.muted', { role: 'status' }), box = h('div.box'), clear = h('button.btn.small', { type: 'button', onclick: () => { picked.clear(); show(); } }, 'Clear');
   const get = h('button.btn.main', { type: 'button', onclick: () => inviteAll('', A.users.filter(u => picked.has(+u.id))) }, 'Get links for selected');
   let seen = [];
@@ -530,7 +540,7 @@ function people() {
         h('div.row', {}, u.active ? go(u.joined ? 'Get password link' : 'Get invite link', () => inviteBox(u), '.small') : null, h('button.btn.small', { onclick: () => edit(u) }, 'Edit')));
     }) : [h('p.muted', {}, 'No coaches match these filters.')])); count();
   };
-  show();
+  drawDiv(); show();
   return [h('div.row.bar', {}, h('h2', { style: 'margin:0' }, 'Coaches and admins'), h('div.row', {}, h('button.btn.main', { onclick: () => edit() }, 'Add a coach'), h('button.btn', { onclick: importer }, 'Import coaches'), A.users.some(waiting) && h('button.btn', { onclick: () => inviteAll() }, 'Invite everyone'))),
     h('div.filters.people', {}, filters), A.users.some(waiting) && h('div.row.picker', {}, h('label.check', {}, all, allText), h('div.row', {}, told, clear, get)), box];
 }

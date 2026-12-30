@@ -7,7 +7,7 @@
 <title>Practice Schedule | Dwarf Giraffe</title>
 <link rel="icon" href="../favicon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
   <header class="site-header sticky">
@@ -44,7 +44,7 @@
       <span class="footer-sports"><a href="../upload/" style="color:inherit">Share photos</a></span>
     </div>
   </footer>
-<script src="ui.js?v=4"></script>
+<script src="ui.js?v=5"></script>
 <script>
 let D, week, month, day, team = '', gym = '', sport = '', division = '', view = localStorage.getItem('dgp-public') || 'week';
 const SPORT = { basketball: 'Basketball', volleyball: 'Girls Volleyball' };
@@ -53,8 +53,8 @@ const card = p => h('div.card.' + p.sport, {}, h('b', {}, p.team), p.division &&
 const short = m => clock(m).replace(':00', '').replace(/ ([AP])M/, (x, c) => c.toLowerCase());
 const uniq = list => [...new Set(list.filter(Boolean))].sort();
 function draw() {
-  const fits = t => (!sport || t.sport === sport) && (!division || t.division === division);
-  const divisions = uniq(D.teams.filter(t => !sport || t.sport === sport).map(t => t.division)); if (!divisions.includes(division)) division = '';
+  const fits = t => (!sport || t.sport === sport) && (!division || divKey(t) === division);
+  const divs = divSelect(D.divisions, D.teams, sport, SPORT, division, 'All divisions', { onchange: e => { division = e.target.value; draw(); } }); division = divs.value;
   const teams = D.teams.filter(fits); if (!teams.some(t => t.id == team)) team = '';
   const show = D.practices.filter(p => fits(p) && (!team || p.team_id == team) && (!gym || p.venue === gym));
   const pick = (label, val, opts, set) => h('label', {}, label, h('select', { onchange: e => { set(e.target.value); draw(); } }, opts.map(([v, t]) => h('option', { value: v, selected: v == val }, t))));
@@ -63,8 +63,8 @@ function draw() {
   const name = isMonth ? 'month' : 'week', first = isMonth ? month <= D.from : week <= D.today, last = isMonth ? nextMonth(month, 1) > D.to : addDays(week, 7) > D.to;
   $('app').replaceChildren(
     h('div.filters', {},
-      pick('Sport', sport, [['', 'All sports'], ...uniq(D.teams.map(t => t.sport)).map(k => [k, SPORT[k]])], v => sport = v),
-      pick('Division', division, [['', 'All divisions'], ...divisions.map(d => [d, d])], v => division = v),
+      pick('Sport', sport, [['', 'All sports'], ...Object.entries(SPORT)], v => sport = v),
+      h('label', {}, 'Division', divs),
       pick('Team', team, [['', 'All teams'], ...teams.map(t => [t.id, t.name + (t.division ? ' (' + t.division + ')' : '') + ', ' + SPORT[t.sport]])], v => team = v),
       pick('Gym', gym, [['', 'All gyms'], ...uniq(D.practices.map(p => p.venue)).map(n => [n, n])], v => gym = v)),
     h('div.row.bar', {},

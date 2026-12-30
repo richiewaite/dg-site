@@ -6,6 +6,10 @@ require_once dirname(__DIR__) . '/admin-auth.php';
 date_default_timezone_set('America/New_York');
 
 const DGP_SPORTS  = ['basketball' => 'Basketball', 'volleyball' => 'Girls Volleyball'];
+const DGP_DIVISIONS = [   // the starting lists, as on the site's sport pages
+    'basketball' => ['Instructional', 'Mites', 'Boys Bantam', 'Boys Minors', 'Boys Majors', 'Boys High School', 'Girls Minors', 'Girls Majors'],
+    'volleyball' => ['Minors', 'Majors', 'High School'],
+];
 const DGP_COOKIE  = 'dgp';
 const DGP_IDLE     = ['admin' => 1200, 'coach' => 3600];   // seconds without activity before sign-out: admins 20 minutes, coaches 60
 const DGP_IDLE_GRACE = 120;         // the page reports activity about once a minute, so the server waits a little longer
@@ -67,6 +71,14 @@ function db() {
         $db->exec('CREATE TABLE IF NOT EXISTS resets(token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires INTEGER NOT NULL)');
         $db->exec('PRAGMA user_version = 2');
     }
+    if ((int)$db->query('PRAGMA user_version')->fetchColumn() < 3) {   // the division lists, which admins can edit
+        $db->beginTransaction();
+        $db->exec('CREATE TABLE IF NOT EXISTS divisions(id INTEGER PRIMARY KEY, sport TEXT NOT NULL, name TEXT NOT NULL, pos INTEGER NOT NULL)');
+        $add = $db->prepare('INSERT INTO divisions(sport, name, pos) VALUES(?,?,?)');
+        foreach (DGP_DIVISIONS as $sport => $names) foreach ($names as $i => $n) $add->execute([$sport, $n, $i]);
+        $db->exec('PRAGMA user_version = 3');
+        $db->commit();
+    }
     if ($lock) { flock($lock, LOCK_UN); fclose($lock); }
     return $db;
 }
@@ -111,6 +123,7 @@ function locked($fn) {
     catch (Throwable $e) { db()->exec('ROLLBACK'); throw $e; }
 }
 
+function divisions() { return rows('SELECT id, sport, name FROM divisions ORDER BY sport, pos, id'); }
 function setting($k) {
     static $all = null;
     if ($all === null) $all = array_map('intval', array_column(rows('SELECT k, v FROM settings'), 'v', 'k')) + DGP_DEFAULTS;
