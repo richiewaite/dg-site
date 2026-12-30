@@ -354,7 +354,7 @@ function practice_email($what, $b, $by, $old = null, $extra = '') {
         . '<style>@media(prefers-color-scheme:dark){.page{background:#0b0f1a!important}.card{background:#161c2c!important}.when{background:#1f2740!important}.text{color:#f2f4fa!important}.soft{color:#b9c0d2!important}}</style></head>'
         . '<body class="page" style="margin:0;padding:0;background:#eef0f5"><table role="presentation" class="page" width="100%" cellpadding="0" cellspacing="0" style="background:#eef0f5"><tr><td align="center" style="padding:24px 12px">'
         . '<table role="presentation" class="card" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;font-family:Arial,Helvetica,sans-serif">'
-        . '<tr><td style="background:#13235B;border-top:5px solid #FFD600;border-bottom:5px solid #FFD600;padding:16px 24px"><table role="presentation" cellpadding="0" cellspacing="0"><tr>'
+        . '<tr><td align="center" style="background:#13235B;border-top:5px solid #FFD600;border-bottom:5px solid #FFD600;padding:16px 24px"><table role="presentation" align="center" cellpadding="0" cellspacing="0"><tr>'
         . '<td style="padding-right:12px"><img src="' . $e(dirname(rtrim(site_url(), '/')) . '/img/dg-logo.png') . '" width="44" height="44" alt="" style="display:block;border:0"></td><td style="color:#ffffff;font-size:17px;font-weight:bold;letter-spacing:.5px">DWARF GIRAFFE</td></tr></table></td></tr>'
         . '<tr><td style="padding:28px 24px 10px"><h1 class="text" style="margin:0 0 4px;font-size:26px;line-height:32px;color:#0a0f1e">' . $e("Practice $what") . '</h1>'
         . '<p class="soft" style="margin:0 0 18px;font-size:17px;line-height:24px;color:#4a5264">' . $e($team) . '</p>'
