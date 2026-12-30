@@ -17,7 +17,7 @@ header('Cache-Control: no-store');
 require __DIR__ . '/admin-auth.php';
 require __DIR__ . '/image-utils.php';
 
-const BK_DATA = ['content.json', 'sport-notices.json', 'announcements.json', 'flyers.json', 'sport-photos.json', 'standings.json', 'album-order.json', 'album-groups.json'];
+const BK_DATA = ['content.json', 'sport-notices.json', 'announcements.json', 'flyers.json', 'sport-photos.json', 'standings.json', 'album-order.json', 'album-groups.json', 'album-names.json'];
 const BK_MAX_BYTES = 20 * 1024 * 1024;
 const BK_IMG = '(?:jpe?g|png|gif|webp)';
 
@@ -180,6 +180,14 @@ if ($action === 'data') {
     if ($name === 'album-groups.json') {
         foreach ($data as $p => $g) if (!dg_is_album_path((string)$p) || dg_clean_group($g) !== $g) fail('album-groups.json does not look right');
         $data = (object)($data + dg_read_json($file));   // albums that are only on this site keep their tile
+    }
+    if ($name === 'album-names.json') {
+        foreach ($data as $k => $n) {
+            $tile = strpos((string)$k, 'tile:') === 0 ? substr($k, 5) : null;
+            $okKey = $tile === null ? dg_is_album_path((string)$k) : $tile !== '' && dg_clean_group($tile) === $tile;
+            if (!$okKey || dg_clean_group($n) !== $n) fail('album-names.json does not look right');
+        }
+        $data = (object)($data + dg_read_json($file));   // names of albums that are only on this site stay
     }
     if (is_file($file)) {
         $keep = DG_PRIVATE_DIR . '/before-import-' . date('Ymd-His') . '-' . $name;

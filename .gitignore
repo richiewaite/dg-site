@@ -19,6 +19,8 @@ album-order.json
 album-order.json.tmp
 album-groups.json
 album-groups.json.tmp
+album-names.json
+album-names.json.tmp
 
 # Parent photo uploads (written by parent-uploads.php, never in git)
 /uploads/photos/
