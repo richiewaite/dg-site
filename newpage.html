@@ -255,10 +255,10 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
 .inner-hero h1,.inner-hero h2.font-display{font-family:'Space Grotesk',sans-serif;font-size:clamp(1.5rem,5vw,2.75rem);text-transform:uppercase;color:#fff}
 .inner-hero .breadcrumb{font-size:.8rem;opacity:.7;margin-bottom:.5rem}
 .inner-hero .breadcrumb a{color:var(--brand)}
-.inner-content{padding-block:3rem 5rem}
+.inner-content{padding-block:1.5rem 5rem}
 
 /* ---- ABOUT TABS ---- */
-.tab-bar{display:flex;gap:.5rem;flex-wrap:wrap;padding:1.5rem 0 0;border-bottom:2px solid var(--border);margin-bottom:2rem}
+.tab-bar{display:flex;gap:.5rem;flex-wrap:wrap;border-bottom:2px solid var(--border);margin-bottom:2rem}
 .tab-btn{background:none;border:none;padding:.6rem 1.25rem;font-size:.88rem;font-weight:600;cursor:pointer;border-radius:.5rem .5rem 0 0;color:var(--muted);transition:color .15s}
 .tab-btn.active{color:var(--primary-text);border-bottom:2px solid var(--primary);margin-bottom:-2px}
 .tab-panel{display:none}
@@ -385,7 +385,7 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
 .adm-sport.compact .adm-sport-head{font-size:.95rem;padding:.4rem .75rem;flex-wrap:nowrap}
 
 /* ---- CONTACT PAGE ---- */
-.contact-cards{display:grid;gap:1rem;margin-top:2rem}
+.contact-cards{display:grid;gap:1rem}
 @media(min-width:580px){.contact-cards{grid-template-columns:repeat(2,1fr)}}
 .contact-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:1.5rem;display:flex;gap:1rem;align-items:flex-start}
 .contact-icon{font-size:1.5rem;flex-shrink:0}
@@ -920,7 +920,7 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
     </div>
   </div>
 
-  <section class="section">
+  <section class="section" style="padding-top:1.5rem">
     <div class="wrap" id="standings-content">
       <!-- populated by loadStandingsPage() -->
     </div>
