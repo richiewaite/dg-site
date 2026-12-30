@@ -40,3 +40,12 @@ async function api(a, data) {
   if (!r.ok) throw Object.assign(new Error(r.error), r);
   return r;
 }
+// Every division, grouped by sport. Names a team has that are not on the list (an old or imported one) come last.
+const divKey = t => t.sport + '|' + t.division;
+function divSelect(list, teams, sport, names, value, first, props) {
+  const groups = {};
+  for (const d of [...list, ...teams.map(t => ({ sport: t.sport, name: t.division }))]) if (d.name && (!sport || d.sport === sport) && !(groups[d.sport] ??= []).includes(d.name)) groups[d.sport].push(d.name);
+  const el = h('select', props, h('option', { value: '' }, first), Object.entries(groups).map(([s, l]) => h('optgroup', { label: names[s] }, l.map(n => h('option', { value: s + '|' + n }, n)))));
+  el.value = value || ''; if (el.selectedIndex < 0) el.value = '';
+  return el;
+}

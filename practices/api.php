@@ -90,6 +90,7 @@ try {
         if (!setting('public_page')) out(['on' => false]);
         $today = date('Y-m-d'); $from = date('Y-m-01'); $to = date('Y-m-t', strtotime("$from +1 month"));   // this month and next
         out(['on' => true, 'today' => $today, 'from' => $from, 'to' => $to,
+            'divisions' => array_map(function ($d) { return ['sport' => $d['sport'], 'name' => $d['name']]; }, divisions()),
             'teams' => rows('SELECT t.id, t.name, t.sport, t.division FROM teams t JOIN seasons s ON s.id = t.season_id WHERE s.end >= ? AND s.start <= ? ORDER BY t.sport, t.name', [$from, $to]),
             'practices' => bookings_on(add_days($from, -6), add_days($to, 6))]);   // and the rest of the weeks at both ends
     }
@@ -167,7 +168,7 @@ try {
         if (!$me) out(['user' => null, 'setup' => setup_open(), 'mail' => mail_on()]);
         $teams = my_teams($me);
         $ended = $teams || $me['role'] === 'admin' ? null : (val('SELECT s.name FROM team_coaches tc JOIN teams t ON t.id = tc.team_id JOIN seasons s ON s.id = t.season_id WHERE tc.user_id = ? AND s.end < ? ORDER BY s.end DESC LIMIT 1', [$me['id'], date('Y-m-d')]) ?: null);
-        out(['user' => $me, 'ended' => $ended, 'mail' => mail_on(), 'idle' => idle_limit($me['role']), 'teams' => $teams, 'courts' => courts(), 'sports' => DGP_SPORTS, 'today' => date('Y-m-d'), 'last_open' => last_open_date(),
+        out(['user' => $me, 'ended' => $ended, 'mail' => mail_on(), 'idle' => idle_limit($me['role']), 'teams' => $teams, 'courts' => courts(), 'sports' => DGP_SPORTS, 'divisions' => divisions(), 'today' => date('Y-m-d'), 'last_open' => last_open_date(),
             'rules' => array_combine(array_keys(DGP_DEFAULTS), array_map('setting', array_keys(DGP_DEFAULTS)))]);
     }
     if (!$me) bad('Please sign in again.', ['signin' => true]);
@@ -335,6 +336,34 @@ try {
             else { q('INSERT INTO teams(season_id, name, sport, division) VALUES(?,?,?,?)', [$sid, $n, $sp, $div]); $id = db()->lastInsertId(); note($me, "Added team $n"); }
             q('DELETE FROM team_coaches WHERE team_id = ?', [$id]);
             foreach (array_unique(array_map('intval', (array)($in['coaches'] ?? []))) as $u) if (row('SELECT 1 FROM users WHERE id = ?', [$u])) q('INSERT INTO team_coaches VALUES(?,?)', [$id, $u]);
+        });
+        out([]);
+    case 'divisions_save':   // the whole list, in order; a renamed division is renamed on its teams too
+        $list = $in['list'] ?? null; $new = []; $seen = [];
+        if (!is_array($list) || count($list) > 100) bad('Bad division list.');
+        foreach ($list as $x) {
+            $sp = $x['sport'] ?? ''; if (!is_string($sp) || !isset(DGP_SPORTS[$sp])) bad('Pick a sport.');
+            $n = text_in($x['name'] ?? '', 60, 'Division name'); $key = $sp . '|' . mb_strtolower($n);
+            if (isset($seen[$key])) bad(DGP_SPORTS[$sp] . " has $n twice.");
+            $seen[$key] = 1; $new[] = ['id' => (int)($x['id'] ?? 0), 'sport' => $sp, 'name' => $n];
+        }
+        foreach (DGP_SPORTS as $sp => $label) if (!in_array($sp, array_column($new, 'sport'), true)) bad("$label needs at least one division.");
+        locked(function () use ($me, $new) {
+            $to = [];   // old name => new name, or null when removed
+            foreach (divisions() as $d) {
+                $hit = array_values(array_filter($new, function ($x) use ($d) { return $x['id'] === (int)$d['id'] && $x['sport'] === $d['sport']; }));
+                $same = array_filter($new, function ($x) use ($d) { return $x['sport'] === $d['sport'] && $x['name'] === $d['name']; });   // removed, then typed in again
+                $to[$d['sport'] . '|' . $d['name']] = $hit ? $hit[0]['name'] : ($same ? $d['name'] : null);
+            }
+            foreach (rows('SELECT t.id, t.name, t.sport, t.division, s.end FROM teams t JOIN seasons s ON s.id = t.season_id') as $t) {
+                $k = $t['sport'] . '|' . $t['division'];
+                if (!array_key_exists($k, $to) || $to[$k] === $t['division']) continue;
+                if ($to[$k] !== null) q('UPDATE teams SET division = ? WHERE id = ?', [$to[$k], $t['id']]);
+                elseif ($t['end'] >= date('Y-m-d')) bad("{$t['name']} is in {$t['division']}. Move that team to another division before you remove it.");
+            }
+            q('DELETE FROM divisions');
+            foreach ($new as $i => $x) q('INSERT INTO divisions(id, sport, name, pos) VALUES(?,?,?,?)', [$x['id'] && !val('SELECT 1 FROM divisions WHERE id = ?', [$x['id']]) ? $x['id'] : null, $x['sport'], $x['name'], $i]);
+            note($me, 'Changed the division lists');
         });
         out([]);
     case 'team_delete':
