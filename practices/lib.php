@@ -20,6 +20,8 @@ const DGP_DEFAULTS = [
     'open_time'        => 420,      // minutes after midnight when a new day opens for booking (7:00 AM)
     'per_week'         => 1,        // practices per team, Monday to Sunday
     'public_page'      => 1,        // show practices/index.html to everyone
+    'mail_coaches'     => 1,        // email a team's coaches when its practice is booked, moved or cancelled
+    'mail_admins'      => 0,        // and the other admins
 ];
 
 class DgpError extends Exception {
@@ -236,14 +238,15 @@ function mail_config() {
 }
 function mail_on() { return (bool)mail_config(); }
 // Sends one email through Resend. Returns true only if Resend took it.
-function send_mail($to, $subject, $body) {
+function send_mail($to, $subject, $body, $html = null) {
     $c = mail_config();
     if (!$c || !function_exists('curl_init')) return false;
     $ch = curl_init(getenv('DG_RESEND_URL') ?: 'https://api.resend.com/emails');   // the variable is only for testing
-    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 10,
+    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_TIMEOUT => 8,
         CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $c['key'], 'Content-Type: application/json', 'User-Agent: practice-scheduler'],
-        CURLOPT_POSTFIELDS => json_encode(['from' => $c['from'], 'to' => [$to], 'subject' => $subject, 'text' => $body . "\r\n\r\nDwarf Giraffe Athletic League\r\n"])]);
+        CURLOPT_POSTFIELDS => json_encode(['from' => $c['from'], 'to' => [$to], 'subject' => $subject, 'text' => $body . "\r\n\r\nDwarf Giraffe Athletic League\r\n"] + ($html ? ['html' => $html] : []))]);
     curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+    if ($code === 429) { sleep(1); curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE); }   // too many at once: wait and try again
     if ($code < 200 || $code > 299) error_log("Practice email not sent: Resend answered $code " . curl_error($ch));
     return $code >= 200 && $code <= 299;
 }
@@ -323,9 +326,51 @@ function check_booking($team, $courtId, $date, $start, $admin, $ignoreId = 0, $o
     return $end;
 }
 
-function tell_coaches($teamId, $subject, $body) {
+// The email about one practice: [subject, plain text, HTML]. $what is booked, moved or cancelled.
+function practice_email($what, $b, $by, $old = null, $extra = '') {
+    $day = function ($x) { return (new DateTime($x['date']))->format('l, F j'); };
+    $time = function ($x) { return clock((int)$x['start']) . ' to ' . clock((int)$x['end']); };
+    $place = function ($x) { return "{$x['venue']}, {$x['court']}"; };
+    $team = $b['team'] . ($b['division'] !== '' && stripos($b['team'], $b['division']) === false ? " ({$b['division']})" : '');
+    $gone = $what === 'cancelled'; $url = site_url() . 'coach.html'; $note = $b['note'] ?? '';
+    $button = $gone ? 'Book another time' : 'See or change this practice';
+    $why = 'You get this email because you coach this team or help run the practice schedule.';
+    $text = "Practice $what\r\n\r\n$team\r\n" . $day($b) . "\r\n" . $time($b) . "\r\n" . $place($b)
+        . ($old ? "\r\n\r\nIt was: " . $day($old) . ', ' . $time($old) . ', ' . $place($old) : '')
+        . ($note !== '' && !$gone ? "\r\n\r\nNote: $note" : '') . ($extra !== '' ? "\r\n\r\n$extra" : '')
+        . "\r\n\r\n" . ucfirst($what) . " by {$by['name']}.\r\n\r\n$button: $url\r\n\r\n$why";
+    $e = function ($v) { return htmlspecialchars($v, ENT_QUOTES, 'UTF-8'); };
+    $p = function ($t) use ($e) { return '<p class="soft" style="margin:0 0 14px;font-size:15px;line-height:22px;color:#4a5264">' . $e($t) . '</p>'; };
+    $cut = $gone ? ';text-decoration:line-through' : '';
+    $html = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>' . $e("Practice $what") . '</title>'
+        . '<style>@media(prefers-color-scheme:dark){.page{background:#0b0f1a!important}.card{background:#161c2c!important}.when{background:#1f2740!important}.text{color:#f2f4fa!important}.soft{color:#b9c0d2!important}}</style></head>'
+        . '<body class="page" style="margin:0;padding:0;background:#eef0f5"><table role="presentation" class="page" width="100%" cellpadding="0" cellspacing="0" style="background:#eef0f5"><tr><td align="center" style="padding:24px 12px">'
+        . '<table role="presentation" class="card" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;font-family:Arial,Helvetica,sans-serif">'
+        . '<tr><td style="background:#13235B;border-top:5px solid #FFD600;border-bottom:5px solid #FFD600;padding:16px 24px"><table role="presentation" cellpadding="0" cellspacing="0"><tr>'
+        . '<td style="padding-right:12px"><img src="' . $e(dirname(rtrim(site_url(), '/')) . '/img/dg-logo.png') . '" width="44" height="44" alt="" style="display:block;border:0"></td><td style="color:#ffffff;font-size:17px;font-weight:bold;letter-spacing:.5px">DWARF GIRAFFE</td></tr></table></td></tr>'
+        . '<tr><td style="padding:28px 24px 10px"><h1 class="text" style="margin:0 0 4px;font-size:26px;line-height:32px;color:#0a0f1e">' . $e("Practice $what") . '</h1>'
+        . '<p class="soft" style="margin:0 0 18px;font-size:17px;line-height:24px;color:#4a5264">' . $e($team) . '</p>'
+        . '<table role="presentation" class="when" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f3f9;margin:0 0 18px"><tr><td class="text" style="padding:16px 18px;border-radius:0;color:#0a0f1e;font-size:17px;line-height:26px">'
+        . '<b style="font-size:19px' . $cut . '">' . $e($day($b)) . '</b><br><span style="' . ltrim($cut, ';') . '">' . $e($time($b)) . '<br>' . $e($place($b)) . '</span></td></tr></table>'
+        . ($old ? $p('It was ' . $day($old) . ', ' . $time($old) . ', at ' . $place($old) . '.') : '') . ($note !== '' && !$gone ? $p("Note: $note") : '') . ($extra !== '' ? $p($extra) : '')
+        . $p(ucfirst($what) . " by {$by['name']}.")
+        . '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 20px"><tr><td style="background:#FFD600;border-radius:24px"><a href="' . $e($url) . '" style="display:inline-block;padding:13px 24px;color:#0a0f1e;font-size:16px;font-weight:bold;text-decoration:none">' . $e($button) . '</a></td></tr></table></td></tr>'
+        . '<tr><td style="background:#13235B;padding:16px 24px;color:#dfe4f2;font-size:13px;line-height:20px">Dwarf Giraffe Athletic League<br>' . $e($why) . '</td></tr></table></td></tr></table></body></html>';
+    return ["Practice $what: {$b['team']}, " . nice_date($b['date']) . ' at ' . clock((int)$b['start']), $text, $html];
+}
+// Emails about one practice: to the team's coaches, and to the other admins if the Rules tab says so.
+// Called after the change is saved. A problem with email is noted in the Activity log and never stops a booking.
+function tell_practice($what, $b, $by, $old = null, $extra = '') {
+    static $began = null;
     if (!mail_on()) return;
-    foreach (rows('SELECT u.email FROM team_coaches tc JOIN users u ON u.id = tc.user_id WHERE tc.team_id = ? AND u.active = 1', [$teamId]) as $u) send_mail($u['email'], $subject, $body);
+    try {
+        $to = setting('mail_coaches') ? array_column(rows('SELECT u.email FROM team_coaches tc JOIN users u ON u.id = tc.user_id WHERE tc.team_id = ? AND u.active = 1', [$b['team_id']]), 'email') : [];
+        $admins = setting('mail_admins') ? array_column(rows("SELECT email FROM users WHERE role = 'admin' AND active = 1 AND pass_hash IS NOT NULL AND id <> ?", [$by['id']]), 'email') : [];
+        list($subject, $body, $html) = practice_email($what, $b, $by, $old, $extra);
+        $began = $began ?? microtime(true); $fail = 0;
+        foreach (array_unique(array_merge($to, $admins)) as $e) if (microtime(true) - $began > 20 || !send_mail($e, $subject, $body, $html)) $fail++;   // a slow mail service must not hold up the page
+        if ($fail) note($by, "$fail " . ($fail === 1 ? 'email was' : 'emails were') . ' not sent about: ' . describe($b));
+    } catch (Throwable $e) { error_log('Practice email: ' . $e->getMessage()); }
 }
 function describe($b) {
     $div = $b['division'] !== '' && stripos($b['team'], $b['division']) === false ? " ({$b['division']})" : '';

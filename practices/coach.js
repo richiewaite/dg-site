@@ -300,7 +300,7 @@ function reserve({ date: d, court, start, swap, team }) {
   }, court && h('p', { style: 'margin-bottom:1rem' }, h('b', {}, niceDate(d, true)), h('br'), span(start, start + S.rules.practice_minutes)),
     !court && [field('Team', t), field('Court', c), field('Date', dt), field('Start time', st), h('p.muted', { style: 'margin-bottom:.8rem' }, 'As an admin you can book outside the free hours and go past the weekly limit. You are asked first, and it is marked in Activity. You cannot double-book a court.')],
     court && field('Team', t), field('Note', note),
-    h('p.muted', { style: 'margin-bottom:.9rem' }, 'Practice is ' + S.rules.practice_minutes + ' minutes.' + (S.mail ? ' The team’s coaches get an email.' : '')));
+    h('p.muted', { style: 'margin-bottom:.9rem' }, 'Practice is ' + S.rules.practice_minutes + ' minutes.' + (S.mail && S.rules.mail_coaches ? ' The team’s coaches get an email.' : '')));
 }
 function details(b) {
   const own = isAdmin() || S.teams.some(t => t.id == b.team_id);
@@ -639,10 +639,10 @@ async function blocks() {
       if (rp.value && !un.value) throw new Error('Pick the last date it repeats.');
       try {
         const r = await api('block_add', { venue: +v.value, court: +c.value, date: d.value, start: all.checked ? 0 : +a.value, end: all.checked ? 1440 : +b.value, repeat: rp.value, until: rp.value ? un.value : '', reason: why.value, confirm });
-        dlg.close(); await draw(); say('Added.' + (r.cancelled ? ' ' + r.cancelled + ' booked practice' + (r.cancelled > 1 ? 's were' : ' was') + ' cancelled' + (S.mail ? ' and the coaches were emailed.' : '. Please tell the coaches.') : ''), 'good');
+        dlg.close(); await draw(); say('Added.' + (r.cancelled ? ' ' + r.cancelled + ' booked practice' + (r.cancelled > 1 ? 's were' : ' was') + ' cancelled' + (S.mail && S.rules.mail_coaches ? ' and the coaches are being emailed.' : '. Please tell the coaches.') : ''), 'good');
       } catch (e) {
         if (!e.conflicts) throw e;
-        open('Cancel these practices?', h('p', {}, 'They are already booked at that time. Going ahead cancels them' + (S.mail ? ' and emails the coaches.' : '. Remember to tell the coaches.')), h('ul', { style: 'padding:.6rem 0 1rem 1.2rem' }, e.conflicts.map(x => h('li', {}, x))), h('div.row', {}, go('Go ahead', () => save(true), '.main'), closeBtn('Go back')));
+        open('Cancel these practices?', h('p', {}, 'They are already booked at that time. Going ahead cancels them' + (S.mail && S.rules.mail_coaches ? ' and emails the coaches.' : '. Remember to tell the coaches.')), h('ul', { style: 'padding:.6rem 0 1rem 1.2rem' }, e.conflicts.map(x => h('li', {}, x))), h('div.row', {}, go('Go ahead', () => save(true), '.main'), closeBtn('Go back')));
       }
     };
     form('Close a court', 'Save closure', () => save(false), field('Gym', v), field('Court', c), field('Date', d), h('label.check', {}, all, 'All day'),
@@ -656,9 +656,13 @@ async function blocks() {
       : h('div.msg', {}, 'No closures coming up.')];
 }
 function rules() {
-  const R = S.rules, num = (k, max) => input(R[k], { type: 'number', min: 1, max }), len = num('practice_minutes', 240), win = num('window_days', 120), pw = num('per_week', 7), op = times(R.open_time), pub = h('input', { type: 'checkbox', checked: !!R.public_page });
+  const R = S.rules, num = (k, max) => input(R[k], { type: 'number', min: 1, max }), len = num('practice_minutes', 240), win = num('window_days', 120), pw = num('per_week', 7), op = times(R.open_time), pub = h('input', { type: 'checkbox', checked: !!R.public_page }), mc = h('input', { type: 'checkbox', checked: !!R.mail_coaches }), ma = h('input', { type: 'checkbox', checked: !!R.mail_admins });
   return [h('h2', { style: 'margin-top:0' }, 'Booking rules'), h('div.box.narrow', { style: 'margin-left:0' }, field('Practice length, in minutes', len), field('How many days ahead coaches can book', win), field('Time of day a new day opens for booking', op), field('Practices per team per week, Monday to Sunday', pw), h('label.check', {}, pub, 'Show the public schedule page to everyone'),
-    h('div.row.foot', {}, go('Save rules', async () => { await api('rules_save', { practice_minutes: +len.value, window_days: +win.value, per_week: +pw.value, open_time: +op.value, public_page: pub.checked ? 1 : 0 }); await saved('Rules saved.'); }, '.main'))),
+    h('h3', {}, 'Emails'), h('p.muted', { style: 'margin-bottom:.6rem' }, 'Sent when a practice is booked, moved or cancelled.'),
+    S.mail ? null : h('div.msg', {}, 'Email is not set up on this site yet, so nothing is sent. Your choices here start working once it is.'),
+    h('label.check', {}, mc, 'Email the team’s coaches'), h('label.check', {}, ma, 'Email the other admins too'),
+    S.mail && h('p', { style: 'margin-bottom:.8rem' }, go('Send me a test email', async () => { const r = await api('mail_test'); say('Test sent to ' + r.to + '. If it does not arrive in a few minutes, check the spam folder.', 'good'); }, '.small')),
+    h('div.row.foot', {}, go('Save rules', async () => { await api('rules_save', { practice_minutes: +len.value, window_days: +win.value, per_week: +pw.value, open_time: +op.value, public_page: pub.checked ? 1 : 0, mail_coaches: mc.checked ? 1 : 0, mail_admins: ma.checked ? 1 : 0 }); await saved('Rules saved.'); }, '.main'))),
     h('h2', {}, 'Gyms'), A.venues.map(v => { const n = input(v.name), on = Object.entries(S.sports).map(([k, t]) => [k, t, h('input', { type: 'checkbox', checked: v.sports.split(',').includes(k) })]);
       return h('div.box.narrow', { style: 'margin-left:0' }, field('Name', n), on.map(([, t, b]) => h('label.check', {}, b, t + ' can practice here')), h('div.row', {}, go('Save gym', async () => { await api('venue_save', { id: v.id, name: n.value, sports: on.filter(x => x[2].checked).map(x => x[0]) }); await saved('Gym saved.'); }))); })];
 }
