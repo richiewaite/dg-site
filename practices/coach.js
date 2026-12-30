@@ -40,6 +40,14 @@ function form(title, label, save, ...fields) {
 const whoList = b => [...(b.coaches || '').split('\n').filter(n => n && !b.team.toLowerCase().includes(n.toLowerCase())), divOf(b)].filter(Boolean);
 const whoOf = b => whoList(b).join(', ');
 const divOf = x => x.division && !x.team?.toLowerCase().includes(x.division.toLowerCase()) ? x.division : '';
+// On an edit page: a Delete button in both bars.
+function addDelete(fn) { app.querySelectorAll('.sheet>.bar>.row,.sheet>.foot').forEach(b => b.append(h('button.btn.danger', { type: 'button', onclick: fn }, 'Delete'))); }
+// The page that says what a delete will do, before anything happens.
+function askDelete(title, label, run, ...what) {
+  form(title, label, run, what, h('p', { style: 'margin:.8rem 0' }, h('b', {}, 'This cannot be undone.')));
+  app.querySelector('.sheet').classList.add('del'); if (!app.querySelector('.sheet input')) app.querySelector('.sheet .btn:not(.main)').focus();
+}
+const upcoming = list => { const n = list.reduce((a, t) => a + +t.upcoming, 0); return n ? plural(n, 'upcoming practice') : ''; };
 function confirmBox(title, text, label, fn) { open(title, h('p', { style: 'margin-bottom:1rem' }, text), h('div.row', {}, go(label, async () => { await fn(); dlg.close(); }, '.main'), closeBtn('Go back'))); }
 
 /* ---------- sign-in ---------- */
@@ -328,21 +336,32 @@ function quick() {
 /* ---------- admin ---------- */
 const saved = async msg => { dlg.close(); S = await api('me'); await loadAdmin(); say(msg, 'good'); await draw(); };
 function seasons() {
+  const del = s => {
+    const l = A.teams.filter(t => t.season_id == s.id), up = upcoming(l);
+    askDelete('Delete ' + s.name + '?', 'Delete season', async () => { await api('season_delete', { id: s.id }); await saved('Season deleted.'); },
+      h('p', {}, 'This deletes the season, its free hours, ' + (l.length ? plural(l.length, 'team') + ' and every practice in it' + (up ? ', including ' + up : '') : 'and everything in it') + '. Coaches stay on the Coaches tab.'));
+  };
   const edit = s => {
     const n = input(s?.name, { placeholder: 'Spring 2027' }), a = input(s?.start, { type: 'date' }), b = input(s?.end, { type: 'date' });
     const cp = select([['', 'Start empty'], ...A.seasons.map(x => [x.id, x.name])]), ct = h('input', { type: 'checkbox' });
     form(s ? 'Edit season' : 'New season', 'Save season', async () => { await api('season_save', { id: s?.id, name: n.value, start: a.value, end: b.value, copy_from: +cp.value, copy_teams: ct.checked }).then(r => { if (!s) seasonId = r.id; }); await saved('Season saved.'); },
       field('Name', n), field('First day', a), field('Last day', b),
       !s && A.seasons.length > 0 && [field('Copy free hours from', cp), h('label.check', {}, ct, 'Copy its teams and coaches too')]);
+    if (s) addDelete(() => del(s));
   };
   return [h('div.row.bar', {}, h('h2', { style: 'margin:0' }, 'Seasons'), h('button.btn.main', { onclick: () => edit() }, 'New season')),
     A.seasons.length ? h('div.box', {}, A.seasons.map(s => h('div.item', {}, h('div', {}, h('b', {}, s.name), h('div.muted', {}, niceDate(s.start) + ' to ' + niceDate(s.end) + ', ' + A.teams.filter(t => t.season_id == s.id).length + ' teams')),
-      h('div.row', {}, h('button.btn.small', { onclick: () => edit(s) }, 'Edit'), h('button.btn.small.danger', { onclick: () => confirmBox('Delete ' + s.name + '?', 'This also deletes its teams, free hours and every practice in it. It cannot be undone.', 'Delete season', async () => { await api('season_delete', { id: s.id }); await saved('Season deleted.'); }) }, 'Delete')))))
+      h('div.row', {}, h('button.btn.small', { onclick: () => edit(s) }, 'Edit'), h('button.btn.small.danger', { onclick: () => del(s) }, 'Delete')))))
       : h('div.msg', {}, 'Start here: make a season, set its free hours, add coaches, then add teams.')];
 }
 const seasonPick = () => field('Season', select(A.seasons.map(s => [s.id, s.name]), seasonId, { onchange: e => { seasonId = e.target.value; draw(); } }));
 function teams() {
   if (!A.seasons.length) return h('div.msg', {}, 'Make a season first.');
+  const del = t => {
+    const up = upcoming([t]);
+    askDelete('Delete ' + t.name + '?', 'Delete team', async () => { await api('team_delete', { id: t.id }); await saved('Team deleted.'); },
+      h('p', {}, (up ? 'Its ' + up + (+t.upcoming === 1 ? ' is' : ' are') + ' cancelled, so other teams can book the time. ' : 'It has no upcoming practices. ') + 'Its past practices are deleted too. Its coaches stay on the Coaches tab.'));
+  };
   const edit = t => {
     const n = input(t?.name), dv = divSelect(S.divisions, t ? [t] : [], '', S.sports, t && divKey(t), 'Choose a division');
     const boxes = A.users.filter(u => u.active || t?.coaches.includes(+u.id)).map(u => [u, h('input', { type: 'checkbox', checked: !!t?.coaches.includes(+u.id) })]);
@@ -352,6 +371,7 @@ function teams() {
       const [sport, division] = dv.value.split(/\|(.*)/s);
       await api('team_save', { id: t?.id, season: +seasonId, name: n.value, sport, division, coaches: boxes.filter(x => x[1].checked).map(x => +x[0].id) }); await saved('Team saved.');
     }, field('Team name', n), field('Division', dv), h('p.muted', { style: 'margin:-.4rem 0 .8rem' }, 'Not in the list? Add it with Edit divisions on the Teams tab.'), h('h3', {}, 'Coaches'), boxes.length ? boxes.map(([u, b]) => h('label.check', {}, b, u.name)) : h('p.muted', { style: 'margin-bottom:1rem' }, 'No coaches yet. You can save the team now and add its coach later.'));
+    if (t) addDelete(() => del(t));
   };
   // One list for each sport. Rows keep their id, so a new name also reaches the teams that use it.
   const divs = () => {
@@ -373,7 +393,7 @@ function teams() {
   const list = A.teams.filter(t => t.season_id == seasonId);
   return [h('div.row.end.bar', {}, seasonPick(), h('div.row', {}, h('button.btn.main', { onclick: () => edit() }, 'New team'), h('button.btn', { onclick: importer }, 'Import teams and coaches'), h('button.btn', { onclick: divs }, 'Edit divisions'))),
     list.length ? h('div.box', {}, list.map(t => h('div.item', {}, h('div', {}, h('b', {}, t.name), ' ', tag(t.sport), h('div.muted', {}, [t.division, t.coaches.map(id => A.users.find(u => u.id == id)?.name).join(', ') || 'No coach yet'].filter(Boolean).join(' · '))),
-      h('div.row', {}, h('button.btn.small', { onclick: () => edit(t) }, 'Edit'), h('button.btn.small.danger', { onclick: () => confirmBox('Delete ' + t.name + '?', 'This also deletes its practices. It cannot be undone.', 'Delete team', async () => { await api('team_delete', { id: t.id }); await saved('Team deleted.'); }) }, 'Delete')))))
+      h('div.row', {}, h('button.btn.small', { onclick: () => edit(t) }, 'Edit'), h('button.btn.small.danger', { onclick: () => del(t) }, 'Delete')))))
       : h('div.msg', {}, 'No teams in this season yet.')];
 }
 /* ---------- import from a spreadsheet ---------- */
@@ -487,10 +507,24 @@ function inviteAll(told, chosen) {
   if (!told) say(''); scrollTo(0, 0);
 }
 function people() {
+  const other = u => +u.id !== +S.user.id;   // you cannot tick or delete yourself
   const edit = u => {
     const n = input(u?.name), em = input(u?.email, { type: 'email' }), ph = input(u?.phone, { type: 'tel' }), ro = select([['coach', 'Coach'], ['admin', 'Admin (can change everything)']], u?.role), on = h('input', { type: 'checkbox', checked: !u || !!u.active });
     form(u ? 'Edit ' + u.name : 'New coach', 'Save coach', async () => { const r = await api('user_save', { id: u?.id, name: n.value, email: em.value, phone: ph.value, role: ro.value, active: on.checked }); await saved('Saved.'); if (!u) await inviteBox(A.users.find(x => x.id == r.id), true); },
       field('Name', n), field('Email', em), field('Phone (only admins see it)', ph), field('Access', ro), u && h('label.check', {}, on, 'Can sign in'));
+    if (u && other(u)) addDelete(() => del([u]));
+  };
+  const del = list => {
+    const ids = list.map(u => +u.id), alone = A.teams.filter(t => t.coaches.length && t.coaches.every(id => ids.includes(id)) && A.seasons.find(s => s.id == t.season_id)?.end >= S.today);
+    const up = upcoming(alone), too = h('input', { type: 'checkbox' }), one = list.length === 1, title = one ? list[0].name : plural(list.length, 'person', 'people');
+    askDelete('Delete ' + title + '?', 'Delete ' + (one ? list[0].role : title), async () => {
+      const r = await api('users_delete', { ids, teams: too.checked ? alone.map(t => +t.id) : [] }); picked.clear(); await saved((one ? list[0].name : plural(r.deleted, 'person', 'people')) + ' deleted.');
+    }, !one && h('ul.wholist', {}, list.map(u => h('li', {}, u.name, u.role === 'admin' && h('b', {}, ' (admin)')))),
+      h('p', {}, (one ? 'Their login stops' : 'Their logins stop') + ' working right away and their contact details are removed. The Activity log keeps what they did.'),
+      alone.length > 0 && [h('p', { style: 'margin-top:.8rem' }, h('b', {}, 'Left with no coach: '), alone.map(t => t.name + (t.division ? ' (' + t.division + ')' : '')).join(', ') + '. ' + (up ? up[0].toUpperCase() + up.slice(1) : 'No upcoming practices') + '.'),
+        h('p.muted', {}, 'If you leave the box empty, ' + (alone.length === 1 ? 'the team stays' : 'the teams stay') + (up ? ' and ' + (up.startsWith('1 ') ? 'the practice stays' : 'the practices stay') + ' booked' : '') + ', and you can add a new coach on the Teams tab.'),
+        h('label.check', {}, too, 'Also delete ' + (alone.length === 1 ? 'this team' : 'these teams') + ' and all ' + (alone.length === 1 ? 'its' : 'their') + ' practices')],
+      one && !!+list[0].joined && h('p.muted', {}, 'To only stop them signing in, choose Cancel, then Edit, and untick Can sign in.'));
   };
   // A page, not a pop-up, with the link already made and in plain sight.
   const inviteBox = async (u, added) => {
@@ -507,7 +541,7 @@ function people() {
       h('p.muted', {}, 'The link works once and lasts 14 days. Only the newest link works. To try it yourself, open it in a private window, or it will sign you out here.')));
     scrollTo(0, 0);
   };
-  picked = new Set(A.users.filter(u => waiting(u) && picked.has(+u.id)).map(u => +u.id));
+  picked = new Set(A.users.filter(u => other(u) && picked.has(+u.id)).map(u => +u.id));
   const teamsOf = u => A.teams.filter(t => t.coaches.includes(+u.id)), one = (k, label, list) => {
     const s = select([['', label], ...list], only[k]); s.setAttribute('aria-label', label); if (s.value !== (only[k] || '')) only[k] = s.value = '';
     s.onchange = () => { only[k] = s.value; if (k === 'sport') drawDiv(); show(); }; return s;
@@ -521,28 +555,31 @@ function people() {
   const fits = u => (!only.standing || standing(u) === only.standing) && (!(only.season || only.sport || only.division)
     || teamsOf(u).some(t => (!only.season || t.season_id == only.season) && (!only.sport || t.sport === only.sport) && (!only.division || divKey(t) === only.division)));
   const all = h('input', { type: 'checkbox' }), allText = h('span'), told = h('span.muted', { role: 'status' }), box = h('div.box'), clear = h('button.btn.small', { type: 'button', onclick: () => { picked.clear(); show(); } }, 'Clear');
-  const get = h('button.btn.main', { type: 'button', onclick: () => inviteAll('', A.users.filter(u => picked.has(+u.id))) }, 'Get links for selected');
+  const get = h('button.btn.main', { type: 'button', onclick: () => {
+    const list = A.users.filter(u => picked.has(+u.id)), can = list.filter(waiting); inviteAll(can.length < list.length ? 'Left out: ' + list.filter(u => !waiting(u)).map(u => u.name).join(', ') + '. Links here are only for coaches who have not signed up.' : '', can);
+  } }, 'Get links for selected');
+  const gone = h('button.btn.danger', { type: 'button', onclick: () => del(A.users.filter(u => picked.has(+u.id))) }, 'Delete selected');
   let seen = [];
   const count = () => {
-    const can = seen.filter(waiting), on = can.filter(u => picked.has(+u.id)).length, hid = picked.size - on;
+    const can = seen.filter(other), on = can.filter(u => picked.has(+u.id)).length, hid = picked.size - on;
     all.disabled = !can.length; all.checked = !!can.length && on === can.length; all.indeterminate = on > 0 && on < can.length;
-    allText.textContent = can.length ? 'Select all ' + can.length + ' shown' : 'Nobody here needs an invite';
-    told.textContent = picked.size ? picked.size + ' selected' + (hid ? ' (' + hid + ' not shown)' : '') : ''; get.disabled = !picked.size; clear.hidden = !picked.size;
+    allText.textContent = can.length ? 'Select all ' + can.length + ' shown' : 'Nobody to select';
+    told.textContent = picked.size ? picked.size + ' selected' + (hid ? ' (' + hid + ' not shown)' : '') : ''; get.disabled = !A.users.some(u => waiting(u) && picked.has(+u.id)); gone.disabled = !picked.size; clear.hidden = !picked.size;
   };
-  all.onchange = () => { seen.filter(waiting).forEach(u => all.checked ? picked.add(+u.id) : picked.delete(+u.id)); show(); };
+  all.onchange = () => { seen.filter(other).forEach(u => all.checked ? picked.add(+u.id) : picked.delete(+u.id)); show(); };
   const show = () => {
     seen = A.users.filter(fits);
     box.replaceChildren(...(seen.length ? seen.map(u => {
-      const tick = waiting(u) && h('input', { type: 'checkbox', 'aria-label': 'Select ' + u.name, checked: picked.has(+u.id), onchange: () => { tick.checked ? picked.add(+u.id) : picked.delete(+u.id); count(); } });
+      const tick = other(u) && h('input', { type: 'checkbox', 'aria-label': 'Select ' + u.name, checked: picked.has(+u.id), onchange: () => { tick.checked ? picked.add(+u.id) : picked.delete(+u.id); count(); } });
       const st = standing(u), made = st === 'sent' ? ' (' + new Date((u.invite_expires - 14 * 86400) * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ')' : '';
       return h('div.item.person', {}, h('label', {}, h('span.tick', {}, tick), h('span', {}, h('b', {}, u.name), u.role === 'admin' && ' (admin)', h('span.muted', {}, u.email + (u.phone ? ' · ' + u.phone : '')),
         teamsOf(u).length ? h('span.muted', {}, teamsOf(u).map(t => t.name + (t.division ? ' (' + t.division + ')' : '')).join(', ')) : null, h('span.st.' + st, {}, STANDING[st] + made))),
-        h('div.row', {}, u.active ? go(u.joined ? 'Get password link' : 'Get invite link', () => inviteBox(u), '.small') : null, h('button.btn.small', { onclick: () => edit(u) }, 'Edit')));
+        h('div.row', {}, u.active ? go(u.joined ? 'Get password link' : 'Get invite link', () => inviteBox(u), '.small') : null, h('button.btn.small', { onclick: () => edit(u) }, 'Edit'), other(u) && h('button.btn.small.danger', { onclick: () => del([u]) }, 'Delete')));
     }) : [h('p.muted', {}, 'No coaches match these filters.')])); count();
   };
   drawDiv(); show();
   return [h('div.row.bar', {}, h('h2', { style: 'margin:0' }, 'Coaches and admins'), h('div.row', {}, h('button.btn.main', { onclick: () => edit() }, 'Add a coach'), h('button.btn', { onclick: importer }, 'Import coaches'), A.users.some(waiting) && h('button.btn', { onclick: () => inviteAll() }, 'Invite everyone'))),
-    h('div.filters.people', {}, filters), A.users.some(waiting) && h('div.row.picker', {}, h('label.check', {}, all, allText), h('div.row', {}, told, clear, get)), box];
+    h('div.filters.people', {}, filters), A.users.some(other) && h('div.row.picker', {}, h('label.check', {}, all, allText), h('div.row', {}, told, clear, get, gone)), box];
 }
 async function hours() {
   if (!A.seasons.length) return h('div.msg', {}, 'Make a season first.');
