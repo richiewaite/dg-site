@@ -255,8 +255,7 @@ try {
             note($me, ($old ? 'Moved ' . describe($old) . ' to ' : 'Booked ') . describe($new) . ($broken ? ' | Admin override: ' . implode(' ', $broken) : ''));
             return [$old, $new];
         });
-        tell_coaches($done[1]['team_id'], $done[0] ? 'Your practice was moved' : 'Your practice is booked',
-            ($done[0] ? 'Was: ' . describe($done[0]) . "\r\nNow: " : '') . describe($done[1]) . ($memo !== '' ? "\r\nNote: $memo" : '') . "\r\n\r\nTo move or cancel it: " . site_url() . 'coach.html');
+        tell_practice($done[0] ? 'moved' : 'booked', $done[1], $me, $done[0]);
         out(['text' => describe($done[1])]);
     }
     if ($a === 'cancel') {
@@ -266,7 +265,7 @@ try {
             note($me, 'Cancelled ' . describe($b));
             return $b;
         });
-        tell_coaches($b['team_id'], 'Your practice was cancelled', 'Cancelled: ' . describe($b));
+        tell_practice('cancelled', $b, $me);
         out([]);
     }
 
@@ -495,7 +494,7 @@ try {
             foreach ($dates as $x) q('INSERT INTO blocks(venue_id, court_id, kind, reason, date, start, end, series) VALUES(?,?,?,?,?,?,?,?)', [$v, $c ?: null, 'closed', $why, $x, $s, $e, $series]);
             return $hit;
         });
-        foreach ($hit as $b) tell_coaches($b['team_id'], 'Your practice was cancelled', 'Cancelled: ' . describe($b) . "\r\nReason: " . ($why ?: 'Court closed') . "\r\n\r\nYou can book another time: " . site_url() . 'coach.html');
+        foreach ($hit as $b) tell_practice('cancelled', $b, $me, null, 'Reason: ' . ($why ?: 'Court closed'));
         out(['cancelled' => count($hit)]);
     case 'block_delete':
         $b = row('SELECT * FROM blocks WHERE id = ?', [(int)($in['id'] ?? 0)]);
@@ -507,14 +506,19 @@ try {
 
     case 'rules_save':
         $r = [];
-        foreach (['practice_minutes' => [15, 240], 'window_days' => [1, 120], 'open_time' => [0, 1439], 'per_week' => [1, 7], 'public_page' => [0, 1]] as $k => $lim) {
-            $x = $in[$k] ?? null;
+        foreach (['practice_minutes' => [15, 240], 'window_days' => [1, 120], 'open_time' => [0, 1439], 'per_week' => [1, 7], 'public_page' => [0, 1], 'mail_coaches' => [0, 1], 'mail_admins' => [0, 1]] as $k => $lim) {
+            $x = $in[$k] ?? (strpos($k, 'mail_') === 0 ? setting($k) : null);
             if (!is_int($x) || $x < $lim[0] || $x > $lim[1]) bad("Check the rules: one of the numbers must be between {$lim[0]} and {$lim[1]}.");
             $r[$k] = $x;
         }
         foreach ($r as $k => $x) q('INSERT OR REPLACE INTO settings VALUES(?,?)', [$k, $x]);
         note($me, 'Changed the booking rules');
         out([]);
+    case 'mail_test':
+        if (!mail_on()) bad('Email is not set up on this site yet.');
+        check_fails('mailtest', 10, 'Too many test emails. Please wait 15 minutes.'); add_fail('mailtest');
+        if (!send_mail($me['email'], 'Test email from Dwarf Giraffe practices', "This is a test. Practice emails are working.")) bad('The email service did not accept the test. Check resend_key and mail_from in dg-config.php, and that the domain is verified in Resend.');
+        out(['to' => $me['email']]);
     case 'venue_save':
         $n = text_in($in['name'] ?? '', 60, 'Gym name'); $sp = array_values(array_intersect(array_keys(DGP_SPORTS), (array)($in['sports'] ?? [])));
         if (!$sp) bad('Pick at least one sport for this gym.');
