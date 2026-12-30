@@ -81,6 +81,14 @@ function db() {
         $db->exec('PRAGMA user_version = 3');
         $db->commit();
     }
+    if ((int)$db->query('PRAGMA user_version')->fetchColumn() < 4) {   // the gyms' addresses, for the emails; admins can edit them
+        $db->beginTransaction();
+        $db->exec("ALTER TABLE venues ADD COLUMN address TEXT NOT NULL DEFAULT ''");
+        $db->exec("UPDATE venues SET address = '149-50 15th Road, Whitestone, NY 11357' WHERE id = 1");
+        $db->exec("UPDATE venues SET address = '16-10 Utopia Parkway, Whitestone, NY 11357' WHERE id = 2");
+        $db->exec('PRAGMA user_version = 4');
+        $db->commit();
+    }
     if ($lock) { flock($lock, LOCK_UN); fclose($lock); }
     return $db;
 }
@@ -327,15 +335,15 @@ function check_booking($team, $courtId, $date, $start, $admin, $ignoreId = 0, $o
 }
 
 // The email about one practice: [subject, plain text, HTML]. $what is booked, moved or cancelled.
-function practice_email($what, $b, $by, $old = null, $extra = '') {
+function practice_email($what, $b, $by, $old = null, $extra = '', $why = 'You get this email because you coach this team.') {
     $day = function ($x) { return (new DateTime($x['date']))->format('l, F j'); };
     $time = function ($x) { return clock((int)$x['start']) . ' to ' . clock((int)$x['end']); };
     $place = function ($x) { return "{$x['venue']}, {$x['court']}"; };
     $team = $b['team'] . ($b['division'] !== '' && stripos($b['team'], $b['division']) === false ? " ({$b['division']})" : '');
+    $address = trim($b['address'] ?? ''); $map = 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($address);
     $gone = $what === 'cancelled'; $url = site_url() . 'coach.html'; $note = $b['note'] ?? '';
     $button = $gone ? 'Book another time' : 'See or change this practice';
-    $why = 'You get this email because you coach this team or help run the practice schedule.';
-    $text = "Practice $what\r\n\r\n$team\r\n" . $day($b) . "\r\n" . $time($b) . "\r\n" . $place($b)
+    $text = "Practice $what\r\n\r\n$team\r\n" . $day($b) . "\r\n" . $time($b) . "\r\n" . $place($b) . ($address !== '' ? "\r\n$address" : '')
         . ($old ? "\r\n\r\nIt was: " . $day($old) . ', ' . $time($old) . ', ' . $place($old) : '')
         . ($note !== '' && !$gone ? "\r\n\r\nNote: $note" : '') . ($extra !== '' ? "\r\n\r\n$extra" : '')
         . "\r\n\r\n" . ucfirst($what) . " by {$by['name']}.\r\n\r\n$button: $url\r\n\r\n$why";
@@ -351,7 +359,8 @@ function practice_email($what, $b, $by, $old = null, $extra = '') {
         . '<tr><td style="padding:28px 24px 10px"><h1 class="text" style="margin:0 0 4px;font-size:26px;line-height:32px;color:#0a0f1e">' . $e("Practice $what") . '</h1>'
         . '<p class="soft" style="margin:0 0 18px;font-size:17px;line-height:24px;color:#4a5264">' . $e($team) . '</p>'
         . '<table role="presentation" class="when" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f3f9;margin:0 0 18px"><tr><td class="text" style="padding:16px 18px;border-radius:0;color:#0a0f1e;font-size:17px;line-height:26px">'
-        . '<b style="font-size:19px' . $cut . '">' . $e($day($b)) . '</b><br><span style="' . ltrim($cut, ';') . '">' . $e($time($b)) . '<br>' . $e($place($b)) . '</span></td></tr></table>'
+        . '<b style="font-size:19px' . $cut . '">' . $e($day($b)) . '</b><br><span style="' . ltrim($cut, ';') . '">' . $e($time($b)) . '<br>' . $e($place($b)) . '</span>'
+        . ($address !== '' ? '<br><a class="soft" href="' . $e($map) . '" style="font-size:13px;line-height:20px;color:#4a5264">' . $e($address) . '</a>' : '') . '</td></tr></table>'
         . ($old ? $p('It was ' . $day($old) . ', ' . $time($old) . ', at ' . $place($old) . '.') : '') . ($note !== '' && !$gone ? $p("Note: $note") : '') . ($extra !== '' ? $p($extra) : '')
         . $p(ucfirst($what) . " by {$by['name']}.")
         . '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 20px"><tr><td style="background:#FFD600;border-radius:24px"><a href="' . $e($url) . '" style="display:inline-block;padding:13px 24px;color:#0a0f1e;font-size:16px;font-weight:bold;text-decoration:none">' . $e($button) . '</a></td></tr></table></td></tr>'
@@ -366,9 +375,14 @@ function tell_practice($what, $b, $by, $old = null, $extra = '') {
     try {
         $to = setting('mail_coaches') ? array_column(rows('SELECT u.email FROM team_coaches tc JOIN users u ON u.id = tc.user_id WHERE tc.team_id = ? AND u.active = 1', [$b['team_id']]), 'email') : [];
         $admins = setting('mail_admins') ? array_column(rows("SELECT email FROM users WHERE role = 'admin' AND active = 1 AND pass_hash IS NOT NULL AND id <> ?", [$by['id']]), 'email') : [];
-        list($subject, $body, $html) = practice_email($what, $b, $by, $old, $extra);
+        $b['address'] = (string)val('SELECT v.address FROM courts c JOIN venues v ON v.id = c.venue_id WHERE c.id = ?', [$b['court_id']]);
+        $mail = practice_email($what, $b, $by, $old, $extra);
+        $copy = practice_email($what, $b, $by, $old, $extra, 'You get this email because you are an admin of the practice schedule.');
         $began = $began ?? microtime(true); $fail = 0;
-        foreach (array_unique(array_merge($to, $admins)) as $e) if (microtime(true) - $began > 20 || !send_mail($e, $subject, $body, $html)) $fail++;   // a slow mail service must not hold up the page
+        foreach (array_unique(array_merge($to, $admins)) as $e) {
+            list($subject, $body, $html) = in_array($e, $to, true) ? $mail : $copy;
+            if (microtime(true) - $began > 20 || !send_mail($e, $subject, $body, $html)) $fail++;   // a slow mail service must not hold up the page
+        }
         if ($fail) note($by, "$fail " . ($fail === 1 ? 'email was' : 'emails were') . ' not sent about: ' . describe($b));
     } catch (Throwable $e) { error_log('Practice email: ' . $e->getMessage()); }
 }

@@ -523,6 +523,7 @@ try {
         $n = text_in($in['name'] ?? '', 60, 'Gym name'); $sp = array_values(array_intersect(array_keys(DGP_SPORTS), (array)($in['sports'] ?? [])));
         if (!$sp) bad('Pick at least one sport for this gym.');
         q('UPDATE venues SET name = ?, sports = ? WHERE id = ?', [$n, implode(',', $sp), (int)($in['id'] ?? 0)]);
+        if (isset($in['address'])) q('UPDATE venues SET address = ? WHERE id = ?', [text_in($in['address'], 120), (int)($in['id'] ?? 0)]);
         out([]);
     }
     bad('Not found.');
