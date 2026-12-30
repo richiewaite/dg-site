@@ -663,8 +663,8 @@ function rules() {
     h('label.check', {}, mc, 'Email the team’s coaches'), h('label.check', {}, ma, 'Email the other admins too'),
     S.mail && h('p', { style: 'margin-bottom:.8rem' }, go('Send me a test email', async () => { const r = await api('mail_test'); say('Test sent to ' + r.to + '. If it does not arrive in a few minutes, check the spam folder.', 'good'); }, '.small')),
     h('div.row.foot', {}, go('Save rules', async () => { await api('rules_save', { practice_minutes: +len.value, window_days: +win.value, per_week: +pw.value, open_time: +op.value, public_page: pub.checked ? 1 : 0, mail_coaches: mc.checked ? 1 : 0, mail_admins: ma.checked ? 1 : 0 }); await saved('Rules saved.'); }, '.main'))),
-    h('h2', {}, 'Gyms'), A.venues.map(v => { const n = input(v.name), on = Object.entries(S.sports).map(([k, t]) => [k, t, h('input', { type: 'checkbox', checked: v.sports.split(',').includes(k) })]);
-      return h('div.box.narrow', { style: 'margin-left:0' }, field('Name', n), on.map(([, t, b]) => h('label.check', {}, b, t + ' can practice here')), h('div.row', {}, go('Save gym', async () => { await api('venue_save', { id: v.id, name: n.value, sports: on.filter(x => x[2].checked).map(x => x[0]) }); await saved('Gym saved.'); }))); })];
+    h('h2', {}, 'Gyms'), A.venues.map(v => { const n = input(v.name), ad = input(v.address, { maxlength: 120 }), on = Object.entries(S.sports).map(([k, t]) => [k, t, h('input', { type: 'checkbox', checked: v.sports.split(',').includes(k) })]);
+      return h('div.box.narrow', { style: 'margin-left:0' }, field('Name', n), field('Address, shown in emails', ad), on.map(([, t, b]) => h('label.check', {}, b, t + ' can practice here')), h('div.row', {}, go('Save gym', async () => { await api('venue_save', { id: v.id, name: n.value, address: ad.value, sports: on.filter(x => x[2].checked).map(x => x[0]) }); await saved('Gym saved.'); }))); })];
 }
 async function activity() {
   await loadAdmin();
