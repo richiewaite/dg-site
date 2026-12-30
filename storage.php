@@ -70,6 +70,18 @@ function dg_text_upload($maxBytes) {
     $_FILES['photo'] = $f;
 }
 
+// Folder or file name that is safe on Windows and Linux and inside the site's HTML.
+function dg_safe_name($s) {
+    return preg_match('/^[A-Za-z0-9_][A-Za-z0-9_ .()-]*$/D', $s) && !preg_match('/[ .]$/D', $s) && strpos($s, '..') === false;
+}
+// An album's path inside photos/: 1 to 3 folders, e.g. baseball/fall-2026/game-1.
+function dg_is_album_path($path) {
+    $parts = explode('/', $path);
+    if (count($parts) > 3) return false;
+    foreach ($parts as $p) if (!dg_safe_name($p)) return false;
+    return true;
+}
+
 // Saves an uploaded file (normal or sent as text) to $dest.
 function dg_store_upload($f, $dest) {
     return !empty($f['dg_text']) ? @copy($f['tmp_name'], $dest) : move_uploaded_file($f['tmp_name'], $dest);

@@ -4,7 +4,8 @@
 
 const BK_PART_BYTES = 1024 * 1024 * 1024;   // a new zip is started after about 1 GB
 const BK_AT_ONCE = 3;
-const BK_DATA_NAMES = ['content.json', 'sport-notices.json', 'announcements.json', 'flyers.json', 'sport-photos.json', 'standings.json'];
+const BK_ORDER = 'album-order.json';   // the order albums show in; goes with the photos
+const BK_DATA_NAMES = ['content.json', 'sport-notices.json', 'announcements.json', 'flyers.json', 'sport-photos.json', 'standings.json', BK_ORDER];
 let bkInfo = null, bkEntries = null, bkBusy = false;
 
 // ---------- small helpers
@@ -171,6 +172,7 @@ function downloadPhotos() {
     const i = await adminPost('backup.php', bkForm({action: 'list'}));
     const files = i.files.filter(f => bkIsPhoto(f.path) && (!album || bkAlbumOf(f.path) === album));
     if (!files.length) throw new Error('there are no photos to download');
+    if (!album) files.push(...i.files.filter(f => f.path === BK_ORDER));
     await bkDownload('bk-photos-status', files, album ? [] : i.albums, album ? 'dg-photos-' + album.slice(7).replace(/[^a-z0-9]+/gi, '-') : 'dg-photos');
   });
 }
@@ -181,7 +183,7 @@ function downloadPhotos() {
 function bkCleanPath(p) {
   p = p.replace(/\\/g, '/');
   if (/(^|\/)(__MACOSX\/|\._)/.test(p)) return '';
-  const m = p.match(/^((?:.*?\/)??)((?:photos|flyers|sport-photos)\/.*|(?:content|sport-notices|announcements|flyers|sport-photos|standings)\.json)$/);
+  const m = p.match(/^((?:.*?\/)??)((?:photos|flyers|sport-photos)\/.*|(?:content|sport-notices|announcements|flyers|sport-photos|standings|album-order)\.json)$/);
   return m && !/(^|\/)uploads\/$/i.test(m[1]) ? m[2] : '';
 }
 async function bkReadZip(file) {
@@ -229,7 +231,8 @@ async function chooseImport(input) {
       photos: pics.filter(e => bkIsPhoto(e.path)),
       pictures: pics.filter(e => !bkIsPhoto(e.path)),
       albums: all.filter(e => folder(e) && /^photos\/[^/]/.test(e.path)).map(e => e.path.slice(0, -1)),
-      data: all.filter(e => BK_DATA_NAMES.includes(e.path))
+      order: all.filter(e => e.path === BK_ORDER),
+      data: all.filter(e => BK_DATA_NAMES.includes(e.path) && e.path !== BK_ORDER)
     };
     if (!x.photos.length && !x.albums.length && !x.data.length) throw new Error('No Dwarf Giraffe backup found in there. Choose a zip file made with the download buttons above.');
     bkEntries = x;
@@ -286,6 +289,10 @@ function runImport() {
       done++; bytes += e.size;
       bkProgress(id, `Uploading ${done} of ${bkCount(todo.length, 'picture')} (${bkSize(bytes)} of ${bkSize(total)})`, bytes, total);
     });
+    if (wantPhotos) for (const e of x.order) {
+      try { await post({action: 'data', name: e.path, data: await (await e.read()).text()}); }
+      catch (err) { if (err.stop) throw err; failed.push('The order of the albums: ' + why(err)); }
+    }
     // The lists go last: they point at the pictures sent above.
     let lists = 0;
     if (wantData) for (const e of x.data) {
