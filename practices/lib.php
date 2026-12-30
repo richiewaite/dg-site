@@ -343,10 +343,11 @@ function practice_email($what, $b, $by, $old = null, $extra = '') {
     $address = trim($b['address'] ?? ''); $map = 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($address);
     $gone = $what === 'cancelled'; $url = site_url() . 'coach.html'; $note = $b['note'] ?? '';
     $button = $gone ? 'Book another time' : 'See or change this practice';
+    $noreply = "Please don't reply to this email. No one monitors this mailbox.";
     $text = "Practice $what\r\n\r\n$team\r\n" . $day($b) . "\r\n" . $time($b) . "\r\n" . $place($b) . ($address !== '' ? "\r\n$address" : '')
         . ($old ? "\r\n\r\nIt was: " . $day($old) . ', ' . $time($old) . ', ' . $place($old) : '')
         . ($note !== '' && !$gone ? "\r\n\r\nNote: $note" : '') . ($extra !== '' ? "\r\n\r\n$extra" : '')
-        . "\r\n\r\n" . ucfirst($what) . " by {$by['name']}.\r\n\r\n$button: $url";
+        . "\r\n\r\n" . ucfirst($what) . " by {$by['name']}.\r\n\r\n$button: $url\r\n\r\n$noreply";
     $e = function ($v) { return htmlspecialchars($v, ENT_QUOTES, 'UTF-8'); };
     $p = function ($t) use ($e) { return '<p class="soft" style="margin:0 0 14px;font-size:15px;line-height:22px;color:#4a5264">' . $e($t) . '</p>'; };
     $cut = $gone ? ';text-decoration:line-through' : '';
@@ -363,7 +364,8 @@ function practice_email($what, $b, $by, $old = null, $extra = '') {
         . ($address !== '' ? '<br><a class="soft" href="' . $e($map) . '" style="font-size:13px;line-height:20px;color:#4a5264">' . $e($address) . '</a>' : '') . '</td></tr></table>'
         . ($old ? $p('It was ' . $day($old) . ', ' . $time($old) . ', at ' . $place($old) . '.') : '') . ($note !== '' && !$gone ? $p("Note: $note") : '') . ($extra !== '' ? $p($extra) : '')
         . $p(ucfirst($what) . " by {$by['name']}.")
-        . '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 20px"><tr><td style="background:#FFD600;border-radius:24px"><a href="' . $e($url) . '" style="display:inline-block;padding:13px 24px;color:#0a0f1e;font-size:16px;font-weight:bold;text-decoration:none">' . $e($button) . '</a></td></tr></table></td></tr>'
+        . '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 20px"><tr><td style="background:#FFD600;border-radius:24px"><a href="' . $e($url) . '" style="display:inline-block;padding:13px 24px;color:#0a0f1e;font-size:16px;font-weight:bold;text-decoration:none">' . $e($button) . '</a></td></tr></table>'
+        . '<p class="soft" style="margin:0 0 14px;font-size:13px;line-height:19px;color:#4a5264">' . $e($noreply) . '</p></td></tr>'
         . '<tr><td align="center" style="text-align:center;background:#13235B;padding:15px 12px"><table role="presentation" align="center" cellpadding="0" cellspacing="0" style="margin:0 auto"><tr>'
         . '<td style="padding-right:18px"><a href="https://dwarfgiraffe.com/" style="color:#ffffff;font-size:15px;line-height:26px;text-decoration:underline">dwarfgiraffe.com</a></td>'
         . '<td style="padding-right:12px"><a href="https://www.facebook.com/dwarfgiraffe/"><img src="' . $e(site_url() . 'email-facebook-blue.png') . '" width="26" height="26" alt="Facebook" style="display:block;border:0;color:#ffffff"></a></td>'
