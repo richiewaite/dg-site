@@ -123,6 +123,11 @@ function locked($fn) {
     catch (Throwable $e) { db()->exec('ROLLBACK'); throw $e; }
 }
 
+function delete_team($me, $t) {
+    $n = (int)val('SELECT COUNT(*) FROM bookings WHERE team_id = ?', [$t['id']]);
+    q('DELETE FROM teams WHERE id = ?', [$t['id']]);   // its practices go with it
+    note($me, 'Deleted team ' . $t['name'] . ($t['division'] === '' ? '' : " ({$t['division']})") . ($n ? " and its $n " . ($n === 1 ? 'practice' : 'practices') : ''));
+}
 function divisions() { return rows('SELECT id, sport, name FROM divisions ORDER BY sport, pos, id'); }
 function setting($k) {
     static $all = null;

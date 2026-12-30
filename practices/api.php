@@ -276,7 +276,7 @@ try {
     switch ($a) {
     case 'admin':   // everything the admin screens list
         out(['seasons' => rows('SELECT * FROM seasons ORDER BY start DESC'),
-            'teams' => array_map(function ($t) { $t['coaches'] = array_map('intval', array_column(rows('SELECT user_id FROM team_coaches WHERE team_id = ?', [$t['id']]), 'user_id')); return $t; }, rows('SELECT * FROM teams ORDER BY sport, name')),
+            'teams' => array_map(function ($t) { $t['coaches'] = array_map('intval', array_column(rows('SELECT user_id FROM team_coaches WHERE team_id = ?', [$t['id']]), 'user_id')); return $t; }, rows('SELECT t.*, (SELECT COUNT(*) FROM bookings b WHERE b.team_id = t.id AND b.date >= ?) upcoming FROM teams t ORDER BY t.sport, t.name', [date('Y-m-d')])),
             'users' => rows('SELECT id, name, email, phone, role, active, pass_hash IS NOT NULL joined, invite_expires FROM users ORDER BY name'),
             'venues' => rows('SELECT * FROM venues ORDER BY id'),
             'log' => rows('SELECT at, who, what FROM log ORDER BY id DESC LIMIT 60')]);
@@ -369,8 +369,7 @@ try {
     case 'team_delete':
         $t = row('SELECT * FROM teams WHERE id = ?', [(int)($in['id'] ?? 0)]);
         if (!$t) bad('That team is already gone.');
-        q('DELETE FROM teams WHERE id = ?', [$t['id']]);
-        note($me, "Deleted team {$t['name']} and its practices");
+        delete_team($me, $t);
         out([]);
 
     case 'user_save':
@@ -388,6 +387,28 @@ try {
         $id = (int)db()->lastInsertId();
         note($me, "Added $role $n");
         out(['id' => $id]);
+    case 'users_delete':   // teams = the teams to delete with them; any other team stays, without that coach
+        $ids = array_values(array_unique(array_map('intval', (array)($in['ids'] ?? [])))); $tids = array_unique(array_map('intval', (array)($in['teams'] ?? [])));
+        if (!$ids || count($ids) > 500) bad('Pick who to delete.');
+        if (in_array((int)$me['id'], $ids, true)) bad('You cannot delete yourself. Another admin can do it.');
+        $n = locked(function () use ($me, $ids, $tids) {
+            // Checked again now that nobody else can write, so two admins cannot delete each other.
+            if (!val("SELECT 1 FROM users WHERE id = ? AND role = 'admin' AND active = 1", [$me['id']])) bad('Only an admin can do that.');
+            $n = 0; $theirs = [];
+            foreach ($ids as $id) {
+                $u = row('SELECT id, name, role FROM users WHERE id = ?', [$id]);
+                if (!$u) continue;   // already gone
+                foreach (rows('SELECT team_id FROM team_coaches WHERE user_id = ?', [$id]) as $x) $theirs[(int)$x['team_id']] = 1;
+                q('DELETE FROM users WHERE id = ?', [$id]);
+                note($me, "Deleted {$u['role']} {$u['name']}"); $n++;
+            }
+            foreach ($tids as $id) {
+                $t = isset($theirs[$id]) ? row('SELECT * FROM teams WHERE id = ?', [$id]) : null;
+                if ($t && !row('SELECT 1 FROM team_coaches WHERE team_id = ?', [$id])) delete_team($me, $t);
+            }
+            return $n;
+        });
+        out(['deleted' => $n]);
     case 'invite_many':   // links for up to 10 coaches at a time; the page repeats this for the whole list
         $done = [];
         foreach (array_slice(array_unique(array_map('intval', (array)($in['ids'] ?? []))), 0, 10) as $id) {
@@ -478,7 +499,10 @@ try {
         out(['cancelled' => count($hit)]);
     case 'block_delete':
         $b = row('SELECT * FROM blocks WHERE id = ?', [(int)($in['id'] ?? 0)]);
-        if ($b) !empty($in['series']) ? q('DELETE FROM blocks WHERE series = ? AND date >= ?', [$b['series'], $b['date']]) : q('DELETE FROM blocks WHERE id = ?', [$b['id']]);
+        if ($b) {
+            !empty($in['series']) ? q('DELETE FROM blocks WHERE series = ? AND date >= ?', [$b['series'], $b['date']]) : q('DELETE FROM blocks WHERE id = ?', [$b['id']]);
+            note($me, 'Removed the closure on ' . date('D M j', strtotime($b['date'])) . ' at ' . val('SELECT name FROM venues WHERE id = ?', [$b['venue_id']]) . (!empty($in['series']) ? ' and all later ones' : ''));
+        }
         out([]);
 
     case 'rules_save':
