@@ -24,8 +24,8 @@ const span = (a, b) => clock(a).replace(/ [AP]M$/, x => (a % 1440 < 720) === (b 
 
 // A practice past the weekly limit, which only an admin can add.
 const extraTag = (b, text = 'Extra practice') => +b.extra ? h('span.extra', { title: 'Extra practice added by the league' }, text) : null;
-// Each gym has its own color (.gym1, .gym2, .gym3 in style.css), the same on every screen.
-const gymClass = venueId => 'gym' + ((venueId - 1) % 3 + 1);
+// Each gym has its own color (.gym1 to .gym6 in style.css; a seventh gym starts over), the same on every screen.
+const gymClass = venueId => 'gym' + ((venueId - 1) % 6 + 1);
 const gymTag = (venueId, text) => h('span.gym.' + gymClass(venueId), {}, text);
 const gymKey = (courts, ...more) => { const m = new Map(courts.map(c => [+c.venue_id, c.venue])); return m.size > 1 || more.length ? h('div.key', {}, m.size > 1 && [...m].sort((a, b) => a[0] - b[0]).map(([v, n]) => gymTag(v, n)), more) : null; };
 
@@ -38,6 +38,7 @@ async function api(a, data) {
   // The page is older than the server's copy: offer the new one.
   if (r.v && r.v !== (api.v ??= r.v) && !$('newer')) document.querySelector('main')?.prepend(h('div.msg.move', { id: 'newer' }, 'This page has been updated. ', h('button.btn.small.main', { onclick: () => location.reload() }, 'Reload')));
   if (!r.ok) throw Object.assign(new Error(r.error), r);
+  if (r.gyms && S?.user) S.courts = r.gyms;   // coach.js: an admin may have changed the gyms since this page opened
   return r;
 }
 // Every division, grouped by sport. Names a team has that are not on the list (an old or imported one) come last.
