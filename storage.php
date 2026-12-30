@@ -82,6 +82,23 @@ function dg_is_album_path($path) {
     return true;
 }
 
+// The tile an album sits inside on the Photo Albums page ('' = it is a tile of its own). $saved is
+// album-groups.json, set in Admin > Photos; an album that isn't in it goes by the sport in its name.
+// Renegades is the league's travel baseball team.
+function dg_album_group($path, $saved) {
+    if (isset($saved[$path]) && is_string($saved[$path])) return $saved[$path];
+    foreach (['baseball' => 'Baseball', 'renegades' => 'Baseball', 'basketball' => 'Basketball', 'volleyball' => 'Girls Volleyball'] as $word => $group) {
+        if (stripos($path, $word) !== false) return $group;
+    }
+    return '';
+}
+// A tile name that is fine to save, or null.
+function dg_clean_group($s) {
+    if (!is_string($s) || !preg_match('//u', $s)) return null;
+    $s = trim(preg_replace('/\s+/u', ' ', $s));
+    return preg_match('/^[^\x00-\x1f<>]{0,40}$/Du', $s) ? $s : null;
+}
+
 // Saves an uploaded file (normal or sent as text) to $dest.
 function dg_store_upload($f, $dest) {
     return !empty($f['dg_text']) ? @copy($f['tmp_name'], $dest) : move_uploaded_file($f['tmp_name'], $dest);

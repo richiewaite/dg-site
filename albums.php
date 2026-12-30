@@ -1,11 +1,16 @@
 <?php
 // Photo albums.
-// GET:  public JSON list of every album [{path, dir, files}], in the order the site shows them.
+// GET:  public JSON list of every album [{path, dir, group, files}], in the order the site shows them.
+//       group is the tile the album sits inside (e.g. Baseball); '' = a tile of its own.
 // POST: admin: pw, order (JSON list of album paths, first = shown first). Saves that order.
+//       or: pw, album, group. Puts that album inside a tile ('' = on its own). Photos don't move.
+// Tiles set by an admin are in album-groups.json (not in git).
 // The order is in album-order.json (not in git). Albums that are not in it come last, by name.
 header('Content-Type: application/json');
 header('Cache-Control: no-store');
+require __DIR__ . '/storage.php';
 const ORDER_FILE = __DIR__ . '/album-order.json';
+const GROUPS_FILE = __DIR__ . '/album-groups.json';
 
 function fail($msg, $code = 400) {
     http_response_code($code);
@@ -15,8 +20,19 @@ function fail($msg, $code = 400) {
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     require __DIR__ . '/admin-auth.php';
-    require __DIR__ . '/image-utils.php';
+    require_once __DIR__ . '/image-utils.php';
     dg_require_admin($_POST['pw'] ?? '');
+    if (isset($_POST['group'])) {
+        $album = $_POST['album'] ?? '';
+        $group = dg_clean_group($_POST['group']);
+        if (!is_string($album) || !dg_is_album_path($album) || !is_dir(__DIR__ . '/photos/' . $album)) fail('Not an album');
+        if ($group === null) fail('Please use a shorter, plain tile name (up to 40 letters)');
+        $groups = dg_read_json(GROUPS_FILE);
+        $groups[$album] = $group;
+        dg_write_json(GROUPS_FILE, (object)$groups);
+        echo json_encode(['ok' => true, 'group' => $group]);
+        exit;
+    }
     $order = json_decode((string)($_POST['order'] ?? ''), true);
     if (!is_array($order) || count($order) > 2000) fail('Bad data');
     $clean = [];
@@ -63,6 +79,10 @@ if (is_dir($base)) {
         scanLeaves($d, basename($d), $out);
     }
 }
+
+$groups = is_file(GROUPS_FILE) ? json_decode((string)file_get_contents(GROUPS_FILE), true) : null;
+foreach ($out as &$a) $a['group'] = dg_album_group($a['path'], is_array($groups) ? $groups : []);
+unset($a);
 
 $order = is_file(ORDER_FILE) ? json_decode((string)file_get_contents(ORDER_FILE), true) : null;
 if (is_array($order)) {

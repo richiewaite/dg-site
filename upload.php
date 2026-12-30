@@ -99,7 +99,8 @@ dg_text_upload(MAX_SIZE);
 
 // Directory-only creation (no file)
 if (empty($_FILES['photo']['name'])) {
-    echo json_encode(['ok' => true, 'dir' => $dirName, 'path' => null]);
+    $groups = json_decode((string)@file_get_contents(__DIR__ . '/album-groups.json'), true);
+    echo json_encode(['ok' => true, 'dir' => $dirName, 'path' => null, 'group' => dg_album_group($dirName, is_array($groups) ? $groups : [])]);
     exit;
 }
 

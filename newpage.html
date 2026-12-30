@@ -307,6 +307,11 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
 .photo-album:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,.18)}
 .photo-album-thumb{aspect-ratio:4/3;width:100%;object-fit:cover;display:block}
 .photo-album-placeholder{aspect-ratio:4/3;width:100%;background:var(--border);display:flex;align-items:center;justify-content:center;font-size:2.5rem;color:var(--muted)}
+.photo-group{box-shadow:4px -4px 0 -1px var(--card),4px -4px 0 0 var(--border),8px -8px 0 -2px var(--card),8px -8px 0 -1px var(--border)}
+.photo-group:hover{box-shadow:4px -4px 0 -1px var(--card),4px -4px 0 0 var(--border),8px -8px 0 -2px var(--card),8px -8px 0 -1px var(--border),0 8px 24px rgba(0,0,0,.18)}
+.photos-grid:has(.photo-group){padding:8px 8px 0 0;row-gap:1.4rem}
+.photos-back{margin-bottom:1.25rem;background:none;border:1.5px solid var(--border);color:var(--fg);font-size:.85rem;font-weight:600;padding:.5rem 1rem;border-radius:9999px;cursor:pointer}
+.photos-group-title{font-family:'Space Grotesk',sans-serif;font-size:1.3rem;font-weight:800;margin-bottom:1rem}
 .photo-album-info{padding:.8rem 1rem}
 .photo-album-title{font-weight:700;font-size:.92rem;overflow-wrap:anywhere}
 .photo-album-group,.photo-album-count{font-size:.78rem;color:var(--muted)}
@@ -333,6 +338,7 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
 .adm-album{--sc:var(--border);display:flex;flex-direction:column;border-top:4px solid var(--sc);cursor:grab}
 .adm-album.baseball{--sc:#166534}.adm-album.basketball{--sc:#FFD60A}.adm-album.volleyball{--sc:#6d28d9}
 .adm-album.dragging{opacity:.4}
+.adm-album.photo-group{border-top-width:4px}
 .adm-album.drop-before{box-shadow:-5px 0 0 var(--primary-text)}
 .adm-album.drop-after{box-shadow:5px 0 0 var(--primary-text)}
 .adm-album-open{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;width:100%;flex:1;background:none;border:none;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer;position:relative}
@@ -741,9 +747,7 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
       <div id="photos-grid"></div>
       <!-- Album detail view (hidden until album clicked) -->
       <div id="album-detail" style="display:none">
-        <button onclick="closeAlbum()" style="margin-bottom:1.25rem;background:none;border:1.5px solid var(--border);color:var(--fg);font-size:.85rem;font-weight:600;padding:.5rem 1rem;border-radius:9999px;cursor:pointer;display:inline-flex;align-items:center;gap:.4rem">
-          ← Back to Albums
-        </button>
+        <button type="button" id="album-back" class="photos-back" onclick="closeAlbum()">← All albums</button>
         <h3 id="album-detail-title" style="font-family:'Space Grotesk',sans-serif;font-size:1.3rem;font-weight:800;margin-bottom:1rem"></h3>
         <div id="album-detail-grid" class="photo-thumb-grid"></div>
         <p id="album-detail-empty" style="color:var(--muted);font-size:.88rem;display:none">No photos in this album yet. Add some from the Admin panel.</p>
@@ -1043,7 +1047,7 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
       <!-- Photos -->
       <div id="admin-photos" class="admin-panel">
         <h3 style="font-weight:700;margin-bottom:.5rem">Manage Photo Albums</h3>
-        <p style="font-size:.82rem;color:var(--muted);margin-bottom:1rem">These are the same tiles, in the same order, as the Photo Albums page. To change the order, use the arrows or drag a tile with the mouse. <b>First</b> puts an album at the top of the page. Click an album to add or delete its photos. Changes show on the website right away. To back up all albums or copy them to another website, use the <b>Export / Import</b> tab.</p>
+        <p style="font-size:.82rem;color:var(--muted);margin-bottom:1rem">These are the same tiles, in the same order, as the Photo Albums page. Albums of one sport sit inside one tile, such as Baseball: click it to see them. To change the order, use the arrows or drag a tile with the mouse; <b>First</b> puts it at the top. Click an album to add or delete its photos, or to choose which tile it shows inside. Changes show on the website right away. To back up all albums or copy them to another website, use the <b>Export / Import</b> tab.</p>
         <div style="margin-bottom:1.25rem">
           <div style="display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:.5rem;align-items:flex-end">
             <div class="form-group" style="margin:0">
@@ -1183,7 +1187,7 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
       <div id="admin-export" class="admin-panel">
         <h3 style="font-weight:700;margin-bottom:1rem">Export / Import</h3>
         <div class="export-box" style="border:2px solid var(--brand)">
-          <h3>Download everything (backup)</h3><p>All photo albums and their order, sport tile photos, flyers, events, board, sponsors, prices, announcements, status boxes and standings in one zip file. Do this once a month and before big changes. <span id="bk-all-size"></span></p>
+          <h3>Download everything (backup)</h3><p>All photo albums with their order and sport tiles, sport tile photos, flyers, events, board, sponsors, prices, announcements, status boxes and standings in one zip file. Do this once a month and before big changes. <span id="bk-all-size"></span></p>
           <button class="btn-export" onclick="downloadBackup()">Download backup (.zip)</button>
           <div id="bk-all-status" role="status"></div>
           <p style="margin:.9rem 0 0;font-size:.8rem">Not included: photos from parents that nobody has reviewed yet (Uploads tab), because they are private, and the practice schedule, which has its own backup under <a href="practices/coach.html" target="_blank">Practices</a> &gt; Activity.</p>
@@ -1385,7 +1389,7 @@ function navigate(page) {closeMobileNav();
   window.scrollTo(0,0);
   location.hash = page === 'home' ? '' : page;
   if (page === 'standings') loadStandingsPage();
-  if (page === 'photos') closeAlbum();   // always start at the album list
+  if (page === 'photos') { _photoGroup = null; renderPhotos(); closeAlbum(); }   // always start at the album list
 }
 
 function routeStandingsHash(h) {
@@ -1697,32 +1701,60 @@ function renderSponsors() {
   if(pg) pg.innerHTML = chips;
 }
 
-// Inside of an album tile: cover, name, sport/season and photo count. Used by the public page and Admin > Photos.
-function albumTile(p, extra) {
-  const segTitle=s=>s.replace(/-/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
-  const imgs=p.images||[];
-  const thumb=imgs.length?`<img class="photo-album-thumb" src="${escHtml(imgs[0].src)}" alt="${escHtml(p.title)}" loading="lazy" draggable="false">`:`<div class="photo-album-placeholder">📷</div>`;
-  const label=p.dir?segTitle(p.dir.split('/').pop()):p.title;
-  // Albums inside a sport/season folder say so on the card, e.g. "Baseball · Fall 2026"
-  const group=(p.dir||'').split('/').filter(Boolean).slice(0,-1).map(segTitle).join(' · ');
-  return `${thumb}<div class="photo-album-info"><div class="photo-album-title">${escHtml(label)}</div>${group?`<div class="photo-album-group">${escHtml(group)}</div>`:''}<div class="photo-album-count">${imgs.length} photo${imgs.length!==1?'s':''}</div>${extra||''}</div>`;
+// Albums of one sport sit inside one tile (p.group, e.g. "Baseball"); an album without a group is a tile of its own.
+// Turns the flat album list into the tiles of the first page. A group stands where its first album is in the order.
+function photoTiles(list) {
+  const tiles = [], groups = {};
+  list.forEach(p => {
+    const k = (p.group || '').toLowerCase();
+    if (!k) tiles.push({key: 'a' + p.id, albums: [p]});
+    else if (groups[k]) groups[k].albums.push(p);
+    else tiles.push(groups[k] = {key: 'g' + k, group: p.group, albums: [p]});
+  });
+  return tiles;
 }
+const photoTilesIn = (list, group) => list.filter(p => group && (p.group || '').toLowerCase() === group.toLowerCase()).map(p => ({key: 'a' + p.id, albums: [p]}));
+const segTitle = s => s.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+// The album in photos/baseball/ itself would be a second "Baseball" inside the Baseball tile
+const albumName = p => p.group && p.title.toLowerCase() === p.group.toLowerCase() ? p.title + ' Photos' : p.title;
+const photoCount = n => n + ' photo' + (n !== 1 ? 's' : '');
+// Inside of a tile: cover, name and counts. Used by the public page and Admin > Photos.
+function photoTile(t, extra) {
+  const p = t.albums[0], cover = t.albums.map(a => (a.images || [])[0]).find(Boolean);
+  const name = t.group || albumName(p), n = t.albums.reduce((c, a) => c + (a.images || []).length, 0);
+  const thumb = cover ? `<img class="photo-album-thumb" src="${escHtml(cover.src)}" alt="${escHtml(name)}" loading="lazy" draggable="false">` : '<div class="photo-album-placeholder">📷</div>';
+  // Albums in a sport/season folder say so on the card, e.g. "Baseball · Fall 2026"; inside the Baseball tile just "Fall 2026"
+  const where = t.group ? '' : (p.dir || '').split('/').filter(Boolean).slice(0, -1).map(segTitle).filter((s, i) => i || s.toLowerCase() !== (p.group || '').toLowerCase()).join(' · ');
+  return `${thumb}<div class="photo-album-info"><div class="photo-album-title">${escHtml(name)}</div>${where ? `<div class="photo-album-group">${escHtml(where)}</div>` : ''}<div class="photo-album-count">${t.group ? t.albums.length + ' album' + (t.albums.length !== 1 ? 's' : '') + ' · ' : ''}${photoCount(n)}</div>${extra || ''}</div>`;
+}
+let _photoGroup = null;   // group open on the public page, or null for the first page
 function renderPhotos() {
   const grid = document.getElementById('photos-grid');
   if(!DGData.photos.length){ grid.innerHTML='<p style="color:var(--muted)">No albums yet.</p>'; return; }
-
-  // One grid for every album, so they sit side by side with no gaps between sports.
-  // albums.php lists them in the order set in Admin > Photos.
-  grid.innerHTML=`<div class="photos-grid">${DGData.photos.map(p=>`<div class="photo-album" onclick="openAlbum(${p.id})">${albumTile(p)}</div>`).join('')}</div>`;
+  let tiles = photoTilesIn(DGData.photos, _photoGroup);
+  if (!tiles.length) { _photoGroup = null; tiles = photoTiles(DGData.photos); }
+  // One grid, so tiles sit side by side with no gaps between sports.
+  // albums.php lists the albums in the order set in Admin > Photos.
+  grid.innerHTML = (_photoGroup ? `<button type="button" class="photos-back" onclick="openPhotoGroup(null)">← All albums</button><h3 class="photos-group-title">${escHtml(_photoGroup)}</h3>` : '')
+    + `<div class="photos-grid">${tiles.map(t => `<div class="photo-album${t.group ? ' photo-group' : ''}" data-group="${escHtml(t.group || '')}" onclick="${t.group ? 'openPhotoGroup(this.dataset.group)' : `openAlbum(${t.albums[0].id})`}">${photoTile(t)}</div>`).join('')}</div>`;
+}
+function openPhotoGroup(group) {
+  const inside = photoTilesIn(DGData.photos, group);
+  if (inside.length === 1) { openAlbum(inside[0].albums[0].id); return; }   // only one album: no page with a single tile
+  _photoGroup = group;
+  renderPhotos();
+  window.scrollTo(0, 0);
 }
 let _lbAlbumId=null, _lbIdx=0;
 function openAlbum(id) {
   const p = DGData.photos.find(x=>x.id===id);
   if(!p) return;
   _lbAlbumId = id;
+  if (document.getElementById('album-detail').style.display === 'none') window.scrollTo(0, 0);
   document.getElementById('photos-grid').style.display='none';
   document.getElementById('album-detail').style.display='block';
-  document.getElementById('album-detail-title').textContent = p.title;
+  document.getElementById('album-back').textContent = '← ' + (_photoGroup || 'All albums');
+  document.getElementById('album-detail-title').textContent = albumName(p);
   const imgs = p.images||[];
   const empty = document.getElementById('album-detail-empty');
   empty.style.display = imgs.length ? 'none' : '';
@@ -1834,7 +1866,9 @@ function renderAdminEvents() {
       <button class="btn-del" onclick="delEvent(${e.id})">Delete</button>
     </div>`).join('');
 }
-let _admAlbumId = null;   // album open in Admin > Photos, or null for the grid
+let _admAlbumId = null;   // album open in Admin > Photos, or null for the tiles
+let _admGroup = null;     // group open in Admin > Photos, or null for the first page
+const admTiles = () => _admGroup ? photoTilesIn(DGData.photos, _admGroup) : photoTiles(DGData.photos);
 function renderAdminPhotos() {
   // Only for a logged-in admin: otherwise every visitor would download every album photo.
   if (document.getElementById('admin-panel').style.display === 'none') return;
@@ -1843,14 +1877,53 @@ function renderAdminPhotos() {
   if (open) { el.innerHTML = adminAlbumHtml(open); return; }
   _admAlbumId = null;
   if (!all.length) { el.innerHTML = '<p style="color:var(--muted);font-size:.85rem">No albums yet. Create one above, then add photos to it.</p>'; return; }
-  el.innerHTML = `<div class="photos-grid">${all.map((p, i) => {
-    const name = escHtml(p.title), sport = admSportKey((p.dir || '').split('/')[0]) || admSportKey(p.title);
-    const btn = (to, text, label, off) => `<button type="button" data-to="${to}" ${off ? 'disabled' : ''} title="${label}" aria-label="${label}: ${name}" onclick="moveAlbum(${p.id},'${to}')">${text}</button>`;
-    return `<div class="photo-album adm-album ${sport}" data-id="${p.id}" draggable="true">
-      <button type="button" class="adm-album-open" onclick="openAdminAlbum(${p.id})"><span class="adm-album-n">${i + 1}</span>${albumTile(p, '<span class="adm-album-edit">Add or edit photos</span>')}</button>
-      <div class="adm-album-move">${btn('first', 'First', 'Show first', i === 0)}${btn('back', '←', 'Move earlier', i === 0)}${btn('on', '→', 'Move later', i === all.length - 1)}</div>
+  let tiles = admTiles();
+  if (!tiles.length) { _admGroup = null; tiles = admTiles(); }
+  el.innerHTML = (_admGroup ? `<button type="button" class="btn-edit" style="font-size:.85rem;padding:.5rem .9rem;margin-bottom:1rem" onclick="openAdminGroup(null)">← All tiles</button><h4 class="photos-group-title">Inside the ${escHtml(_admGroup)} tile</h4>` : '')
+    + `<div class="photos-grid">${tiles.map((t, i) => {
+    const p = t.albums[0], name = escHtml(t.group || albumName(p)), sport = admSportKey(t.group || p.group || p.title);
+    const btn = (to, text, label, off) => `<button type="button" data-to="${to}" ${off ? 'disabled' : ''} title="${label}" aria-label="${label}: ${name}" onclick="moveTile(this.closest('.adm-album').dataset.key,'${to}')">${text}</button>`;
+    return `<div class="photo-album adm-album ${sport}${t.group ? ' photo-group' : ''}" data-key="${escHtml(t.key)}" data-group="${escHtml(t.group || '')}" draggable="true">
+      <button type="button" class="adm-album-open" onclick="${t.group ? "openAdminGroup(this.closest('.adm-album').dataset.group)" : `openAdminAlbum(${p.id})`}"><span class="adm-album-n">${i + 1}</span>${photoTile(t, `<span class="adm-album-edit">${t.group ? 'Open tile' : 'Add or edit photos'}</span>`)}</button>
+      <div class="adm-album-move">${btn('first', 'First', 'Show first', i === 0)}${btn('back', '←', 'Move earlier', i === 0)}${btn('on', '→', 'Move later', i === tiles.length - 1)}</div>
     </div>`;
   }).join('')}</div>`;
+}
+function openAdminGroup(group) {
+  _admGroup = group;
+  document.getElementById('ph-sport').value = group || '';   // a new album goes in the open tile
+  openAdminAlbum(null);
+}
+// --- The tile an album sits inside
+const photoGroupNames = () => [...new Set([...Object.values(ADM_SPORTS).map(s => s[1]), ...DGData.photos.map(p => p.group).filter(Boolean)])];
+function albumGroupSelect(p) {
+  return `<label style="display:block;margin-top:.9rem;font-size:.85rem;font-weight:600">Show inside this tile<br>
+    <select onchange="chooseAlbumGroup(${p.id},this)" style="margin-top:.3rem;padding:.55rem .7rem;border:1px solid var(--border);border-radius:.5rem;background:var(--bg);color:var(--fg);font-size:.85rem;max-width:100%">
+      <option value="">None: a tile of its own</option>${photoGroupNames().map(g => `<option value="${escHtml(g)}"${g === p.group ? ' selected' : ''}>${escHtml(g)}</option>`).join('')}<option value="+">New tile…</option>
+    </select></label>`;
+}
+async function chooseAlbumGroup(id, sel) {
+  const p = DGData.photos.find(x => x.id === id);
+  if (!p) return;
+  let group = sel.value;
+  if (group === '+') {
+    group = (prompt('Name of the new tile, for example Events:') || '').trim().replace(/\s+/g, ' ');
+    group = photoGroupNames().find(g => g.toLowerCase() === group.toLowerCase()) || group;   // "events" joins "Events"
+    if (!group) { sel.value = p.group || ''; return; }
+  }
+  if (await saveAlbumGroup(p, group)) showSaved(group ? 'Now inside ' + group : 'Now a tile of its own', true);
+}
+async function saveAlbumGroup(p, group) {
+  let ok = true;
+  try {
+    const form = new FormData();
+    form.append('album', p.dir);
+    form.append('group', group);
+    p.group = (await adminPost('albums.php', form)).group;
+  } catch (e) { ok = false; showSaved('Tile not saved: ' + (e instanceof TypeError ? 'could not reach the server' : e.message), false); }
+  if (ok && _admGroup) _admGroup = p.group || null;   // "back" goes to where the album is now
+  renderAdminPhotos(); renderPhotos();
+  return ok;
 }
 function adminAlbumHtml(p) {
   const imgs = p.images || [];
@@ -1859,12 +1932,13 @@ function adminAlbumHtml(p) {
       <img class="admin-photo-thumb" style="width:100px;height:100px" loading="lazy" src="${escHtml(img.src)}" alt="">
       <button type="button" class="admin-photo-del" onclick="delPhotoImg(${p.id},${i})" title="Delete photo" aria-label="Delete photo ${i + 1}">×</button>
     </div>`).join('');
-  return `<button type="button" class="btn-edit" style="font-size:.85rem;padding:.5rem .9rem;margin-bottom:1rem" onclick="openAdminAlbum(null)">← All albums</button>
+  return `<button type="button" class="btn-edit" style="font-size:.85rem;padding:.5rem .9rem;margin-bottom:1rem" onclick="openAdminAlbum(null)">← ${escHtml(_admGroup || 'All tiles')}</button>
     <div style="background:var(--card);border:1px solid var(--border);border-radius:.75rem;padding:1rem">
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.5rem">
-        <div><b style="font-size:1.1rem">${escHtml(p.title)}</b> <span style="color:var(--muted);font-size:.82rem">${imgs.length} photo${imgs.length !== 1 ? 's' : ''}</span>${p.dir ? `<div style="font-size:.75rem;color:var(--muted);overflow-wrap:anywhere">photos/${escHtml(p.dir)}/</div>` : ''}</div>
+        <div><b style="font-size:1.1rem">${escHtml(albumName(p))}</b> <span style="color:var(--muted);font-size:.82rem">${imgs.length} photo${imgs.length !== 1 ? 's' : ''}</span>${p.dir ? `<div style="font-size:.75rem;color:var(--muted);overflow-wrap:anywhere">photos/${escHtml(p.dir)}/</div>` : ''}</div>
         <button class="btn-del" onclick="delPhotoAlbum(${p.id})">Delete Album</button>
       </div>
+      ${p.dir ? albumGroupSelect(p) : ''}
       <label class="btn-add" style="display:inline-block;margin-top:.9rem">+ Upload Photos
         <input type="file" accept="image/*" multiple style="display:none" onchange="uploadPhotosToAlbum(${p.id},this.files,this)">
       </label>
@@ -1880,21 +1954,25 @@ function openAdminAlbum(id) {
 }
 
 // --- Album order (saved right away; the public page uses the same order)
-function moveAlbum(id, to) {
-  const list = DGData.photos, from = list.findIndex(p => p.id === id);
+function moveTile(key, to) {
+  const tiles = admTiles(), from = tiles.findIndex(t => t.key === key);
   const at = to === 'first' ? 0 : to === 'back' ? from - 1 : from + 1;
-  if (from < 0 || at < 0 || at >= list.length) return;
-  placeAlbum(from, at);
+  if (from < 0 || at < 0 || at >= tiles.length) return;
+  placeTile(from, at);
   // Keep the keyboard on the tile that moved, so its arrow can be pressed again.
-  const tile = document.querySelector(`.adm-album[data-id="${id}"]`);
+  const tile = document.querySelector(`.adm-album[data-key="${CSS.escape(key)}"]`);
   if (!tile) return;
   const btn = tile.querySelector(`[data-to="${to}"]`);
   (btn.disabled ? tile.querySelector('.adm-album-move button:not(:disabled)') : btn)?.focus({preventScroll: true});
   tile.scrollIntoView({block: 'nearest'});
 }
-function placeAlbum(from, at) {
-  const list = DGData.photos;
-  list.splice(at, 0, list.splice(from, 1)[0]);
+// Moves a tile among the ones on screen: whole groups on the first page, albums inside an open group.
+function placeTile(from, at) {
+  const tiles = admTiles();
+  tiles.splice(at, 0, tiles.splice(from, 1)[0]);
+  const moved = tiles.flatMap(t => t.albums);
+  if (_admGroup) { let i = 0; DGData.photos = DGData.photos.map(p => moved.includes(p) ? moved[i++] : p); }
+  else DGData.photos = moved;
   renderAdminPhotos(); renderPhotos();
   saveAlbumOrder();
 }
@@ -1918,29 +1996,29 @@ async function saveAlbumOrder(quiet) {
 }
 (function () {   // dragging a tile
   const box = document.getElementById('admin-photo-list');
-  let id = null;
+  let key = null;
   const clear = () => box.querySelectorAll('.drop-before,.drop-after').forEach(t => t.classList.remove('drop-before', 'drop-after'));
   const isAfter = (t, e) => { const r = t.getBoundingClientRect(); return e.clientX > r.left + r.width / 2; };
   box.addEventListener('dragstart', e => {
     const t = e.target.closest('.adm-album'); if (!t) return;
-    id = +t.dataset.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', '');
+    key = t.dataset.key; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', '');
     t.classList.add('dragging');
   });
   box.addEventListener('dragover', e => {
-    if (id === null) return;
+    if (key === null) return;
     e.preventDefault(); clear();
     const t = e.target.closest('.adm-album');
-    if (t && +t.dataset.id !== id) t.classList.add(isAfter(t, e) ? 'drop-after' : 'drop-before');
+    if (t && t.dataset.key !== key) t.classList.add(isAfter(t, e) ? 'drop-after' : 'drop-before');
   });
   box.addEventListener('drop', e => {
-    if (id === null) return;
+    if (key === null) return;
     e.preventDefault(); clear();
-    const t = e.target.closest('.adm-album'), find = x => DGData.photos.findIndex(p => p.id === x);
-    if (!t || +t.dataset.id === id) return;
-    const from = find(id), to = find(+t.dataset.id) + (isAfter(t, e) ? 1 : 0), at = to > from ? to - 1 : to;
-    if (from >= 0 && at !== from) placeAlbum(from, at);
+    const t = e.target.closest('.adm-album'), tiles = admTiles(), find = k => tiles.findIndex(x => x.key === k);
+    if (!t || t.dataset.key === key) return;
+    const from = find(key), to = find(t.dataset.key) + (isAfter(t, e) ? 1 : 0), at = to > from ? to - 1 : to;
+    if (from >= 0 && at !== from) placeTile(from, at);
   });
-  box.addEventListener('dragend', e => { id = null; clear(); e.target.closest?.('.adm-album')?.classList.remove('dragging'); });
+  box.addEventListener('dragend', e => { key = null; clear(); e.target.closest?.('.adm-album')?.classList.remove('dragging'); });
 })();
 function renderAdminBoard() {
   const inStyle = 'padding:.3rem .5rem;border:1px solid var(--border);border-radius:.4rem;background:var(--bg);color:var(--fg);width:100%;box-sizing:border-box;margin-bottom:.25rem;font-size:.85rem';
@@ -2073,10 +2151,16 @@ async function addPhotoAlbum() {
     const r=await fetch('upload.php',{method:'POST',body:form});
     const d=await r.json();
     if(d.ok) {
-      function segTitle(s){ return s.replace(/-/g,' ').replace(/\b\w/g,c=>c.toUpperCase()); }
-      const title=segTitle(game);
+      const title=segTitle(d.dir.split('/').pop());
       let album=DGData.photos.find(p=>p.dir===d.dir);   // the same name again opens the album that is there
-      if(!album) { album={id:Date.now(),title,dir:d.dir,images:[]}; DGData.photos.push(album); if(DGData.photos.length>1) saveAlbumOrder(true); }
+      if(!album) { 
+        album={id:Date.now(),title,dir:d.dir,group:d.group||'',images:[]}; DGData.photos.push(album);
+        if(DGData.photos.length>1) saveAlbumOrder(true);
+        // A tile's name typed as the sport wins, then the sport itself, then the tile that is open.
+        const group=photoGroupNames().find(g=>g.toLowerCase()===sport.toLowerCase())||d.group||_admGroup||'';
+        if(group!==album.group) await saveAlbumGroup(album,group);
+      }
+      _admGroup=album.group||null;
       _admAlbumId=album.id;   // open it, ready for photos
       ['ph-sport','ph-season','ph-game'].forEach(x=>document.getElementById(x).value='');
       renderAdminPhotos(); renderPhotos();
@@ -2088,7 +2172,7 @@ async function delPhotoAlbum(id) {
   const p=DGData.photos.find(x=>x.id===id);
   if(!p) return;
   const n=(p.images||[]).length;
-  if(!confirm('Delete the album "'+p.title+'" and its '+n+' photo'+(n!==1?'s':'')+' from the website for good?')) return;
+  if(!confirm('Delete the album "'+albumName(p)+'" and its '+n+' photo'+(n!==1?'s':'')+' from the website for good?')) return;
   // Server albums (photos/<dir>/) are deleted there first; local-only albums only live in this page.
   if(p.dir) {
     const form=new FormData();
@@ -2160,18 +2244,18 @@ async function loadServerPhotos() {
     if(!r.ok) return;
     const data=await r.json();
     // data is [{path:'baseball/spring-2027/game-1', files:[...]}, ...]
-    function segTitle(s){ return s.replace(/-/g,' ').replace(/\b\w/g,c=>c.toUpperCase()); }
     const local=DGData.photos.filter(p=>p.images&&p.images.some(img=>img.src.startsWith('data:')));
     const serverOnly=[];
     for(const[i,a] of data.entries()){
       const match=local.find(p=>p.dir===a.path);
       if(match){
+        match.group=a.group||'';
         const existing=new Set(match.images.map(x=>x.src));
         a.files.forEach(f=>{ if(!existing.has(f)) match.images.push({src:f,caption:''}); });
       } else {
         const parts=a.path.split('/');
         const title=segTitle(parts[parts.length-1]);
-        serverOnly.push({id:Date.now()+i+100,title,dir:a.path,images:a.files.map(f=>({src:f,caption:''}))});
+        serverOnly.push({id:Date.now()+i+100,title,dir:a.path,group:a.group||'',images:a.files.map(f=>({src:f,caption:''}))});
       }
     }
     DGData.photos=[...local,...serverOnly];

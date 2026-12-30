@@ -17,7 +17,7 @@ header('Cache-Control: no-store');
 require __DIR__ . '/admin-auth.php';
 require __DIR__ . '/image-utils.php';
 
-const BK_DATA = ['content.json', 'sport-notices.json', 'announcements.json', 'flyers.json', 'sport-photos.json', 'standings.json', 'album-order.json'];
+const BK_DATA = ['content.json', 'sport-notices.json', 'announcements.json', 'flyers.json', 'sport-photos.json', 'standings.json', 'album-order.json', 'album-groups.json'];
 const BK_MAX_BYTES = 20 * 1024 * 1024;
 const BK_IMG = '(?:jpe?g|png|gif|webp)';
 
@@ -176,6 +176,10 @@ if ($action === 'data') {
         foreach ($data as $p) if (!is_string($p) || !dg_is_album_path($p)) fail('album-order.json does not look right');
         // Albums that are only on this site keep their order, after the ones from the backup.
         $data = array_values(array_unique(array_merge($data, array_filter(dg_read_json($file), 'is_string'))));
+    }
+    if ($name === 'album-groups.json') {
+        foreach ($data as $p => $g) if (!dg_is_album_path((string)$p) || dg_clean_group($g) !== $g) fail('album-groups.json does not look right');
+        $data = (object)($data + dg_read_json($file));   // albums that are only on this site keep their tile
     }
     if (is_file($file)) {
         $keep = DG_PRIVATE_DIR . '/before-import-' . date('Ymd-His') . '-' . $name;

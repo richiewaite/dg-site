@@ -22,7 +22,7 @@ These files are made by the admin area and are **not in GitHub**. If they are no
   - `sport-notices.json` (messages on the sport pages)
   - `sport-photos.json` and the `sport-photos/` folder
   - `standings.json`
-  - `photos/` (photo albums) and `album-order.json` (the order they show in)
+  - `photos/` (photo albums) , `album-order.json` (the order they show in) and `album-groups.json` (the tiles they sit in, such as Baseball)
 - [ ] The zip does **not** include photos sent in by parents that nobody has reviewed yet. Either review them all in the **Uploads** tab first, or copy `uploads/photos/` and `uploads/parent-uploads.json` with the old host's File Manager. These are private, so don't email them or put them in GitHub.
 - [ ] Very big albums come as more than one zip file. Keep them all.
 - [ ] Some files may not exist. That only means nothing was ever changed in that part of the admin area.
