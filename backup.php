@@ -17,7 +17,7 @@ header('Cache-Control: no-store');
 require __DIR__ . '/admin-auth.php';
 require __DIR__ . '/image-utils.php';
 
-const BK_DATA = ['content.json', 'sport-notices.json', 'announcements.json', 'flyers.json', 'sport-photos.json', 'standings.json'];
+const BK_DATA = ['content.json', 'sport-notices.json', 'announcements.json', 'flyers.json', 'sport-photos.json', 'standings.json', 'album-order.json'];
 const BK_MAX_BYTES = 20 * 1024 * 1024;
 const BK_IMG = '(?:jpe?g|png|gif|webp)';
 
@@ -27,21 +27,14 @@ function fail($msg, $code = 400) {
     exit;
 }
 
-// Folder or file name that is safe on Windows and Linux and inside the site's HTML.
-function bk_safe_name($s) {
-    return preg_match('/^[A-Za-z0-9_][A-Za-z0-9_ .()-]*$/', $s) && !preg_match('/[ .]$/', $s) && strpos($s, '..') === false;
-}
 function bk_is_album($path) {
-    $parts = explode('/', $path);
-    if (array_shift($parts) !== 'photos' || count($parts) < 1 || count($parts) > 3) return false;
-    foreach ($parts as $p) if (!bk_safe_name($p)) return false;
-    return true;
+    return strpos($path, 'photos/') === 0 && dg_is_album_path(substr($path, 7));
 }
 // Pictures a backup may hold: photos/<1 to 3 folders>/<file>, flyers/<file>, sport-photos/<file>.
 function bk_is_picture($path) {
     if (!is_string($path) || !preg_match('/\.' . BK_IMG . '$/i', $path)) return false;
     $dir = dirname($path);
-    return bk_safe_name(basename($path)) && ($dir === 'flyers' || $dir === 'sport-photos' || bk_is_album($dir));
+    return dg_safe_name(basename($path)) && ($dir === 'flyers' || $dir === 'sport-photos' || bk_is_album($dir));
 }
 
 function bk_scan($rel, $depth, &$files, &$albums) {
@@ -167,7 +160,7 @@ if ($action === 'data') {
     $data = json_decode((string)($_POST['data'] ?? ''), true);
     if (!is_array($data)) fail("$name could not be read");
     $isList = $data === [] || array_keys($data) === range(0, count($data) - 1);
-    $wantList = in_array($name, ['announcements.json', 'flyers.json'], true);
+    $wantList = in_array($name, ['announcements.json', 'flyers.json', 'album-order.json'], true);
     if ($data !== [] && $isList !== $wantList) fail("$name does not look right");
     array_walk_recursive($data, function ($v) use ($name) {
         if (is_string($v) && preg_match('/^\s*(javascript|data|vbscript)\s*:/i', $v)) fail("$name holds a link that is not allowed");
@@ -179,6 +172,11 @@ if ($action === 'data') {
         if (!is_string($p) || !preg_match('#^sport-photos/[A-Za-z0-9_.-]+$#', $p)) fail('sport-photos.json does not look right');
     }
     $file = __DIR__ . '/' . $name;
+    if ($name === 'album-order.json') {
+        foreach ($data as $p) if (!is_string($p) || !dg_is_album_path($p)) fail('album-order.json does not look right');
+        // Albums that are only on this site keep their order, after the ones from the backup.
+        $data = array_values(array_unique(array_merge($data, array_filter(dg_read_json($file), 'is_string'))));
+    }
     if (is_file($file)) {
         $keep = DG_PRIVATE_DIR . '/before-import-' . date('Ymd-His') . '-' . $name;
         if (!dg_ensure_private_uploads() || !@copy($file, $keep)) fail('Could not keep a copy of the current ' . $name . ', so nothing was changed', 500);
