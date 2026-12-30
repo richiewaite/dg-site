@@ -188,7 +188,7 @@ try {
             $free[$c['id']] = ['free' => $f, 'slots' => slot_starts($f)];
         }
         $w = week_of($date);
-        out(['date' => $date, 'courts' => $free, 'bookings' => bookings_on($date, $date, true), 'last_open' => last_open_date(),
+        out(['date' => $date, 'gyms' => courts(), 'courts' => $free, 'bookings' => bookings_on($date, $date, true), 'last_open' => last_open_date(),
             'blocks' => blocks_on($date, $date),
             'now' => date('Y-m-d') === $date ? (int)date('G') * 60 + (int)date('i') : (date('Y-m-d') > $date ? 1440 : -1),
             'in_season' => (bool)$inSeason,
@@ -214,7 +214,7 @@ try {
             $days[] = ['date' => $d, 'used' => $used, 'swap' => $swap, 'open' => $open];
         }
         $can = array_map('intval', array_column(array_filter(courts(), function ($c) use ($team) { return in_array($team['sport'], explode(',', $c['sports']), true); }), 'id'));
-        out(['days' => $days, 'booked' => array_values(array_filter(bookings_on(date('Y-m-d'), last_open_date(), true), function ($b) use ($can) { return in_array((int)$b['court_id'], $can, true); }))]);
+        out(['days' => $days, 'gyms' => courts(), 'booked' => array_values(array_filter(bookings_on(date('Y-m-d'), last_open_date(), true), function ($b) use ($can) { return in_array((int)$b['court_id'], $can, true); }))]);
     }
     if ($a === 'find') {   // Quick Book: open courts on one day, nearest the wanted time first; if none, the next openings
         $team = find_team($me, $in['team'] ?? 0); $date = date_in($in['date'] ?? null); $near = minutes_in($in['near'] ?? null); $venue = (int)($in['venue'] ?? 0);
@@ -236,7 +236,7 @@ try {
         $why = $same ? '' : ($why ?: 'There are no free practice times that day.');
         $next = []; $first = $why;
         for ($d = max(date('Y-m-d'), $date); !$same && $d <= last_open_date() && count($next) < 6; $d = add_days($d, 1)) $next = array_merge($next, $look($d));
-        out(['same' => $same, 'why' => $first, 'next' => array_slice($next, 0, 6)]);
+        out(['gyms' => courts(), 'same' => $same, 'why' => $first, 'next' => array_slice($next, 0, 6)]);
     }
     if ($a === 'book') {   // move = id of the practice this one replaces
         $date = date_in($in['date'] ?? null); $start = minutes_in($in['start'] ?? null); $court = (int)($in['court'] ?? 0); $memo = text_in($in['note'] ?? '', 200);
@@ -277,7 +277,7 @@ try {
         out(['seasons' => rows('SELECT * FROM seasons ORDER BY start DESC'),
             'teams' => array_map(function ($t) { $t['coaches'] = array_map('intval', array_column(rows('SELECT user_id FROM team_coaches WHERE team_id = ?', [$t['id']]), 'user_id')); return $t; }, rows('SELECT t.*, (SELECT COUNT(*) FROM bookings b WHERE b.team_id = t.id AND b.date >= ?) upcoming FROM teams t ORDER BY t.sport, t.name', [date('Y-m-d')])),
             'users' => rows('SELECT id, name, email, phone, role, active, pass_hash IS NOT NULL joined, invite_expires FROM users ORDER BY name'),
-            'venues' => rows('SELECT * FROM venues ORDER BY id'),
+            'venues' => rows('SELECT v.*, (SELECT COUNT(*) FROM bookings b JOIN courts c ON c.id = b.court_id WHERE c.venue_id = v.id) practices FROM venues v ORDER BY v.id'),
             'log' => rows('SELECT at, who, what FROM log ORDER BY id DESC LIMIT 60')]);
 
     case 'backup':   // the whole database as one file, without sign-ins and reset links
@@ -445,7 +445,7 @@ try {
     case 'hours':
         $sid = (int)($in['season'] ?? 0); $w = empty($in['week']) ? '' : week_of(date_in($in['week']));
         $custom = $w !== '' && val('SELECT 1 FROM custom_weeks WHERE season_id = ? AND week = ?', [$sid, $w]);
-        out(['week' => $w, 'custom' => (bool)$custom, 'custom_weeks' => array_column(rows('SELECT week FROM custom_weeks WHERE season_id = ? ORDER BY week', [$sid]), 'week'),
+        out(['gyms' => courts(), 'week' => $w, 'custom' => (bool)$custom, 'custom_weeks' => array_column(rows('SELECT week FROM custom_weeks WHERE season_id = ? ORDER BY week', [$sid]), 'week'),
             'hours' => rows('SELECT court_id court, dow, start, end FROM hours WHERE season_id = ? AND week = ? ORDER BY dow, start, court_id', [$sid, $custom ? $w : ''])]);
     case 'hours_save':   // reset = drop the one-week change and go back to the normal week
         $sid = (int)($in['season'] ?? 0); $w = empty($in['week']) ? '' : week_of(date_in($in['week']));
@@ -522,8 +522,45 @@ try {
     case 'venue_save':
         $n = text_in($in['name'] ?? '', 60, 'Gym name'); $sp = array_values(array_intersect(array_keys(DGP_SPORTS), (array)($in['sports'] ?? [])));
         if (!$sp) bad('Pick at least one sport for this gym.');
-        q('UPDATE venues SET name = ?, sports = ? WHERE id = ?', [$n, implode(',', $sp), (int)($in['id'] ?? 0)]);
-        if (isset($in['address'])) q('UPDATE venues SET address = ? WHERE id = ?', [text_in($in['address'], 120), (int)($in['id'] ?? 0)]);
+        $list = $in['courts'] ?? null; $new = []; $seen = [];   // [{id, name}], the gym's whole list; id 0 = a new court
+        if (!is_array($list) || !$list) bad('A gym needs at least one court.');
+        if (count($list) > 12) bad('A gym can have at most 12 courts.');
+        foreach ($list as $x) {
+            $c = text_in($x['name'] ?? '', 30, 'Court name'); $key = mb_strtolower($c);
+            if (isset($seen[$key])) bad("Two courts are called $c. Give each court its own name.");
+            $seen[$key] = 1; $new[] = [(int)($x['id'] ?? 0), $c];
+        }
+        $id = (int)($in['id'] ?? 0);
+        locked(function () use ($me, $in, $n, $sp, $new, &$id) {
+            foreach (rows('SELECT id, name FROM venues') as $v) if ((int)$v['id'] !== $id && mb_strtolower($v['name']) === mb_strtolower($n)) bad("There is already a gym called $n.");
+            $old = $id ? row('SELECT * FROM venues WHERE id = ?', [$id]) : null;
+            if ($id && !$old) bad('That gym is no longer here.');
+            $address = isset($in['address']) ? text_in($in['address'], 120) : ($old['address'] ?? '');
+            if ($old) q('UPDATE venues SET name = ?, sports = ?, address = ? WHERE id = ?', [$n, implode(',', $sp), $address, $id]);
+            else { q('INSERT INTO venues(name, sports, address) VALUES(?,?,?)', [$n, implode(',', $sp), $address]); $id = (int)db()->lastInsertId(); }
+            $keep = array_column($new, 0);
+            foreach (rows('SELECT id, name FROM courts WHERE venue_id = ?', [$id]) as $c) {
+                if (in_array((int)$c['id'], $keep, true)) continue;
+                if (row('SELECT 1 FROM bookings WHERE court_id = ?', [$c['id']])) bad("{$c['name']} has practices on the schedule, so it cannot be removed. To stop new ones, take away its free hours.");
+                q('DELETE FROM courts WHERE id = ?', [$c['id']]);   // its free hours and closures go with it
+            }
+            foreach ($new as list($cid, $name)) {
+                if (!$cid) q('INSERT INTO courts(venue_id, name) VALUES(?,?)', [$id, $name]);
+                elseif (!row('SELECT 1 FROM courts WHERE id = ? AND venue_id = ?', [$cid, $id])) bad('That court is no longer here. Please reload the page.');
+                else q('UPDATE courts SET name = ? WHERE id = ?', [$name, $cid]);
+            }
+            note($me, $old ? "Changed gym $n" : "Added gym $n with " . count($new) . (count($new) === 1 ? ' court' : ' courts'));
+        });
+        out(['id' => $id]);
+    case 'venue_delete':   // only a gym that never had a practice, so no practice history is lost
+        locked(function () use ($me, $in) {
+            $v = row('SELECT * FROM venues WHERE id = ?', [(int)($in['id'] ?? 0)]);
+            if (!$v) bad('That gym is already gone.');
+            if (row('SELECT 1 FROM bookings b JOIN courts c ON c.id = b.court_id WHERE c.venue_id = ?', [$v['id']])) bad("{$v['name']} has practices on the schedule, so it cannot be deleted. To stop new ones, take away its free hours.");
+            if ((int)val('SELECT COUNT(*) FROM venues') < 2) bad('This is the only gym. Add another one before you delete it.');
+            q('DELETE FROM venues WHERE id = ?', [$v['id']]);
+            note($me, "Deleted gym {$v['name']}");
+        });
         out([]);
     }
     bad('Not found.');

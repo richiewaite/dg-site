@@ -221,7 +221,7 @@ async function schedule() {
     h('p.muted', { style: 'margin-top:.6rem' }, shown + (shown === 1 ? ' practice' : ' practices') + ' this day')];
 }
 const STARTED = 'Times that have already started can’t be booked.';
-// Only the courts this team's sport can use: volleyball never sees P.S. 209.
+// Only the courts this team's sport can use, as ticked for each gym.
 function courtsFor(team) {
   const sport = (team || S.teams.find(t => t.id == moving?.team_id))?.sport;
   return S.courts.filter(c => !sport || c.sports.split(',').includes(sport));
@@ -587,12 +587,12 @@ async function hours() {
   if (hoursWeek && (addDays(hoursWeek, 6) < season.start || hoursWeek > season.end)) hoursWeek = '';   // that week belongs to another season
   const r = await api('hours', { season: +seasonId, week: hoursWeek });
   const venues = [...new Map(S.courts.map(c => [c.venue_id, c.venue]))], ofVenue = v => S.courts.filter(c => c.venue_id == v).map(c => +c.id);
-  const opts = venues.flatMap(([v, name]) => [['v' + v, name + ', both courts'], ...S.courts.filter(c => c.venue_id == v).map(c => ['c' + c.id, name + ', ' + c.name])]);
-  // Same times on both courts of a gym are shown as one line.
+  const opts = venues.flatMap(([v, name]) => [...(ofVenue(v).length > 1 ? [['v' + v, name + ', ' + allCourts(v)]] : []), ...S.courts.filter(c => c.venue_id == v).map(c => ['c' + c.id, name + ', ' + c.name])]);
+  // Same times on every court of a gym are shown as one line.
   const toLines = list => { const lines = [], left = list.map(x => ({ ...x }));
   while (left.length) {
     const x = left.shift(), v = S.courts.find(c => c.id == x.court).venue_id, same = left.filter(y => y.dow == x.dow && y.start == x.start && y.end == x.end && ofVenue(v).includes(+y.court));
-    const both = same.length + 1 === ofVenue(v).length; if (both) same.forEach(y => left.splice(left.indexOf(y), 1));
+    const both = same.length && same.length + 1 === ofVenue(v).length; if (both) same.forEach(y => left.splice(left.indexOf(y), 1));
     lines.push({ dow: +x.dow, where: both ? 'v' + v : 'c' + x.court, start: +x.start, end: +x.end });
   }
   return lines; };
@@ -634,7 +634,7 @@ async function blocks() {
   const venues = [...new Map(S.courts.map(c => [c.venue_id, c.venue]))];
   const add = () => {
     const v = select(venues), c = select([]), d = input(S.today, { type: 'date' }), a = times(1080), b = times(1260), all = h('input', { type: 'checkbox' }), rp = select([['', 'Just once'], ['weekly', 'Every week'], ['daily', 'Every day']]), un = input('', { type: 'date' }), why = input('', { placeholder: 'School closed' });
-    const fill = () => c.replaceChildren(h('option', { value: 0 }, 'Both courts'), ...S.courts.filter(x => x.venue_id == v.value).map(x => h('option', { value: x.id }, x.name))); v.onchange = fill; fill();
+    const fill = () => c.replaceChildren(h('option', { value: 0 }, upper(allCourts(v.value))), ...S.courts.filter((x, i, l) => x.venue_id == v.value && l.filter(y => y.venue_id == v.value).length > 1).map(x => h('option', { value: x.id }, x.name))); v.onchange = fill; fill();
     const save = async confirm => {
       if (rp.value && !un.value) throw new Error('Pick the last date it repeats.');
       try {
@@ -651,8 +651,8 @@ async function blocks() {
   const more = b => list.some(x => x.series === b.series && x.date > b.date);
   const del = b => open('Remove this?', h('p', { style: 'margin-bottom:1rem' }, niceDate(b.date) + ', ' + b.venue + '. The free hours open up again.'), h('div.row', {}, go('Remove', async () => { await api('block_delete', { id: b.id }); dlg.close(); await draw(); }, '.main'), more(b) && go('Remove this and all later ones', async () => { await api('block_delete', { id: b.id, series: true }); dlg.close(); await draw(); }), closeBtn('Go back')));
   return [h('div.row.bar', {}, h('h2', { style: 'margin:0' }, 'Closures'), h('button.btn.main', { onclick: add }, 'Close a court')),
-    h('p.sub', { style: 'margin-bottom:.8rem' }, 'Times inside your free hours when coaches cannot book, such as a school holiday or repairs. Close one court or both, for a few hours or all day.'),
-    list.length ? h('div.box', {}, list.map(b => h('div.item', {}, h('div', {}, h('b', {}, 'Closed' + (b.reason ? ': ' + b.reason : '')), h('div.muted', {}, niceDate(b.date) + ', ' + (b.start == 0 && b.end == 1440 ? 'all day' : span(b.start, b.end)) + ', ' + b.venue + ', ' + (b.court || 'both courts'))), h('button.btn.small', { onclick: () => del(b) }, 'Remove'))))
+    h('p.sub', { style: 'margin-bottom:.8rem' }, 'Times inside your free hours when coaches cannot book, such as a school holiday or repairs. Close one court or the whole gym, for a few hours or all day.'),
+    list.length ? h('div.box', {}, list.map(b => h('div.item', {}, h('div', {}, h('b', {}, 'Closed' + (b.reason ? ': ' + b.reason : '')), h('div.muted', {}, niceDate(b.date) + ', ' + (b.start == 0 && b.end == 1440 ? 'all day' : span(b.start, b.end)) + ', ' + b.venue + ', ' + (b.court || allCourts(b.venue_id)))), h('button.btn.small', { onclick: () => del(b) }, 'Remove'))))
       : h('div.msg', {}, 'No closures coming up.')];
 }
 function rules() {
@@ -663,8 +663,35 @@ function rules() {
     h('label.check', {}, mc, 'Email the team’s coaches'), h('label.check', {}, ma, 'Email the other admins too'),
     S.mail && h('p', { style: 'margin-bottom:.8rem' }, go('Send me a test email', async () => { const r = await api('mail_test'); say('Test sent to ' + r.to + '. If it does not arrive in a few minutes, check the spam folder.', 'good'); }, '.small')),
     h('div.row.foot', {}, go('Save rules', async () => { await api('rules_save', { practice_minutes: +len.value, window_days: +win.value, per_week: +pw.value, open_time: +op.value, public_page: pub.checked ? 1 : 0, mail_coaches: mc.checked ? 1 : 0, mail_admins: ma.checked ? 1 : 0 }); await saved('Rules saved.'); }, '.main'))),
-    h('h2', {}, 'Gyms'), A.venues.map(v => { const n = input(v.name), ad = input(v.address, { maxlength: 120 }), on = Object.entries(S.sports).map(([k, t]) => [k, t, h('input', { type: 'checkbox', checked: v.sports.split(',').includes(k) })]);
-      return h('div.box.narrow', { style: 'margin-left:0' }, field('Name', n), field('Address, shown in emails', ad), on.map(([, t, b]) => h('label.check', {}, b, t + ' can practice here')), h('div.row', {}, go('Save gym', async () => { await api('venue_save', { id: v.id, name: n.value, address: ad.value, sports: on.filter(x => x[2].checked).map(x => x[0]) }); await saved('Gym saved.'); }))); })];
+gymList()];
+}
+// "both courts", "all 3 courts", or the name of a gym's only court.
+const allCourts = v => { const l = S.courts.filter(c => c.venue_id == v); return l.length === 1 ? l[0].name : l.length === 2 ? 'both courts' : 'all ' + l.length + ' courts'; };
+const upper = t => t[0].toUpperCase() + t.slice(1);
+function gymList() {
+  const del = v => +v.practices
+    ? open(v.name + ' cannot be deleted', h('p', { style: 'margin-bottom:1rem' }, 'It has ' + plural(+v.practices, 'practice') + ' on the schedule, counting past ones. To stop new ones, take away its times on the Free hours tab.'), closeBtn())
+    : askDelete('Delete ' + v.name + '?', 'Delete gym', async () => { await api('venue_delete', { id: +v.id }); await saved('Gym deleted.'); }, h('p', {}, 'No practices have been booked here. Its courts, free hours and closures are deleted too.'));
+  const edit = v => {
+    const n = input(v?.name, { maxlength: 60 }), ad = input(v?.address, { maxlength: 120, placeholder: 'Street, city, state and ZIP' });
+    const on = Object.entries(S.sports).map(([k, t]) => [k, t, h('input', { type: 'checkbox', checked: !!v?.sports.split(',').includes(k) })]);
+    const rows = h('div'), add = c => {
+      let i = rows.children.length + 1; const used = [...rows.querySelectorAll('input')].map(x => x.value.trim().toLowerCase()); while (used.includes('court ' + i)) i++;
+      const name = input(c ? c.name : 'Court ' + i, { maxlength: 30, 'aria-label': 'Court name', 'data-id': c?.id || 0 }), row = h('div.row.divrow', {}, name, h('button.btn.small.danger', { type: 'button', onclick: () => row.remove() }, 'Remove'));
+      rows.append(row); return name;
+    };
+    v ? S.courts.filter(c => c.venue_id == v.id).forEach(add) : add();
+    form(v ? 'Edit gym' : 'Add a gym', 'Save gym', async () => {
+      if (!n.value.trim()) throw new Error('Give the gym a name.');
+      await api('venue_save', { id: +(v?.id || 0), name: n.value, address: ad.value, sports: on.filter(x => x[2].checked).map(x => x[0]), courts: [...rows.querySelectorAll('input')].map(x => ({ id: +x.dataset.id, name: x.value })) });
+      await saved(v ? 'Gym saved.' : 'Gym added. Coaches can book it once you set its times on the Free hours tab.');
+    }, field('Name', n), field('Address, shown in emails', ad), h('h3', {}, 'Sports'), on.map(([, t, b]) => h('label.check', {}, b, t + ' can practice here')),
+      h('h3', {}, 'Courts'), rows, h('button.btn.small', { type: 'button', style: 'margin:.2rem 0 1rem', onclick: () => add().select() }, 'Add a court'), v && h('p.muted', { style: 'margin-bottom:1rem' }, 'Removing a court also removes its free hours and closures.'));
+    if (v) addDelete(() => del(v));
+  };
+  return [h('div.row.bar', { style: 'margin-top:1.8rem' }, h('h2', { style: 'margin:0' }, 'Gyms'), h('button.btn.main', { onclick: () => edit() }, 'Add a gym')),
+    h('div.box', {}, A.venues.map(v => h('div.item', {}, h('div', {}, gymTag(v.id, v.name), h('div.muted', {}, S.courts.filter(c => c.venue_id == v.id).map(c => c.name).join(', ') + '. ' + v.sports.split(',').map(k => S.sports[k]).join(', ') + '.'), h('div.muted', {}, v.address || 'No address yet')),
+      h('div.row', {}, h('button.btn.small', { onclick: () => edit(v) }, 'Edit'), h('button.btn.small.danger', { onclick: () => del(v) }, 'Delete')))))];
 }
 async function activity() {
   await loadAdmin();

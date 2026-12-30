@@ -1,5 +1,5 @@
-:root{--ink:#0a0f1e;--brand:#FFD60A;--primary:#13235B;--primary-text:#13235B;--bg:#fff;--fg:#111827;--muted:#5b6472;--card:#f9fafb;--border:#d9dde3;--closed:#e3e6ea;--closed-text:#5b6472;--bb:#FFE566;--bb-line:#c79a00;--vb:#d9ccff;--vb-line:#7c5ce0;--link:#1d4ed8;--bad:#b42318;--g1:#13235B;--g1b:#13235B;--g2:#397C80;--g2b:#397C80;--g3:#a61e5a;--g3b:#a61e5a;font-family:Inter,system-ui,sans-serif}
-@media(prefers-color-scheme:dark){:root{--primary-text:#7ab3ff;--bg:#0f1623;--fg:#e5e7eb;--muted:#a3adbb;--card:#1a2335;--border:#2d3f5a;--closed:#1f2937;--closed-text:#a3adbb;--link:#7ab3ff;--bad:#ff9b8f;--g1:#b3c2ff;--g1b:#1f3482;--g2:#8fd0d4;--g2b:#2c666a;--g3:#ff9cc6;--g3b:#8f1d52;color-scheme:dark}}
+:root{--ink:#0a0f1e;--brand:#FFD60A;--primary:#13235B;--primary-text:#13235B;--bg:#fff;--fg:#111827;--muted:#5b6472;--card:#f9fafb;--border:#d9dde3;--closed:#e3e6ea;--closed-text:#5b6472;--bb:#FFE566;--bb-line:#c79a00;--vb:#d9ccff;--vb-line:#7c5ce0;--link:#1d4ed8;--bad:#b42318;--g1:#13235B;--g1b:#13235B;--g2:#397C80;--g2b:#397C80;--g3:#a61e5a;--g3b:#a61e5a;--g4:#9a4a12;--g4b:#9a4a12;--g5:#3f6b2a;--g5b:#3f6b2a;--g6:#6a3d9a;--g6b:#6a3d9a;font-family:Inter,system-ui,sans-serif}
+@media(prefers-color-scheme:dark){:root{--primary-text:#7ab3ff;--bg:#0f1623;--fg:#e5e7eb;--muted:#a3adbb;--card:#1a2335;--border:#2d3f5a;--closed:#1f2937;--closed-text:#a3adbb;--link:#7ab3ff;--bad:#ff9b8f;--g1:#b3c2ff;--g1b:#1f3482;--g2:#8fd0d4;--g2b:#2c666a;--g3:#ff9cc6;--g3b:#8f1d52;--g4:#ffb685;--g4b:#85400f;--g5:#a9d993;--g5b:#365c24;--g6:#d3b3f5;--g6b:#5c3587;color-scheme:dark}}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg);color:var(--fg);line-height:1.5;min-height:100vh}
 a{color:var(--link)}
@@ -37,7 +37,7 @@ nav.tabs button[aria-current=page]{color:var(--primary-text);border-color:var(--
 .item>div:first-child{flex:1 1 220px;min-width:0}
 .tag{display:inline-block;border-radius:9999px;padding:.05rem .6rem;font-size:.74rem;font-weight:700;color:#0a0f1e;border:1px solid}
 .basketball{background:var(--bb);border-color:var(--bb-line)!important;color:#0a0f1e}
-.gym1{--g:var(--g1);--gb:var(--g1b)}.gym2{--g:var(--g2);--gb:var(--g2b)}.gym3{--g:var(--g3);--gb:var(--g3b)}
+.gym1{--g:var(--g1);--gb:var(--g1b)}.gym2{--g:var(--g2);--gb:var(--g2b)}.gym3{--g:var(--g3);--gb:var(--g3b)}.gym4{--g:var(--g4);--gb:var(--g4b)}.gym5{--g:var(--g5);--gb:var(--g5b)}.gym6{--g:var(--g6);--gb:var(--g6b)}
 .gym{display:inline-block;background:var(--gb);color:#fff;border:1px solid var(--g);border-radius:.4rem;padding:0 .45rem;font-size:.78rem;font-weight:700}
 .key{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin-bottom:.7rem}
 .volleyball{background:var(--vb);border-color:var(--vb-line)!important;color:#0a0f1e}
@@ -45,9 +45,11 @@ nav.tabs button[aria-current=page]{color:var(--primary-text);border-color:var(--
 .msg.err{border-color:var(--bad);color:var(--bad)}.msg.good{border-color:#2e8b57}
 .msg.move{border-color:var(--brand);border-width:2px}
 /* day schedule: one column per court */
-.day{display:grid;border:1px solid var(--border);border-radius:.6rem;overflow:hidden}
+.day{display:grid;border:1px solid var(--border);border-radius:.6rem;overflow-x:auto;overflow-y:hidden}
+/* many courts on a small screen: the courts scroll sideways and the times stay */
+.day .times,.day .head:first-child{position:sticky;left:0;z-index:1;background:var(--card)}.day .head{overflow-wrap:anywhere}
 .day .head{text-align:center;font-size:.76rem;font-weight:700;padding:.45rem .2rem;border-left:1px solid var(--border);border-bottom:1px solid var(--border);color:var(--primary-text);background:var(--card);line-height:1.25}
-.day .times,.day .col{position:relative}
+.day .col{position:relative}
 .day .times span{position:absolute;right:5px;font-size:.68rem;color:var(--muted);white-space:nowrap;transform:translateY(2px)}
 .day .col{border-left:1px solid var(--border);background:var(--closed)}
 .day .col>*{position:absolute;left:0;right:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:.76rem;line-height:1.2;padding:2px 3px;overflow:hidden;border:0;border-bottom:1px solid var(--border);border-radius:0}
