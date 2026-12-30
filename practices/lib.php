@@ -364,7 +364,7 @@ function practice_email($what, $b, $by, $old = null, $extra = '') {
         . ($old ? $p('It was ' . $day($old) . ', ' . $time($old) . ', at ' . $place($old) . '.') : '') . ($note !== '' && !$gone ? $p("Note: $note") : '') . ($extra !== '' ? $p($extra) : '')
         . $p(ucfirst($what) . " by {$by['name']}.")
         . '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 20px"><tr><td style="background:#FFD600;border-radius:24px"><a href="' . $e($url) . '" style="display:inline-block;padding:13px 24px;color:#0a0f1e;font-size:16px;font-weight:bold;text-decoration:none">' . $e($button) . '</a></td></tr></table></td></tr>'
-        . '<tr><td style="background:#13235B;padding:16px 24px;color:#dfe4f2;font-size:13px;line-height:20px">Dwarf Giraffe Athletic League</td></tr></table></td></tr></table></body></html>';
+        . '<tr><td align="center" style="text-align:center;background:#13235B;padding:16px 24px;color:#dfe4f2;font-size:13px;line-height:20px">Dwarf Giraffe Athletic League</td></tr></table></td></tr></table></body></html>';
     return ["Practice $what: {$b['team']}, " . nice_date($b['date']) . ' at ' . clock((int)$b['start']), $text, $html];
 }
 // Emails about one practice: to the team's coaches, and to the other admins if the Rules tab says so.
