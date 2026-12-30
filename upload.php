@@ -95,6 +95,8 @@ if (!dg_ensure_dir($albumPath)) {
     exit;
 }
 
+dg_text_upload(MAX_SIZE);
+
 // Directory-only creation (no file)
 if (empty($_FILES['photo']['name'])) {
     echo json_encode(['ok' => true, 'dir' => $dirName, 'path' => null]);
@@ -102,6 +104,10 @@ if (empty($_FILES['photo']['name'])) {
 }
 
 $file = $_FILES['photo'];
+if ($file['error'] === UPLOAD_ERR_INI_SIZE || $file['error'] === UPLOAD_ERR_FORM_SIZE) {
+    echo json_encode(['error' => 'File too large (max 10 MB)']);
+    exit;
+}
 if ($file['error'] !== UPLOAD_ERR_OK) {
     echo json_encode(['error' => 'Upload error ' . $file['error']]);
     exit;
@@ -124,7 +130,7 @@ $dest = $albumPath . $filename;
 $n = 1;
 while (file_exists($dest)) { $filename = $base . '_' . $n . '.' . $ext; $dest = $albumPath . $filename; $n++; }
 
-if (!move_uploaded_file($file['tmp_name'], $dest)) {
+if (!dg_store_upload($file, $dest)) {
     echo json_encode(['error' => 'Could not save file']);
     exit;
 }

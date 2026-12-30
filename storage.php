@@ -38,3 +38,39 @@ function dg_ensure_storage() {
     foreach (DG_PUBLIC_DIRS as $d) $ok = dg_ensure_dir(__DIR__ . '/' . $d) && $ok;
     return $ok;
 }
+
+// A folder PHP can really write temporary files to. Some hosts point PHP at one it isn't allowed to use;
+// then uploads/ is used, which is blocked from the web.
+function dg_temp_dir() {
+    $d = sys_get_temp_dir();
+    if (@is_dir($d) && @is_writable($d)) return $d;
+    dg_ensure_private_uploads();
+    return DG_PRIVATE_DIR;
+}
+
+// Pictures sent as text (photo_b64 + photo_name, see dg-upload.js) for servers where normal file uploads
+// don't work. Puts the picture in $_FILES['photo'] like a normal upload; the temporary copy is always removed.
+// Call it only after the password (or, for parents, the form) has been checked.
+function dg_text_upload($maxBytes) {
+    $b64 = $_POST['photo_b64'] ?? null;
+    if (!is_string($b64) || $b64 === '' || !empty($_FILES['photo'])) return;
+    $f = ['name' => (string)(is_string($_POST['photo_name'] ?? null) ? $_POST['photo_name'] : 'photo.jpg'),
+          'type' => '', 'tmp_name' => '', 'error' => UPLOAD_ERR_OK, 'size' => 0, 'dg_text' => true];
+    unset($_POST['photo_b64']);
+    if (strlen($b64) > (int)($maxBytes * 4 / 3) + 1024) {
+        $f['error'] = UPLOAD_ERR_FORM_SIZE;
+    } elseif (($data = base64_decode($b64, true)) === false) {
+        $f['error'] = UPLOAD_ERR_PARTIAL;
+    } else {
+        $tmp = dg_temp_dir() . '/up-' . bin2hex(random_bytes(12)) . '.tmp';
+        register_shutdown_function(function () use ($tmp) { @unlink($tmp); });
+        if (@file_put_contents($tmp, $data) !== strlen($data)) $f['error'] = UPLOAD_ERR_CANT_WRITE;
+        else { $f['tmp_name'] = $tmp; $f['size'] = strlen($data); }
+    }
+    $_FILES['photo'] = $f;
+}
+
+// Saves an uploaded file (normal or sent as text) to $dest.
+function dg_store_upload($f, $dest) {
+    return !empty($f['dg_text']) ? @copy($f['tmp_name'], $dest) : move_uploaded_file($f['tmp_name'], $dest);
+}

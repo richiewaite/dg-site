@@ -77,9 +77,10 @@ if ($action === 'submit') {
     if (($_POST['consent'] ?? '') !== '1') fail('Please tick the consent box.');
     $name = dg_clean_text($_POST['name'] ?? '', 80);
 
+    dg_text_upload(PU_MAX_BYTES);
     $f = $_FILES['photo'] ?? null;
     if ($f && isset($f['size']) && !is_array($f['size']) && $f['size'] > PU_MAX_BYTES) fail('That photo is over 10 MB.');
-    if ($f && ($f['error'] ?? 0) === UPLOAD_ERR_INI_SIZE) fail('That photo is too large for the server.');
+    if ($f && in_array($f['error'] ?? 0, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) fail('That photo is too large for the server.');
 
     $ipKey = substr(hash('sha256', ($_SERVER['REMOTE_ADDR'] ?? '') . '|dg-uploads'), 0, 16);
     pu_locked(function () use ($ipKey) {

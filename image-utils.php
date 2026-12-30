@@ -11,11 +11,12 @@ const DG_IMG_MAX_PIXELS = 40000000; // ~40 MP
 // Returns a GD image from $_FILES[$field], or calls fail().
 function dg_load_uploaded_image($field = 'photo', $minW = 200, $minH = 150) {
     if (!function_exists('imagecreatetruecolor')) fail('The PHP GD extension is not enabled on the server', 500);
+    if ($field === 'photo') dg_text_upload(DG_IMG_MAX_BYTES);
     $f = $_FILES[$field] ?? null;
     if (!$f || !is_array($f) || !isset($f['error']) || is_array($f['error'])) fail('No image uploaded');
     if ($f['error'] === UPLOAD_ERR_INI_SIZE || $f['error'] === UPLOAD_ERR_FORM_SIZE) fail('File too large');
     if ($f['error'] !== UPLOAD_ERR_OK) fail('Upload error ' . (int)$f['error']);
-    if (!is_uploaded_file($f['tmp_name'])) fail('Invalid upload');
+    if (empty($f['dg_text']) && !is_uploaded_file($f['tmp_name'])) fail('Invalid upload');
     if ($f['size'] <= 0 || $f['size'] > DG_IMG_MAX_BYTES) fail('File too large (max 15 MB)');
 
     // Trust the file's real content, not its name or the browser's MIME type.
