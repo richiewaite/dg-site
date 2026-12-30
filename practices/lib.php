@@ -367,7 +367,7 @@ function practice_email($what, $b, $by, $old = null, $extra = '') {
         . '<tr><td align="center" style="text-align:center;background:#13235B;padding:15px 12px"><table role="presentation" align="center" cellpadding="0" cellspacing="0" style="margin:0 auto"><tr>'
         . '<td style="padding-right:18px"><a href="https://dwarfgiraffe.com/" style="color:#ffffff;font-size:15px;line-height:26px;text-decoration:underline">dwarfgiraffe.com</a></td>'
         . '<td style="padding-right:12px"><a href="https://www.facebook.com/dwarfgiraffe/"><img src="' . $e(site_url() . 'email-facebook.png') . '" width="26" height="26" alt="Facebook" style="display:block;border:0;color:#ffffff"></a></td>'
-        . '<td><a href="https://www.youtube.com/@dgsports2698"><img src="' . $e(site_url() . 'email-youtube.png') . '" width="26" height="26" alt="YouTube" style="display:block;border:0;color:#ffffff"></a></td></tr></table></td></tr></table></td></tr></table></body></html>';
+        . '<td><a href="https://www.youtube.com/@dgsports2698"><img src="' . $e(site_url() . 'email-youtube-red.png') . '" width="26" height="26" alt="YouTube" style="display:block;border:0;color:#ffffff"></a></td></tr></table></td></tr></table></td></tr></table></body></html>';
     return ["Practice $what: {$b['team']}, " . nice_date($b['date']) . ' at ' . clock((int)$b['start']), $text, $html];
 }
 // Emails about one practice: to the team's coaches, and to the other admins if the Rules tab says so.
