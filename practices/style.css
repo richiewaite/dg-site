@@ -3,12 +3,7 @@
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg);color:var(--fg);line-height:1.5;min-height:100vh}
 a{color:var(--link)}
-header.top{background:var(--primary);border-block:5px solid var(--brand);color:#fff}
 .wrap{max-width:1180px;margin:0 auto;padding-inline:16px}
-header.top .wrap{display:flex;align-items:center;gap:.75rem;padding-block:.5rem}
-header.top img{width:44px;height:44px}
-header.top b{font-family:'Space Grotesk',sans-serif;text-transform:uppercase;letter-spacing:.05em;color:var(--brand);line-height:1.15;flex:1}
-header.top a,header.top button.plain{color:#fff;font-size:.85rem;font-weight:600}
 main{padding-block:1.25rem 4rem}
 h1{font-family:'Space Grotesk',sans-serif;font-size:1.7rem;line-height:1.15;margin-bottom:.35rem}
 h2{font-family:'Space Grotesk',sans-serif;font-size:1.2rem;margin:1.5rem 0 .6rem}
@@ -80,7 +75,7 @@ dialog>div>.row:last-child,.foot{position:sticky;bottom:0;z-index:2;background:v
 dialog>div>.row:last-child{margin-inline:-1.2rem;padding-inline:1.2rem}
 .hrs{display:grid;gap:.4rem;margin:.4rem 0}
 .hrs .row select{flex:0 1 auto;width:auto}
-@media print{header.top a,.bar .btn,.noprint,nav.tabs{display:none!important}.card,.day *{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+@media print{.site-header .main-nav,.site-header .nav-toggle,.site-header .btn-register,.site-footer,.bar .btn,.noprint,nav.tabs{display:none!important}.card,.day *{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 /* form pages: the bottom bar with Save stays on screen */
 .box>.foot{background:var(--card);margin:0 -1px -.2rem}
 .sheet{max-width:620px;margin-inline:auto}[hidden]{display:none!important}
@@ -112,7 +107,7 @@ dialog>div>.row:last-child{margin-inline:-1.2rem;padding-inline:1.2rem}
 .filters{display:flex;flex-wrap:wrap;gap:0 .6rem}.filters select{width:100%}
 @media(max-width:760px){.filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
 .people{margin-bottom:.8rem;gap:.5rem .6rem}@media(min-width:761px){.people select{width:auto}}
-.picker{position:sticky;top:0;z-index:2;justify-content:space-between;background:var(--bg);padding:.5rem 0;margin-bottom:.4rem}
+.picker{position:sticky;top:75px;z-index:2;justify-content:space-between;background:var(--bg);padding:.5rem 0;margin-bottom:.4rem}
 .person>label{display:flex;gap:.6rem;flex:1 1 220px;min-width:0;cursor:pointer}.person>label>span:last-child{min-width:0;overflow-wrap:anywhere}
 .person .muted,.person .st{display:block}.tick{flex:0 0 20px}.tick input{width:20px;height:20px;margin:.1rem 0 0}
 .st{font-size:.84rem;font-weight:700}.st.in{color:#1a7f45}.st.old{color:#b45309}.st.off{color:var(--muted)}
@@ -121,9 +116,33 @@ dialog>div>.row:last-child{margin-inline:-1.2rem;padding-inline:1.2rem}
 .extra{display:inline-block;border:1px dashed currentColor;border-radius:.4rem;padding:0 .35rem;font-size:.72rem;font-weight:700}.pick .extra{margin-top:.25rem;color:var(--fg)}
 @media(max-width:760px){.day .wide{display:none}}
 .day .bk .extra{display:inline-block;font-size:.65rem;line-height:1.2;padding:0 .25rem}
-header.top a.home{flex:none;line-height:0}
 /* Pointing at an open time keeps its gym color and white text, a little darker, with a yellow edge. */
 .day button.slot[class*=gym]:is(:hover,:focus-visible){background:linear-gradient(rgba(0,0,0,.22),rgba(0,0,0,.22)),var(--gb);color:#fff;outline:0;box-shadow:inset 0 0 0 3px var(--brand)}
 .pick:not(.taken)[class*=gym]:is(:hover,:focus-visible){background:linear-gradient(rgba(0,0,0,.22),rgba(0,0,0,.22)),var(--gb);border-color:var(--brand);outline:0;box-shadow:0 0 0 2px var(--brand)}
 .pick.taken[class*=gym]:hover{background:var(--card)}
 .day .slot.off.gone{background:var(--closed);color:var(--closed-text)}
+
+/* The site's own header and footer, as in about.html. Change them there and here together. */
+body{display:flex;flex-direction:column}main{flex:1 0 auto;width:100%}
+.site-header{position:sticky;top:0;z-index:20;line-height:1.6;background:var(--primary);border-block:5px solid #FFD60A}
+.site-header .wrap,.site-footer .wrap{width:100%;max-width:1440px;padding-inline:max(24px,env(safe-area-inset-left,0px)) max(24px,env(safe-area-inset-right,0px))}
+.site-footer{line-height:1.6}
+.site-header a,.site-footer a{color:inherit;text-decoration:none}
+.site-header .wrap{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding-block:.45rem .6rem}
+.logo-link{display:flex;align-items:center;gap:.75rem;min-width:0}
+.logo-link img{width:48px;height:48px;flex-shrink:0}
+.logo-name{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.1rem;text-transform:uppercase;letter-spacing:.05em;color:#fff;white-space:nowrap}
+.main-nav{display:flex;gap:1.5rem;font-size:.85rem;font-weight:600;color:rgba(255,255,255,.85)}
+.nav-toggle{display:none;background:none;border:none;cursor:pointer;padding:.4rem .5rem;color:rgba(255,255,255,.9);font-size:1.5rem;line-height:1;margin-left:auto;flex-shrink:0}.nav-close-btn{display:none}@media(max-width:1180px){.nav-toggle{display:flex;align-items:center}.main-nav{display:none;position:fixed;inset:0;background:#070d18;z-index:400;flex-direction:column;justify-content:center;align-items:center;gap:1.75rem;font-size:1.2rem;padding:2rem;overflow-y:auto}.main-nav.open{display:flex}.main-nav.open .nav-close-btn{display:block}.nav-close-btn{position:absolute;top:1.1rem;right:1.1rem;background:none;border:none;color:rgba(255,255,255,.7);font-size:1.75rem;cursor:pointer;line-height:1;padding:.35rem .6rem}.main-nav.open a{color:rgba(255,255,255,.88);font-size:1.1rem}.main-nav.open a:active,.main-nav.open a:hover{color:#FFD60A}}
+@media(max-width:1180px) and (max-height:640px){.main-nav{justify-content:flex-start;gap:.9rem;padding:1.25rem 2rem}}
+@media(max-width:680px){.site-header .wrap{gap:.6rem}.logo-link{gap:.5rem}.logo-name{font-size:.9rem;line-height:1.15;white-space:normal}.site-header .btn-register{font-size:.8rem;padding:.55rem .9rem}}
+@media(max-width:360px){div.footer-brand{flex-shrink:1;min-width:0}div.footer-brand .footer-name{white-space:normal}}
+.btn-register{background:var(--brand);color:var(--ink);font-weight:700;font-size:.85rem;padding:.6rem 1.25rem;border-radius:9999px;flex-shrink:0;transition:filter .15s}
+.btn-register:hover{filter:brightness(1.05)}
+.site-footer{background:var(--primary);color:rgba(255,255,255,.75);padding-block:1.25rem;border-top:5px solid #FFD60A}
+.site-footer .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1rem;font-size:.82rem}
+.footer-name{font-family:'Space Grotesk',sans-serif;font-size:1.05rem;text-transform:uppercase;color:#fff;letter-spacing:.04em}
+.footer-logo-img{width:38px;height:38px;border-radius:50%;border:2px solid rgba(255,255,255,.4);flex-shrink:0;display:block}
+.footer-brand{display:flex;align-items:center;gap:.6rem;flex-shrink:0}
+.site-header .btn-register{color:var(--ink)}.site-header .main-nav a:is(:hover,[aria-current]){color:#FFD60A}
+.title{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.7rem;line-height:1.15}a.btn{color:inherit;text-decoration:none;display:inline-flex;align-items:center}
