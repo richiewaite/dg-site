@@ -109,6 +109,7 @@ Do this after the domain's DNS has settled in its new place. Until then the sche
 - [ ] When Resend says the domain is verified, make an API key that can only send.
 - [ ] In `dg-config.php` on the server, fill in `resend_key` and `mail_from` (see `dg-config.sample.php`). Never put the key in GitHub or in a chat.
 - [ ] On the scheduler's sign-in page, use **Forgot password?** with your own email and check that it arrives.
+- [ ] The website's **Contact** form uses the same two lines. Send yourself a test message there and check that it arrives at dgsportsinfo@gmail.com.
 
 ## 9. Test the new site
 

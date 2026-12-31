@@ -405,6 +405,25 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
 .contact-icon{font-size:1.5rem;flex-shrink:0}
 .contact-label{font-weight:700;font-size:.88rem;margin-bottom:.25rem}
 .contact-val{color:var(--muted);font-size:.85rem}
+.contact-layout{display:grid;gap:2rem;align-items:start}
+@media(min-width:960px){.contact-layout{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}.contact-layout .contact-cards{grid-template-columns:1fr}}
+.contact-form,.contact-thanks{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:1.75rem}
+.contact-form h3,.contact-thanks h3{font-size:1.5rem;text-transform:uppercase;line-height:1.1;margin-bottom:.5rem}
+.contact-form>p,.contact-thanks p{color:var(--muted);font-size:.92rem;line-height:1.6;margin-bottom:1.25rem}
+button.btn-primary,button.btn-dark{border:none;font-family:inherit;cursor:pointer}
+.contact-form,.contact-thanks{scroll-margin-top:100px}
+.contact-form .cf-row{display:grid;gap:0 1rem}
+@media(min-width:580px){.contact-form .cf-row{grid-template-columns:1fr 1fr}}
+.contact-form label{display:block;font-size:.88rem;font-weight:700;margin-bottom:1rem}
+.contact-form label small{font-weight:400;font-size:inherit;color:var(--muted)}
+.contact-form input,.contact-form textarea{display:block;width:100%;box-sizing:border-box;margin-top:.35rem;padding:.75rem 1rem;border:1.5px solid var(--border);border-radius:.6rem;background:var(--bg);color:var(--fg);font:400 1rem/1.5 Inter,system-ui,sans-serif}
+.contact-form textarea{resize:vertical;min-height:9rem}
+.contact-form input:focus,.contact-form textarea:focus{outline:2px solid var(--primary-text);outline-offset:1px}
+.contact-form .cf-web{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.contact-form .cf-err{color:#c81e1e;font-size:.92rem;font-weight:600;line-height:1.5;margin-bottom:1rem}
+.contact-form .cf-err a{text-decoration:underline}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .contact-form .cf-err{color:#fca5a5}}
+.contact-form button:disabled{opacity:.6;cursor:default}
 .contact-val a{color:var(--primary-text);text-decoration:underline;display:inline-block;padding:.35rem 0;overflow-wrap:anywhere}
 
 /* ---- ANNOUNCEMENTS ---- */
@@ -552,7 +571,7 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
           <h2 class="font-display">Want to coach or volunteer?</h2>
           <p>Our league runs on volunteers. Coaches wanted — help shape the next generation of players.</p>
         </div>
-        <button onclick="openContactModal()" class="btn-dark">Contact us</button>
+        <button onclick="openContactForm('Coaching or volunteering')" class="btn-dark">Contact us</button>
       </div>
     </div>
   </section>
@@ -854,6 +873,27 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
   </div>
   <div class="inner-content">
     <div class="wrap">
+      <div class="contact-layout">
+      <div>
+      <form id="contact-form" class="contact-form" onsubmit="submitContactForm(event)" novalidate>
+        <h3 class="font-display">Send us a message</h3>
+        <p>We'll reply by email.</p>
+        <div class="cf-row">
+          <label>Your name<input id="cf-name" autocomplete="name" maxlength="100"></label>
+          <label>Your email<input id="cf-email" type="email" autocomplete="email" maxlength="200"></label>
+        </div>
+        <label>Subject <small>(optional)</small><input id="cf-subject" maxlength="150" placeholder="e.g. Baseball registration question"></label>
+        <label>Message<textarea id="cf-message" rows="6" maxlength="5000"></textarea></label>
+        <div class="cf-web" aria-hidden="true"><label>Leave this empty<input id="cf-website" tabindex="-1" autocomplete="off"></label></div>
+        <div id="cf-err" class="cf-err" role="alert" hidden></div>
+        <button id="cf-send" class="btn-primary">Send message</button>
+      </form>
+      <div id="contact-thanks" class="contact-thanks" tabindex="-1" hidden>
+        <h3 class="font-display">Thank you!</h3>
+        <p>Your message was sent. We'll write back to <b id="ct-email"></b>.</p>
+        <button type="button" class="btn-primary" onclick="openContactForm()">Send another message</button>
+      </div>
+      </div>
       <div class="contact-cards">
         <div class="contact-card">
           <div class="contact-icon">📞</div>
@@ -884,12 +924,13 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
           </div>
         </div>
       </div>
+      </div>
       <div style="margin-top:3rem" class="contact-cta">
         <div>
           <h2 class="font-display">Want to coach or volunteer?</h2>
           <p>Our league runs on volunteers. Coaches wanted — help shape the next generation of players.</p>
         </div>
-        <button onclick="openContactModal()" class="btn-dark">Email Us</button>
+        <button onclick="openContactForm('Coaching or volunteering')" class="btn-dark">Send a message</button>
       </div>
     </div>
   </div>
@@ -1239,34 +1280,6 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
 </div>
 
 <!-- Registration Modal -->
-<!-- CONTACT MODAL -->
-<div id="contact-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(7,13,24,.82);backdrop-filter:blur(6px);align-items:flex-start;justify-content:center;overflow-y:auto;padding:1rem" onclick="if(event.target===this)closeContactModal()">
-  <div style="background:var(--bg);border-radius:1.5rem;padding:2.5rem;margin:auto;max-width:460px;width:100%;box-shadow:0 24px 64px rgba(0,0,0,.45)">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.25rem">
-      <div style="font-family:'Space Grotesk',sans-serif;font-size:1.3rem;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--fg)">Contact Us</div>
-      <button onclick="closeContactModal()" style="background:none;border:none;font-size:1.6rem;line-height:1;cursor:pointer;color:var(--muted);padding:.1rem .4rem">&times;</button>
-    </div>
-    <div style="font-size:.85rem;color:var(--muted);margin-bottom:1.25rem;line-height:1.6">Fill out the form below and your email app will open with everything pre-filled, ready to send to <strong style="color:var(--fg)">dgsportsinfo@gmail.com</strong>.</div>
-    <div style="display:flex;flex-direction:column;gap:.85rem">
-      <div>
-        <label style="font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);display:block;margin-bottom:.3rem">Your Name</label>
-        <input id="cf-name" placeholder="First & last name" style="width:100%;box-sizing:border-box;padding:.7rem 1rem;border:1.5px solid var(--border);border-radius:.6rem;background:var(--bg);color:var(--fg);font-size:.9rem">
-      </div>
-      <div>
-        <label style="font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);display:block;margin-bottom:.3rem">Subject</label>
-        <input id="cf-subject" placeholder="e.g. Baseball registration question" style="width:100%;box-sizing:border-box;padding:.7rem 1rem;border:1.5px solid var(--border);border-radius:.6rem;background:var(--bg);color:var(--fg);font-size:.9rem">
-      </div>
-      <div>
-        <label style="font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);display:block;margin-bottom:.3rem">Message</label>
-        <textarea id="cf-message" rows="4" placeholder="How can we help?" aria-describedby="cf-err" style="width:100%;box-sizing:border-box;padding:.7rem 1rem;border:1.5px solid var(--border);border-radius:.6rem;background:var(--bg);color:var(--fg);font-size:.9rem;resize:vertical"></textarea>
-      </div>
-    </div>
-    <div id="cf-err" role="alert" style="display:none;color:#ef4444;font-size:.85rem;font-weight:600;margin-top:.75rem">Please write a message first.</div>
-    <button onclick="submitContactForm()" style="margin-top:1.25rem;width:100%;background:var(--primary);color:#fff;border:none;font-weight:700;font-size:.92rem;padding:.9rem 1.5rem;border-radius:9999px;cursor:pointer;transition:opacity .15s" onmouseover="this.style.opacity='.85'" onmouseout="this.style.opacity='1'">Open in Email App →</button>
-    <p style="margin-top:.85rem;font-size:.73rem;color:var(--muted);text-align:center">Clicking above opens your default email app. You can also email us directly at <strong>dgsportsinfo@gmail.com</strong></p>
-  </div>
-</div>
-
 <div id="reg-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(7,13,24,.82);backdrop-filter:blur(6px);align-items:flex-start;justify-content:center;overflow-y:auto;padding:1rem" onclick="if(event.target===this)closeRegModal()">
   <div style="background:var(--bg);border-radius:1.5rem;padding:2.5rem;margin:auto;max-width:420px;width:100%;box-shadow:0 24px 64px rgba(0,0,0,.45);text-align:center">
     <div style="display:flex;justify-content:flex-end;margin-bottom:.5rem">
@@ -1410,7 +1423,7 @@ function routeRegisterHash(h) {
 }
 window.addEventListener('hashchange', () => {
   const h = location.hash.replace('#','');
-  closeRegModal(); closeContactModal(); closeLightbox();
+  closeRegModal(); closeLightbox();
   if (routeRegisterHash(h) || routeStandingsHash(h)) return;
   if (h === 'sports') { if (currentPage !== 'home') goSports(); return; }
   const page = h || 'home';   // no hash = home, so the Back button returns there
@@ -2481,25 +2494,55 @@ function closeRegModal() {
   document.getElementById('reg-modal').style.display = 'none';
   document.body.style.overflow = '';
 }
-function openContactModal() {
-  document.getElementById('contact-modal').style.display = 'flex';
-  document.body.style.overflow = 'hidden';
+// --- CONTACT FORM (contact.php emails it to the league) ---
+function openContactForm(subject) {
+  if (currentPage !== 'contact') navigate('contact');
+  document.getElementById('contact-thanks').hidden = true;
+  const form = document.getElementById('contact-form'), subj = document.getElementById('cf-subject');
+  form.hidden = false;
+  if (subject && !subj.value.trim()) subj.value = subject;
+  form.scrollIntoView({block: 'start'});
+  document.getElementById('cf-name').focus({preventScroll: true});
 }
-function closeContactModal() {
-  document.getElementById('contact-modal').style.display = 'none';
-  document.body.style.overflow = '';
+async function submitContactForm(ev) {
+  ev.preventDefault();
+  const el = id => document.getElementById('cf-' + id), val = id => el(id).value.trim();
+  const err = el('err'), btn = el('send');
+  if (btn.disabled) return;
+  err.hidden = true;
+  const problem = !val('name') ? ['name', 'Please type your name.']
+    : !val('email') || !el('email').checkValidity() ? ['email', 'Please check your email address, so we can write back.']
+    : !val('message') ? ['message', 'Please write a message.'] : null;
+  if (problem) { err.textContent = problem[1]; err.hidden = false; el(problem[0]).focus(); return; }
+  const data = {};
+  ['name', 'email', 'subject', 'message', 'website'].forEach(k => data[k] = val(k));
+  btn.disabled = true; btn.textContent = 'Sending…';
+  let status = 0, out = {};
+  try {
+    const r = await fetch('contact.php', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)});
+    status = r.status;
+    out = await r.json();
+  } catch (e) {}
+  btn.disabled = false; btn.textContent = 'Send message';
+  if (out.ok) {
+    document.getElementById('ct-email').textContent = data.email;
+    el('subject').value = el('message').value = '';
+    document.getElementById('contact-form').hidden = true;
+    const t = document.getElementById('contact-thanks');
+    t.hidden = false; t.scrollIntoView({block: 'start'}); t.focus({preventScroll: true});
+    return;
+  }
+  // What they typed stays in the form. Unless it is something they can fix, offer their own email app.
+  err.textContent = out.error || 'Your message could not be sent. Please check your internet connection.';
+  if (status !== 400) {
+    const a = document.createElement('a');
+    a.href = 'mailto:dgsportsinfo@gmail.com?subject=' + encodeURIComponent(data.subject || 'Message from ' + data.name) + '&body=' + encodeURIComponent(data.message + '\n\n' + data.name);
+    a.textContent = 'dgsportsinfo@gmail.com';
+    err.append(' You can also email us at ', a, '.');
+  }
+  err.hidden = false;
 }
-function submitContactForm() {
-  const name = document.getElementById('cf-name').value.trim();
-  const subject = document.getElementById('cf-subject').value.trim() || 'DG Athletic League Inquiry';
-  const msg = document.getElementById('cf-message').value.trim();
-  document.getElementById('cf-err').style.display = msg ? 'none' : 'block';
-  if (!msg) { document.getElementById('cf-message').focus(); return; }
-  const body = (name ? 'From: ' + name + '\n\n' : '') + msg;
-  window.location.href = 'mailto:dgsportsinfo@gmail.com?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
-  setTimeout(closeContactModal, 300);
-}
-document.addEventListener('keydown', e => { if(e.key==='Escape'){closeRegModal();closeContactModal();closeLightbox();} if(e.key==='ArrowLeft')lbMove(-1); if(e.key==='ArrowRight')lbMove(1); });
+document.addEventListener('keydown', e => { if(e.key==='Escape'){closeRegModal();closeLightbox();} if(e.key==='ArrowLeft')lbMove(-1); if(e.key==='ArrowRight')lbMove(1); });
 
 
 // --- FLYERS ---
