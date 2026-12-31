@@ -356,7 +356,7 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
 .admin-header{background:var(--ink);color:#fff;padding-block:1rem}
 .admin-header .wrap{display:flex;align-items:center;justify-content:space-between;gap:1rem}
 .admin-title{font-family:'Space Grotesk',sans-serif;font-size:1.1rem;text-transform:uppercase;letter-spacing:.05em}
-.admin-header .wrap{gap:.75rem}.admin-title,.admin-header a,.admin-logout{white-space:nowrap}
+.admin-header .wrap{gap:.75rem}.admin-title,.admin-header a,.admin-logout{white-space:nowrap}@media(max-width:520px){.admin-header .wrap{flex-wrap:wrap}.admin-header .admin-logout{order:-1;margin-left:auto}.admin-header .admin-title{order:-2;flex:1 0 calc(100% - 7rem)}.admin-header .wrap a{margin-left:0!important}}
 .admin-logout{background:var(--brand);color:var(--ink);border:none;font-weight:700;font-size:.82rem;padding:.4rem .9rem;border-radius:9999px;cursor:pointer}
 .admin-tabs{display:flex;gap:.35rem;overflow-x:auto;padding:1rem 0 0;border-bottom:2px solid var(--border);margin-bottom:2rem;scrollbar-width:none}
 .admin-tabs::-webkit-scrollbar{display:none}
@@ -1005,13 +1005,14 @@ a.sponsor-chip:hover{background:var(--primary);color:#fff;border-color:var(--pri
       <div class="login-err" id="login-err" style="display:none">Incorrect password.</div>
     </div>
     <button class="btn-add" onclick="doLogin()">Log In</button>
-    <p style="margin-top:1rem;font-size:.85rem"><a href="javascript:void(0)" onclick="navigate('home')" style="color:var(--primary-text);text-decoration:underline">← Back to website</a></p>
+    <p style="margin-top:1rem;font-size:.85rem"><a href="javascript:void(0)" onclick="navigate('home')" style="color:var(--primary-text);text-decoration:underline">← Back to website</a> &nbsp;·&nbsp; <a href="manual.html" target="_blank" style="color:var(--primary-text);text-decoration:underline">User manual</a></p>
   </div>
   <div id="admin-panel" style="display:none">
     <div class="admin-header">
       <div class="wrap">
         <span class="admin-title">DG Admin</span>
-        <a href="javascript:void(0)" onclick="navigate('home')" style="margin-left:auto;color:#fff;font-size:.82rem;font-weight:600;text-decoration:underline">← Back to website</a>
+        <a href="manual.html" target="_blank" style="margin-left:auto;color:#fff;font-size:.82rem;font-weight:600;text-decoration:underline">User manual</a>
+        <a href="javascript:void(0)" onclick="navigate('home')" style="color:#fff;font-size:.82rem;font-weight:600;text-decoration:underline">← Back to website</a>
         <button class="admin-logout" onclick="doLogout()">Log Out</button>
       </div>
     </div>
