@@ -5,8 +5,11 @@
 return [
     'admin_password' => 'change-me',
 
-    // Practice scheduler email (invites, new passwords, booking notices). It stays off until both lines are filled in.
+    // Email: the practice scheduler (invites, new passwords, booking notices) and the website's contact form. It stays off until both lines are filled in.
     // Get the key from resend.com. The address must be on the domain verified there.
     // 'resend_key' => '',
     // 'mail_from'  => 'Dwarf Giraffe Practices <no-reply@mail.dwarfgiraffe.com>',
+
+    // Contact form messages go to dgsportsinfo@gmail.com. To send them somewhere else, fill this in.
+    // 'contact_to' => '',
 ];
